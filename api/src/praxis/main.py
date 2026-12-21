@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 from starlette.middleware.base import RequestResponseEndpoint
 
 from praxis.api import install_api
+from praxis.appointments import install_appointments
 from praxis.auth import install_auth
 from praxis.legal import install_legal
 from praxis.mcp.server import install_mcp
@@ -43,6 +44,7 @@ def create_app() -> FastAPI:
 
     signing_key = install_auth(app, settings)
     install_api(app)
+    install_appointments(app, signing_key)
     install_mcp(app, settings, signing_key)
     install_legal(app)
     install_worker(app, settings)

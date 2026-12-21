@@ -95,6 +95,64 @@ describe("settings", () => {
     expect(within(section).getByText("Emails are not set up on this server yet.")).toBeInTheDocument();
   });
 
+  it("connects an iCal link and an Exchange account, and disconnects one", async () => {
+    let agendas: object[] = [{ id: "A0", kind: "ics", name: "Old", status: "locked" }];
+    const sent: unknown[] = [];
+    fakeApi({
+      "GET /api/v1/me": me,
+      "GET /api/v1/projects": [],
+      "GET /api/v1/labels": [],
+      "GET /api/v1/filters": [],
+      "GET /api/v1/tokens": [],
+      "GET /api/v1/settings/agendas": () => agendas,
+      "POST /api/v1/settings/agendas": async (request: Request) => {
+        const body = (await request.json()) as { kind: string; url?: string; email?: string };
+        sent.push(body);
+        if (body.url?.endsWith("html")) return Response.json({ error: { message: "This agenda could not be read: it is not an ICS calendar." } }, { status: 422 });
+        const agenda = { id: `A${sent.length}`, kind: body.kind, name: body.email ?? "Home", status: "ok" };
+        agendas = [...agendas, agenda];
+        return Response.json(agenda, { status: 201 });
+      },
+      "DELETE /api/v1/settings/agendas/A0": () => {
+        agendas = agendas.slice(1);
+        return new Response(null, { status: 204 });
+      },
+    });
+    renderAt("/settings");
+    const section = within(await screen.findByRole("region", { name: "Appointments" }));
+    expect(await section.findByText("disconnect it, then connect it again")).toBeVisible();
+    const connect = section.getByRole("button", { name: "Connect" });
+    const link = section.getByRole("textbox", { name: "iCal (ICS) link" });
+    await userEvent.type(link, "calendar.ics");
+    expect(section.getByText(/starts with https/)).toBeVisible();
+    expect(connect).toBeDisabled();
+    await userEvent.clear(link);
+    await userEvent.type(link, "https://mail.example.com/c.html");
+    await userEvent.click(connect);
+    expect(await section.findByText(/it is not an ICS calendar/)).toBeVisible();
+    await userEvent.clear(link);
+    await userEvent.type(link, "webcal://mail.example.com/c.ics");
+    await userEvent.click(connect);
+    expect(await section.findByText("Home")).toBeVisible();
+    expect(link).toHaveValue("");
+
+    await userEvent.click(section.getByRole("button", { name: "Exchange account" }));
+    await userEvent.type(section.getByRole("textbox", { name: "Server" }), "https://ex.example.com/owa/");
+    await userEvent.type(section.getByRole("textbox", { name: "Email address" }), "me@example.com");
+    expect(connect).toBeDisabled();
+    await userEvent.type(section.getByLabelText("Password"), "secret");
+    await userEvent.click(connect);
+    expect(await section.findByText("me@example.com")).toBeVisible();
+    expect(section.getByLabelText("Password")).toHaveValue("");
+
+    await userEvent.click(section.getByRole("button", { name: "Disconnect Old" }));
+    await vi.waitFor(() => expect(section.queryByText("Old")).toBeNull());
+    expect(sent.slice(1)).toEqual([
+      { kind: "ics", url: "webcal://mail.example.com/c.ics" },
+      { kind: "exchange", server: "ex.example.com", email: "me@example.com", password: "secret" },
+    ]);
+  });
+
   it("changes the automatic reminder and the emails", async () => {
     let shown = { ...me, auto_reminder_minutes: 45 as number | null };
     const sent: unknown[] = [];

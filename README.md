@@ -43,6 +43,8 @@ Protocol.
 - One-click rescheduling, a bar to sort, group and filter each view.
 - Kanban boards: by section in projects, by priority, date or label elsewhere; cards move by
   drag and drop, columns can be hidden.
+- A calendar by day, week or month: drag tasks to plan them, stretch them to set their duration,
+  next to the appointments of your other agendas (iCal links, Exchange).
 - Comments in Markdown on tasks and projects, with attached files.
 - A short reference on each task (`T-42`), to find it or name it to Claude.
 - Bulk actions on several tasks at once, with undo.

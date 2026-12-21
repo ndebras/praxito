@@ -730,6 +730,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Appointments
+         * @description Appointments of the connected agendas from `start`, read-only (PLA-09).
+         */
+        get: operations["appointments_api_v1_appointments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/agendas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Agendas */
+        get: operations["list_agendas_api_v1_settings_agendas_get"];
+        put?: never;
+        /**
+         * Connect Agenda
+         * @description Connects an agenda whose appointments show on the calendar, after reading it once.
+         *     Its link or password is kept encrypted.
+         */
+        post: operations["connect_agenda_api_v1_settings_agendas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/agendas/{agenda_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect Agenda */
+        delete: operations["disconnect_agenda_api_v1_settings_agendas__agenda_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/activity": {
         parameters: {
             query?: never;
@@ -1161,6 +1220,27 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /**
+         * AgendaOut
+         * @description The link or the password itself is never sent back.
+         */
+        AgendaOut: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ics" | "exchange";
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @description locked: its access can no longer be decrypted, connect it again
+             * @enum {string}
+             */
+            status: "ok" | "failed" | "locked";
+        };
         /** ApiTokenOut */
         ApiTokenOut: {
             /** Id */
@@ -1183,6 +1263,47 @@ export interface components {
             expires_at: string | null;
             /** Last Used At */
             last_used_at: string | null;
+        };
+        /** AppointmentOut */
+        AppointmentOut: {
+            /** Id */
+            id: string;
+            /**
+             * Agenda
+             * @description The name of its agenda
+             */
+            agenda: string;
+            /** Title */
+            title: string;
+            /** Location */
+            location: string;
+            /**
+             * Start
+             * @description A date when it lasts whole days
+             */
+            start: string;
+            /**
+             * End
+             * @description Excluded: the day after the last whole day
+             */
+            end: string;
+            /** All Day */
+            all_day: boolean;
+        };
+        /** AppointmentsOut */
+        AppointmentsOut: {
+            /**
+             * Configured
+             * @description Whether an agenda is connected in Settings
+             */
+            configured: boolean;
+            /**
+             * Failed
+             * @description Names of the agendas that did not answer: their last copy is used
+             */
+            failed: string[];
+            /** Appointments */
+            appointments: components["schemas"]["AppointmentOut"][];
         };
         /** AttachmentOut */
         AttachmentOut: {
@@ -1314,6 +1435,26 @@ export interface components {
             /** Endpoint */
             endpoint: string;
         };
+        /** ExchangeAgendaIn */
+        ExchangeAgendaIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "exchange";
+            /**
+             * Server
+             * @description Host name of the Exchange server, without https://
+             */
+            server: string;
+            /** Email */
+            email: string;
+            /**
+             * Password
+             * Format: password
+             */
+            password: string;
+        };
         /** FilterGroup */
         FilterGroup: {
             /**
@@ -1370,6 +1511,19 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** IcsAgendaIn */
+        IcsAgendaIn: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "ics";
+            /**
+             * Url
+             * @description The published ICS link of the agenda
+             */
+            url: string;
         };
         /** LabelIn */
         LabelIn: {
@@ -3623,6 +3777,120 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TaskOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    appointments_api_v1_appointments_get: {
+        parameters: {
+            query: {
+                start: string;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_agendas_api_v1_settings_agendas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgendaOut"][];
+                };
+            };
+        };
+    };
+    connect_agenda_api_v1_settings_agendas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IcsAgendaIn"] | components["schemas"]["ExchangeAgendaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgendaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disconnect_agenda_api_v1_settings_agendas__agenda_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agenda_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

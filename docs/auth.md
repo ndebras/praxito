@@ -24,7 +24,7 @@ signed-in user with the `current_actor` dependency, which also checks the token.
 | Variable | Where | Notes |
 | --- | --- | --- |
 | `PRAXIS_GITHUB_CLIENT_ID`, `PRAXIS_GITHUB_CLIENT_SECRET` | SOPS secrets | OAuth app of the environment; sign-in answers 503 until set |
-| `PRAXIS_SESSION_SECRET` | SOPS secrets | Without it, a random key is used and sessions end at each restart |
+| `PRAXIS_SESSION_SECRET` | SOPS secrets | Also encrypts the agendas connected in Settings (changing it means connecting them again). Without it, a random key is used and sessions end at each restart |
 | `PRAXIS_ALLOWED_GITHUB_IDS` | `/etc/praxis/<env>.conf` on the VPS | JSON list of GitHub user ids, e.g. `[1234567]`. Required to sign in; local development and tests use a placeholder account |
 | `PRAXIS_BASE_URL` | `/etc/praxis/<env>.conf` on the VPS | Public URL, e.g. `https://tasks.example.com`. Required in dev and prod (the app refuses to start without it); `http://localhost:8000` otherwise |
 

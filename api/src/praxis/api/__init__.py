@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from praxis.api import (
     account,
     activity,
+    appointments,
     attachments,
     comments,
     filters,
@@ -48,6 +49,7 @@ def install_api(app: FastAPI) -> None:
         tasks,
         quick_add,
         views,
+        appointments,
         activity,
         account,
         reminders,

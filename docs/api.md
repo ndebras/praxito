@@ -59,6 +59,8 @@ the faulty part.
 | `GET /api/v1/views/upcoming?start=&days=14` | Open tasks day by day (every day of the range listed, 1 to 92 days), smart sort; `overdue` first when the range starts today |
 | `GET /api/v1/views/calendar?start=&days=7` | Tasks placed on their day in the user's zone, 1 to 92 days: `tasks` once each, and `entries` (`task_id`, `day`, `time`, `projected`). `project_id` or `query` (a filter) limits it. A recurring task also gives its next dates, `projected`, as if it were done on time; `?include_completed=true` adds completed tasks |
 | `GET /api/v1/views/unscheduled` | Open tasks without a time (VUE-04), smart sort: dated ones, then those without a date; `project_id` or `query` limits it |
+| `GET /api/v1/appointments?start=&days=7` | Appointments of the connected agendas (PLA-09), read-only: `configured`, `failed` (names of the agendas that did not answer, shown from their last copy), `appointments`; `start` and `end` (excluded) are dates when `all_day` |
+| `GET/POST /api/v1/settings/agendas`, `DELETE /api/v1/settings/agendas/{id}` | Connected agendas (web session only): `POST {kind: "ics", url}` or `{kind: "exchange", server, email, password}` reads the agenda, then keeps its access encrypted; it is never sent back |
 | `POST /api/v1/views/today/reschedule-overdue` | Moves every overdue open task to today, keeping its time; a recurring task keeps its series (PLA-05) |
 | `GET /api/v1/views/deadlines?within_days=7` | Open tasks whose deadline is past or within the given days, soonest first (PLA-03) |
 | `GET /api/v1/views/completed?start=&days=7&project_id=` | Tasks completed over `days` days (1 to 366) ending today, or from `start`; latest first (SUI-02) |

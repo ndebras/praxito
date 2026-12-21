@@ -75,11 +75,34 @@ requests, and `unwrap()` turns an error answer into an `ApiError` carrying the A
   keeps its series; its faded dates do not move. A fixed time stays fixed, in the user's zone.
 - **To plan** (VUE-04) opens a panel of the open tasks without a time, overdue ones
   first, by project or label: drag one to an hour or a day, or click it to open it.
+- **Appointments** (PLA-09) of other agendas (Exchange, Google Calendar...) show hatched,
+  read-only, once connected in Settings (below); the button hides them.
 - **Color** (VUE-06): by priority, project or first label. The filters and **Show completed**
   work as in the other views.
 
 Code: `src/calendar/`, with FullCalendar 7 (MIT). It loads only when a calendar is shown
 (`LazyCalendar`), in a file of its own. The API places the tasks (`GET /api/v1/views/calendar`).
+
+### Appointments of other agendas
+
+Connect them in **Settings**, **Appointments**; several can be shown together (10 at most):
+
+- **iCal link**: publish the calendar in the agenda with all its details and paste its ICS
+  link (Outlook on the web: Settings, Calendar, Shared calendars, Publish a calendar).
+- **Exchange account**: server, email address and password; the account's main calendar is
+  read through Exchange Web Services (basic or NTLM sign-in, so not Microsoft 365).
+
+Praxito reads an agenda once before keeping it, and says why when it cannot. Links and
+passwords are encrypted in the database (`src/praxis/vault.py`, with a key derived from
+`PRAXIS_SESSION_SECRET`, so in the backups too), never logged and never sent back. Only a
+signed-in browser can change them, not an API token nor Claude. When `PRAXIS_SESSION_SECRET`
+changes, the agendas must be connected again.
+
+The API (`src/praxis/appointments/`) asks each agenda at most every five minutes and keeps
+the appointments in memory only, recurring ones expanded. When an agenda does not answer,
+its last copy shows with a warning; a refused Exchange password is tried again after an
+hour only, so that the account is not locked. In an ICS link, tasks coming back through a
+subscription to Praxito's own feed are left out.
 
 ## Filters, labels and search
 
