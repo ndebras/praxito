@@ -76,7 +76,7 @@ describe("project board", () => {
     fakeApi(base);
     renderAt("/projects/HOME");
     await screen.findByRole("region", { name: "No section" });
-    expect(cards("No section").map((c) => c.textContent)).toEqual(["Pay rent0/1"]);
+    expect(cards("No section").map((c) => c.textContent)).toEqual(["Pay rentT-10/1"]);
     expect(cards("Kitchen")).toHaveLength(1);
     expect(cards("Garden")).toHaveLength(0);
     expect(screen.queryByRole("region", { name: "Completed" })).not.toBeInTheDocument();

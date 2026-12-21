@@ -162,6 +162,12 @@ Each action is one `POST /api/v1/tasks/batch`: every task changes, or none. The 
 the operations that undo it, which **Undo** and Ctrl+Z send back. While tasks are being
 selected, rows and cards cannot be dragged; completed tasks cannot be selected.
 
+## Short references
+
+Each task shows its reference in small next to its title (`T-42`), in lists, boards and the
+task panel, where a click copies it. Searching for `T-42` finds the task, and Claude accepts
+it too.
+
 ## Comments
 
 The task panel ends with the comments of the task; the bubble next to a project's title

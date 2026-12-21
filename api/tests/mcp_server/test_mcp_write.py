@@ -67,6 +67,7 @@ def test_add_with_fields(mcp: McpClient) -> None:
     assert report["labels"] == ["deep"] and report["description"] == "Q4"
     assert call == {
         "id": call["id"],
+        "ref": "T-2",
         "content": "call Bob",
         "project": "Inbox",
         "priority": "p3",

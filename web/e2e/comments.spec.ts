@@ -23,6 +23,9 @@ test("comments on a task, found by search, and on its project", async ({ page })
 
   await page.goto(`/search?q=${word}`);
   await expect(page.getByRole("button", { name: "Open Paint the hall" })).toBeVisible();
+  // By its short reference too, shown next to the title.
+  await page.goto(`/search?q=${task.ref}`);
+  await expect(page.getByRole("button", { name: "Open Paint the hall" })).toContainText(task.ref);
 });
 
 test("a photo and a document attached to a comment", async ({ page }) => {

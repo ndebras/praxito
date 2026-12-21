@@ -116,6 +116,7 @@ def task_json(task: Task, names: dict[str, str], zone: ZoneInfo) -> dict[str, An
         due = day.isoformat() + (f" {at:%H:%M}" if at is not None else "")
     data: dict[str, Any] = {
         "id": task.id,
+        "ref": task.ref,
         "content": task.content,
         "project": names.get(task.project_id, task.project_id),
         "section": names.get(task.section_id, task.section_id) if task.section_id else None,

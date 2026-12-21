@@ -34,7 +34,7 @@ describe("sections", () => {
     fakeApi(base);
     renderAt("/projects/HOME");
     const loose = await screen.findByRole("list", { name: "Home tasks" });
-    expect(loose).toHaveTextContent("Pay rent1/3");
+    expect(loose).toHaveTextContent("Pay rentT-11/3");
     expect(within(loose).getByLabelText("1 of 3 sub-tasks done")).toBeInTheDocument();
     const kitchen = await screen.findByRole("region", { name: "Kitchen" });
     expect(within(kitchen).getByRole("heading", { name: "Kitchen" })).toBeVisible();

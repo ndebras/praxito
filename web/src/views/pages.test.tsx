@@ -32,7 +32,7 @@ describe("task views", () => {
     renderAt("/inbox");
     const list = await screen.findByRole("list", { name: "Inbox tasks" });
     const items = within(list).getAllByRole("listitem");
-    expect(items.map((i) => i.textContent)).toEqual(["Plan tripMon 6 Jan 2020 09:30travel", "Book train"]);
+    expect(items.map((i) => i.textContent)).toEqual(["Plan tripT-1Mon 6 Jan 2020 09:30travel", "Book trainT-1"]);
     expect(within(list).getByRole("checkbox", { name: "Complete Plan trip" })).toBeEnabled();
   });
 
@@ -54,8 +54,8 @@ describe("task views", () => {
     renderAt("/today");
     expect(await screen.findByRole("heading", { name: "Mon 21 Dec · Today" })).toBeVisible();
     const overdue = screen.getByRole("list", { name: "Overdue tasks" });
-    expect(overdue).toHaveTextContent("Pay billSat 19 DecHome");
-    expect(screen.getByRole("list", { name: "Tasks due today" })).toHaveTextContent("Call mumTodayInbox");
+    expect(overdue).toHaveTextContent("Pay billT-1Sat 19 DecHome");
+    expect(screen.getByRole("list", { name: "Tasks due today" })).toHaveTextContent("Call mumT-1TodayInbox");
     expect(screen.getByLabelText("Recurring")).toBeInTheDocument();
   });
 
@@ -76,7 +76,7 @@ describe("task views", () => {
     renderAt("/today");
     const list = await screen.findByRole("list", { name: "Tasks due today" });
     const rows = within(list).getAllByRole("listitem");
-    expect(rows.map((r) => r.textContent)).toEqual(["Call mumInbox", "Paint the hallInbox", "Buy paintInbox", "Book flightsPlan the tripInbox"]);
+    expect(rows.map((r) => r.textContent)).toEqual(["Call mumT-1Inbox", "Paint the hallT-1Inbox", "Buy paintT-1Inbox", "Book flightsT-1Plan the tripInbox"]);
     expect(screen.queryByLabelText("Sub-task of Paint the hall")).toBeNull();
     expect(screen.getByLabelText("Sub-task of Plan the trip")).toBeInTheDocument();
   });

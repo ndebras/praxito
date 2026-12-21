@@ -115,6 +115,7 @@ def sync_changes(
 
 CSV_COLUMNS = [
     "id",
+    "ref",
     "content",
     "description",
     "project",
@@ -161,6 +162,7 @@ def export(actor: CurrentActor, db: Db, format: Literal["json", "csv"] = "json")
         writer.writerow(
             [
                 task.id,
+                task.ref,
                 task.content,
                 task.description,
                 names.get(task.project_id, ""),

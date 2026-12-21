@@ -76,6 +76,10 @@ give `subtasks: {completed, total}` for tasks with direct sub-tasks (ORG-04). Su
 in lists also give `parent_content`, the title of their parent. `comment_count` is the
 number of comments of the task.
 
+`ref` is the short reference of a task, such as `T-42`: a number that grows with each new
+task of the user and is never given twice. It is accepted wherever a task id is, in any case
+and with or without the dash (`t42`), and by the search.
+
 PATCH changes only the fields sent; `null` clears a nullable field (date, time,
 recurrence, deadline, duration, parent…). Tasks take label **names**: missing labels are
 created. Times are local `HH:MM`; `due_timezone` set means a fixed time in that zone,

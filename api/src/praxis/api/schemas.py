@@ -145,6 +145,7 @@ class SubtaskCount(BaseModel):
 
 class TaskOut(BaseModel):
     id: str
+    ref: str = Field(description="Short reference (T-42), accepted wherever a task id is")
     content: str
     description: str
     project_id: str
@@ -186,6 +187,7 @@ class TaskOut(BaseModel):
     ) -> "TaskOut":
         return cls(
             id=task.id,
+            ref=task.ref,
             content=task.content,
             description=task.description,
             project_id=task.project_id,

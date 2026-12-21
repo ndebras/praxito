@@ -146,6 +146,9 @@ export function TaskRowContent({ task, today, project, nested }: { task: Task; t
       >
         <Typography sx={{ overflowWrap: "anywhere", ...(task.is_completed && { textDecoration: "line-through", color: "text.secondary" }) }}>
           <Markdown text={task.content} links={false} />
+          <Box component="span" sx={{ ml: 1, typography: "caption", color: "text.secondary", whiteSpace: "nowrap", display: "inline-block", textDecoration: "none" }}>
+            {task.ref}
+          </Box>
         </Typography>
         {task.description && (
           <Typography variant="body2" color="text.secondary" noWrap>

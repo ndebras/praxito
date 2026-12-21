@@ -83,6 +83,9 @@ and the expected value.
 Destructive tools carry `destructiveHint`, so claude.ai asks for confirmation before
 calling them; their descriptions also tell Claude to confirm with the user.
 
+Every task comes with its short reference (`ref`, `T-42`), the one the app shows; tools
+accept it wherever a task id is expected, so "complete T-42" works at once.
+
 Lists are paginated by cursor: at most 50 items per call, and `next_cursor` is set
 while more remain.
 

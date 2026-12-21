@@ -60,6 +60,7 @@ def test_overview_lists_tasks(mcp: McpClient) -> None:
     task = data["today_tasks"][0]
     assert task == {
         "id": task["id"],
+        "ref": "T-1",
         "content": "Pay OVH",
         "project": "Inbox",
         "priority": "p2",

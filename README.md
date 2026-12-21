@@ -44,6 +44,7 @@ Protocol.
 - Kanban boards: by section in projects, by priority, date or label elsewhere; cards move by
   drag and drop, columns can be hidden.
 - Comments in Markdown on tasks and projects, with attached files.
+- A short reference on each task (`T-42`), to find it or name it to Claude.
 - Bulk actions on several tasks at once, with undo.
 - A filter language (`today & p1`, `#Work & @calls`, `overdue | no date`), saved
   filters and full-text search.
