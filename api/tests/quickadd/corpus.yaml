@@ -1,0 +1,214 @@
+# Quick add acceptance corpus (V1.0 criterion: at least 95 % of the sentences pass).
+#
+# Reference day: Wednesday 6 January 2027, in Europe/Brussels.
+# Existing projects: Maison, Travail, Home, Work, Side Project.
+# Existing sections: Admin, Errands, Papiers.
+#
+# Keys: c content (always checked), d due date, t time, p priority, pr project,
+# s section, l labels, r RRULE, fc from completion, u recurrence end, dl deadline,
+# du duration in minutes. A missing key means "not set": every field is checked.
+# Expected values are what a person would expect, not what the parser returns.
+
+en:
+  - {text: "Buy milk tomorrow at 5pm @errands", c: Buy milk, d: 2027-01-07, t: "17:00", l: [errands]}
+  - {text: "Call mom every sunday at 10am", c: Call mom, d: 2027-01-10, t: "10:00", r: "FREQ=WEEKLY;BYDAY=SU"}
+  - {text: "Dentist Jan 15 2pm #Home", c: Dentist, d: 2027-01-15, t: "14:00", pr: Home}
+  - {text: "Pay rent every month on the 1st p1", c: Pay rent, d: 2027-02-01, p: 1, r: "FREQ=MONTHLY;BYMONTHDAY=1"}
+  - {text: "Review PR in 3 days", c: Review PR, d: 2027-01-09}
+  - {text: "Gym every mon, wed, fri at 7am", c: Gym, d: 2027-01-06, t: "07:00", r: "FREQ=WEEKLY;BYDAY=MO,WE,FR"}
+  - {text: "Submit report {friday} p2", c: Submit report, dl: 2027-01-08, p: 2}
+  - {text: "Meeting next monday 9:30 for 1h", c: Meeting, d: 2027-01-11, t: "09:30", du: 60}
+  - {text: "Water plants every 3 days", c: Water plants, d: 2027-01-06, r: "FREQ=DAILY;INTERVAL=3"}
+  - {text: "Taxes every year on April 15", c: Taxes, d: 2027-04-15, r: "FREQ=YEARLY;BYMONTH=4;BYMONTHDAY=15"}
+  - {text: "Standup every weekday at 9", c: Standup, d: 2027-01-06, t: "09:00", r: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"}
+  - {text: "Read book every! 2 weeks", c: Read book, d: 2027-01-06, r: "FREQ=WEEKLY;INTERVAL=2", fc: true}
+  - {text: "Lunch with Anna 12/01", c: Lunch with Anna, d: 2027-01-12}
+  - {text: "Clean garage this weekend", c: Clean garage, d: 2027-01-09}
+  - {text: "Plan trip next month #Side Project", c: Plan trip, d: 2027-02-01, pr: Side Project}
+  - {text: "Email Paul today", c: Email Paul, d: 2027-01-06}
+  - {text: "Fix bike p3", c: Fix bike, p: 3}
+  - {text: "Buy flowers for Sarah @gifts @family", c: Buy flowers for Sarah, l: [gifts, family]}
+  - {text: "Book flights #Travel", c: "Book flights #Travel"}
+  - {text: "Renew passport end of month", c: Renew passport, d: 2027-01-31}
+  - {text: "Pick up dry cleaning tod", c: Pick up dry cleaning, d: 2027-01-06}
+  - {text: "Prepare slides tmrw 14:00", c: Prepare slides, d: 2027-01-07, t: "14:00"}
+  - {text: "Team lunch on friday at noon", c: Team lunch, d: 2027-01-08, t: "12:00"}
+  - {text: "Send invoice next week #Work", c: Send invoice, d: 2027-01-11, pr: Work}
+  - {text: "Car service in 2 months", c: Car service, d: 2027-03-06}
+  - {text: "Renew domain in 1 year", c: Renew domain, d: 2028-01-06}
+  - {text: "Backup laptop every other week", c: Backup laptop, d: 2027-01-06, r: "FREQ=WEEKLY;INTERVAL=2"}
+  - {text: "Check smoke alarm every 6 months", c: Check smoke alarm, d: 2027-01-06, r: "FREQ=MONTHLY;INTERVAL=6"}
+  - {text: "Pay credit card every 15th", c: Pay credit card, d: 2027-01-15, r: "FREQ=MONTHLY;BYMONTHDAY=15"}
+  - {text: "Team retro every last friday", c: Team retro, d: 2027-01-29, r: "FREQ=MONTHLY;BYDAY=-1FR"}
+  - {text: "Board meeting every first monday of the month", c: Board meeting, d: 2027-02-01, r: "FREQ=MONTHLY;BYDAY=1MO"}
+  - {text: "Mom's birthday every March 3", c: "Mom's birthday", d: 2027-03-03, r: "FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=3"}
+  - {text: "Call grandma every 2nd sunday of the month", c: Call grandma, d: 2027-01-10, r: "FREQ=MONTHLY;BYDAY=2SU"}
+  - {text: "Stretch every day at 7:30", c: Stretch, d: 2027-01-06, t: "07:30", r: "FREQ=DAILY"}
+  - {text: "Water garden every weekend", c: Water garden, d: 2027-01-09, r: "FREQ=WEEKLY;BYDAY=SA,SU"}
+  - {text: "Clean fridge every! month", c: Clean fridge, d: 2027-01-06, r: "FREQ=MONTHLY", fc: true}
+  - {text: "Take vitamins every day starting monday", c: Take vitamins, d: 2027-01-11, r: "FREQ=DAILY"}
+  - {text: "Physio every tuesday until Feb 23", c: Physio, d: 2027-01-12, r: "FREQ=WEEKLY;BYDAY=TU", u: 2027-02-23}
+  - {text: "Quarterly review every 3 months starting Feb 1", c: Quarterly review, d: 2027-02-01, r: "FREQ=MONTHLY;INTERVAL=3"}
+  - {text: "Write blog post p1 #Side Project @writing", c: Write blog post, p: 1, pr: Side Project, l: [writing]}
+  - {text: "Prepare budget {Jan 20} next monday", c: Prepare budget, dl: 2027-01-20, d: 2027-01-11}
+  - {text: "Call plumber at 8am", c: Call plumber, d: 2027-01-06, t: "08:00"}
+  - {text: "Dinner at 7:30pm", c: Dinner, d: 2027-01-06, t: "19:30"}
+  - {text: "Workshop Feb 3 at 9am for 2h", c: Workshop, d: 2027-02-03, t: "09:00", du: 120}
+  - {text: "Interview tomorrow 3pm for 45 min", c: Interview, d: 2027-01-07, t: "15:00", du: 45}
+  - {text: "Run 10k on 21/03", c: Run 10k, d: 2027-03-21}
+  - {text: "Buy gift on Dec 24", c: Buy gift, d: 2027-12-24}
+  - {text: "Return library books monday", c: Return library books, d: 2027-01-11}
+  - {text: "Fix leaking tap p2 #Home @diy", c: Fix leaking tap, p: 2, pr: Home, l: [diy]}
+  - {text: "Pay electricity bill 2027-01-20", c: Pay electricity bill, d: 2027-01-20}
+  - {text: "Order printer ink in 10 days", c: Order printer ink, d: 2027-01-16}
+  - {text: "Read chapter 5 tonight", c: Read chapter 5, d: 2027-01-06}
+  - {text: "Weekly report every friday at 5pm #Work", c: Weekly report, d: 2027-01-08, t: "17:00", pr: Work, r: "FREQ=WEEKLY;BYDAY=FR"}
+  - {text: "Pay phone bill every month on the 20th", c: Pay phone bill, d: 2027-01-20, r: "FREQ=MONTHLY;BYMONTHDAY=20"}
+  - {text: "Clean windows every other saturday", c: Clean windows, d: 2027-01-09, r: "FREQ=WEEKLY;INTERVAL=2;BYDAY=SA"}
+  - {text: "Visit dentist every 6 months starting March 1", c: Visit dentist, d: 2027-03-01, r: "FREQ=MONTHLY;INTERVAL=6"}
+  - {text: "Yoga every tue and thu at 6pm", c: Yoga, d: 2027-01-07, t: "18:00", r: "FREQ=WEEKLY;BYDAY=TU,TH"}
+  - {text: "Practice piano every day for 30 min", c: Practice piano, d: 2027-01-06, r: "FREQ=DAILY", du: 30}
+  - {text: "Rent on the 1st of every month", c: Rent, d: 2027-02-01, r: "FREQ=MONTHLY;BYMONTHDAY=1"}
+  - {text: "Change toothbrush every! 3 months", c: Change toothbrush, d: 2027-01-06, r: "FREQ=MONTHLY;INTERVAL=3", fc: true}
+  - {text: "Garbage out every monday", c: Garbage out, d: 2027-01-11, r: "FREQ=WEEKLY;BYDAY=MO"}
+  - {text: "Ship package {tomorrow} p1", c: Ship package, dl: 2027-01-07, p: 1}
+  - {text: "Draft contract /Admin #Work", c: Draft contract, s: Admin, pr: Work}
+  - {text: "Pay #1 priority bill", c: "Pay #1 priority bill"}
+  - {text: "Email boss@company.com tomorrow", c: Email boss@company.com, d: 2027-01-07}
+  - {text: "Call 555-1234 tomorrow", c: Call 555-1234, d: 2027-01-07}
+  - {text: "Meet Tom at the cafe at 3pm", c: Meet Tom at the cafe, d: 2027-01-06, t: "15:00"}
+  - {text: "Finish chapter 3 next tuesday", c: Finish chapter 3, d: 2027-01-12}
+  - {text: "Plan party on saturday", c: Plan party, d: 2027-01-09}
+  - {text: "Review goals jan 31", c: Review goals, d: 2027-01-31}
+  - {text: "File expenses 31 January", c: File expenses, d: 2027-01-31}
+  - {text: "Order pizza at midnight", c: Order pizza, d: 2027-01-06, t: "00:00"}
+  - {text: "Pay invoice in 2 weeks p2 #Work", c: Pay invoice, d: 2027-01-20, p: 2, pr: Work}
+  - {text: "Renew insurance next year", c: Renew insurance, d: 2028-01-01}
+  - {text: "Book hotel next weekend", c: Book hotel, d: 2027-01-16}
+  - {text: "Call dad sunday", c: Call dad, d: 2027-01-10}
+  - {text: "Recycling every other thursday", c: Recycling, d: 2027-01-07, r: "FREQ=WEEKLY;INTERVAL=2;BYDAY=TH"}
+  - {text: "Pay mortgage every 1st", c: Pay mortgage, d: 2027-02-01, r: "FREQ=MONTHLY;BYMONTHDAY=1"}
+  - {text: "Clean desk every friday starting Jan 15", c: Clean desk, d: 2027-01-15, r: "FREQ=WEEKLY;BYDAY=FR"}
+  - {text: "Check emails every weekday at 8:30am", c: Check emails, d: 2027-01-06, t: "08:30", r: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"}
+  - {text: "Monthly report every last day of the month", c: Monthly report, d: 2027-01-31, r: "FREQ=MONTHLY;BYMONTHDAY=-1"}
+  - {text: "Bills every first day of the month", c: Bills, d: 2027-02-01, r: "FREQ=MONTHLY;BYMONTHDAY=1"}
+  - {text: "Anniversary every 14 february", c: Anniversary, d: 2027-02-14, r: "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=14"}
+  - {text: "Prepare taxes p2 {April 30}", c: Prepare taxes, p: 2, dl: 2027-04-30}
+  - {text: "Sprint planning every other monday at 10am", c: Sprint planning, d: 2027-01-11, t: "10:00", r: "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"}
+  - {text: "Call vet tomorrow at 9", c: Call vet, d: 2027-01-07, t: "09:00"}
+  - {text: "Buy groceries @errands #Home today", c: Buy groceries, d: 2027-01-06, pr: Home, l: [errands]}
+  - {text: "Fix bug #Work p1 @urgent tomorrow 10:00", c: Fix bug, d: 2027-01-07, t: "10:00", p: 1, pr: Work, l: [urgent]}
+  - {text: "Order new glasses 15/02", c: Order new glasses, d: 2027-02-15}
+  - {text: "Vacuum every saturday until March 27", c: Vacuum, d: 2027-01-09, r: "FREQ=WEEKLY;BYDAY=SA", u: 2027-03-27}
+  - {text: "Pay rent every! month starting Feb 1", c: Pay rent, d: 2027-02-01, r: "FREQ=MONTHLY", fc: true}
+  - {text: "Call the school day after tomorrow", c: Call the school, d: 2027-01-08}
+  - {text: "Pay parking ticket thursday p1", c: Pay parking ticket, d: 2027-01-07, p: 1}
+  - {text: "Prepare agenda 1/2 at 11:00", c: Prepare agenda, d: 2027-02-01, t: "11:00"}
+  - {text: "Renew car tax every year", c: Renew car tax, d: 2027-01-06, r: "FREQ=YEARLY"}
+  - {text: "Call Ben at 6pm @calls", c: Call Ben, d: 2027-01-06, t: "18:00", l: [calls]}
+  - {text: "Write thank-you notes", c: Write thank-you notes}
+  - {text: "Defrost freezer every 4 months starting April 1", c: Defrost freezer, d: 2027-04-01, r: "FREQ=MONTHLY;INTERVAL=4"}
+  - {text: "Coffee with Mia friday 8:15", c: Coffee with Mia, d: 2027-01-08, t: "08:15"}
+  - {text: "Prepare demo #Work {next week} p1", c: Prepare demo, pr: Work, dl: 2027-01-11, p: 1}
+
+fr:
+  - {text: "Courses demain 18h @supermarché", c: Courses, d: 2027-01-07, t: "18:00", l: [supermarché]}
+  - {text: "Rendez-vous médecin le 3 janvier à 14h30", c: Rendez-vous médecin, d: 2028-01-03, t: "14:30"}
+  - {text: "Réunion lundi prochain 10h #Travail", c: Réunion, d: 2027-01-11, t: "10:00", pr: Travail}
+  - {text: "Arroser les plantes tous les 2 jours", c: Arroser les plantes, d: 2027-01-06, r: "FREQ=DAILY;INTERVAL=2"}
+  - {text: "Facture fin du mois p1", c: Facture, d: 2027-01-31, p: 1}
+  - {text: "Appeler le garage dans 2 semaines", c: Appeler le garage, d: 2027-01-20}
+  - {text: "Sport tous les lundis, mercredis et vendredis à 7h", c: Sport, d: 2027-01-06, t: "07:00", r: "FREQ=WEEKLY;BYDAY=MO,WE,FR"}
+  - {text: "Anniversaire de Léa le 14/02", c: Anniversaire de Léa, d: 2027-02-14}
+  - {text: "Vidange tous les! 6 mois", c: Vidange, d: 2027-01-06, r: "FREQ=MONTHLY;INTERVAL=6", fc: true}
+  - {text: "Point hebdo chaque vendredi à 16h pendant 30 min", c: Point hebdo, d: 2027-01-08, t: "16:00", r: "FREQ=WEEKLY;BYDAY=FR", du: 30}
+  - {text: "Déclaration d'impôts {15 mai} p2", c: "Déclaration d'impôts", dl: 2027-05-15, p: 2}
+  - {text: "Préparer la présentation après-demain", c: Préparer la présentation, d: 2027-01-08}
+  - {text: "Lire chaque jour ouvré à 8h", c: Lire, d: 2027-01-06, t: "08:00", r: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"}
+  - {text: "Réviser tous les derniers vendredis du mois", c: Réviser, d: 2027-01-29, r: "FREQ=MONTHLY;BYDAY=-1FR"}
+  - {text: "Payer la facture OVH chaque 1er du mois p2 #Maison", c: Payer la facture OVH, d: 2027-02-01, p: 2, pr: Maison, r: "FREQ=MONTHLY;BYMONTHDAY=1"}
+  - {text: "Impôts tous les ans le 15 mai", c: Impôts, d: 2027-05-15, r: "FREQ=YEARLY;BYMONTH=5;BYMONTHDAY=15"}
+  - {text: "Loyer tous les mois le 5", c: Loyer, d: 2027-02-05, r: "FREQ=MONTHLY;BYMONTHDAY=5"}
+  - {text: "Appeler maman dimanche", c: Appeler maman, d: 2027-01-10}
+  - {text: "Acheter du pain aujourd'hui", c: Acheter du pain, d: 2027-01-06}
+  - {text: "Acheter du pain auj", c: Acheter du pain, d: 2027-01-06}
+  - {text: "Envoyer le devis ce soir", c: Envoyer le devis, d: 2027-01-06}
+  - {text: "Rappeler Julie demain à 9h", c: Rappeler Julie, d: 2027-01-07, t: "09:00"}
+  - {text: "Déjeuner avec Marc vendredi à midi", c: Déjeuner avec Marc, d: 2027-01-08, t: "12:00"}
+  - {text: "Changer les draps tous les dimanches", c: Changer les draps, d: 2027-01-10, r: "FREQ=WEEKLY;BYDAY=SU"}
+  - {text: "Payer la cantine tous les 10 du mois", c: Payer la cantine, d: 2027-01-10, r: "FREQ=MONTHLY;BYMONTHDAY=10"}
+  - {text: "Réunion d'équipe chaque lundi à 9h30 #Travail", c: "Réunion d'équipe", d: 2027-01-11, t: "09:30", pr: Travail, r: "FREQ=WEEKLY;BYDAY=MO"}
+  - {text: "Nettoyer la voiture ce week-end", c: Nettoyer la voiture, d: 2027-01-09}
+  - {text: "Planifier les vacances le mois prochain", c: Planifier les vacances, d: 2027-02-01}
+  - {text: "Renouveler le passeport l'année prochaine", c: Renouveler le passeport, d: 2028-01-01}
+  - {text: "Prendre rendez-vous chez le dentiste dans 3 jours", c: Prendre rendez-vous chez le dentiste, d: 2027-01-09}
+  - {text: "Faire le bilan la semaine prochaine", c: Faire le bilan, d: 2027-01-11}
+  - {text: "Ranger le grenier p3", c: Ranger le grenier, p: 3}
+  - {text: "Acheter un cadeau @famille @anniversaire", c: Acheter un cadeau, l: [famille, anniversaire]}
+  - {text: "Préparer le budget /Admin #Maison", c: Préparer le budget, s: Admin, pr: Maison}
+  - {text: "Appeler le plombier à 8h", c: Appeler le plombier, d: 2027-01-06, t: "08:00"}
+  - {text: "Dîner chez Paul samedi à 20h", c: Dîner chez Paul, d: 2027-01-09, t: "20:00"}
+  - {text: "Atelier le 3 février à 9h pendant 2h", c: Atelier, d: 2027-02-03, t: "09:00", du: 120}
+  - {text: "Entretien demain 15h pendant 45 min", c: Entretien, d: 2027-01-07, t: "15:00", du: 45}
+  - {text: "Courir tous les jours à 7h30", c: Courir, d: 2027-01-06, t: "07:30", r: "FREQ=DAILY"}
+  - {text: "Méditer chaque jour pendant 10 min", c: Méditer, d: 2027-01-06, r: "FREQ=DAILY", du: 10}
+  - {text: "Sortir les poubelles tous les mardis", c: Sortir les poubelles, d: 2027-01-12, r: "FREQ=WEEKLY;BYDAY=TU"}
+  - {text: "Arroser le jardin tous les week-ends", c: Arroser le jardin, d: 2027-01-09, r: "FREQ=WEEKLY;BYDAY=SA,SU"}
+  - {text: "Nettoyer le frigo tous les! mois", c: Nettoyer le frigo, d: 2027-01-06, r: "FREQ=MONTHLY", fc: true}
+  - {text: "Vitamines tous les jours à partir de lundi", c: Vitamines, d: 2027-01-11, r: "FREQ=DAILY"}
+  - {text: "Kiné tous les mardis jusqu'au 23 février", c: Kiné, d: 2027-01-12, r: "FREQ=WEEKLY;BYDAY=TU", u: 2027-02-23}
+  - {text: "Bilan trimestriel tous les 3 mois à partir du 1er février", c: Bilan trimestriel, d: 2027-02-01, r: "FREQ=MONTHLY;INTERVAL=3"}
+  - {text: "Écrire l'article p1 #Maison @écriture", c: "Écrire l'article", p: 1, pr: Maison, l: [écriture]}
+  - {text: "Préparer le budget {20 janvier} lundi prochain", c: Préparer le budget, dl: 2027-01-20, d: 2027-01-11}
+  - {text: "Appeler la banque à 14h15", c: Appeler la banque, d: 2027-01-06, t: "14:15"}
+  - {text: "Rendez-vous le 21/03 à 10h", c: Rendez-vous, d: 2027-03-21, t: "10:00"}
+  - {text: "Acheter un cadeau le 24 décembre", c: Acheter un cadeau, d: 2027-12-24}
+  - {text: "Rendre les livres lundi", c: Rendre les livres, d: 2027-01-11}
+  - {text: "Réparer le robinet p2 #Maison @bricolage", c: Réparer le robinet, p: 2, pr: Maison, l: [bricolage]}
+  - {text: "Payer l'électricité le 2027-01-20", c: "Payer l'électricité", d: 2027-01-20}
+  - {text: "Commander de l'encre dans 10 jours", c: "Commander de l'encre", d: 2027-01-16}
+  - {text: "Lire le chapitre 5 ce soir", c: Lire le chapitre 5, d: 2027-01-06}
+  - {text: "Rapport hebdo chaque vendredi à 17h #Travail", c: Rapport hebdo, d: 2027-01-08, t: "17:00", pr: Travail, r: "FREQ=WEEKLY;BYDAY=FR"}
+  - {text: "Payer le téléphone le 20 de chaque mois", c: Payer le téléphone, d: 2027-01-20, r: "FREQ=MONTHLY;BYMONTHDAY=20"}
+  - {text: "Laver les vitres toutes les 2 semaines", c: Laver les vitres, d: 2027-01-06, r: "FREQ=WEEKLY;INTERVAL=2"}
+  - {text: "Dentiste tous les 6 mois à partir du 1er mars", c: Dentiste, d: 2027-03-01, r: "FREQ=MONTHLY;INTERVAL=6"}
+  - {text: "Yoga tous les mardis et jeudis à 18h", c: Yoga, d: 2027-01-07, t: "18:00", r: "FREQ=WEEKLY;BYDAY=TU,TH"}
+  - {text: "Piano tous les jours pendant 30 min", c: Piano, d: 2027-01-06, r: "FREQ=DAILY", du: 30}
+  - {text: "Changer la brosse à dents tous les! 3 mois", c: Changer la brosse à dents, d: 2027-01-06, r: "FREQ=MONTHLY;INTERVAL=3", fc: true}
+  - {text: "Envoyer le colis {demain} p1", c: Envoyer le colis, dl: 2027-01-07, p: 1}
+  - {text: "Préparer le contrat /Admin #Travail", c: Préparer le contrat, s: Admin, pr: Travail}
+  - {text: "Classer les factures /Papiers", c: Classer les factures, s: Papiers}
+  - {text: "Payer la facture #1 urgente", c: "Payer la facture #1 urgente"}
+  - {text: "Écrire à jean@exemple.fr demain", c: Écrire à jean@exemple.fr, d: 2027-01-07}
+  - {text: "Appeler le 06 12 34 56 78 demain", c: Appeler le 06 12 34 56 78, d: 2027-01-07}
+  - {text: "Retrouver Tom au café à 15h", c: Retrouver Tom au café, d: 2027-01-06, t: "15:00"}
+  - {text: "Finir le chapitre 3 mardi prochain", c: Finir le chapitre 3, d: 2027-01-12}
+  - {text: "Organiser la fête samedi", c: Organiser la fête, d: 2027-01-09}
+  - {text: "Faire le point le 31 janvier", c: Faire le point, d: 2027-01-31}
+  - {text: "Commander une pizza à minuit", c: Commander une pizza, d: 2027-01-06, t: "00:00"}
+  - {text: "Payer la facture dans 2 semaines p2 #Travail", c: Payer la facture, d: 2027-01-20, p: 2, pr: Travail}
+  - {text: "Renouveler l'assurance l'an prochain", c: "Renouveler l'assurance", d: 2028-01-01}
+  - {text: "Réserver l'hôtel le week-end prochain", c: "Réserver l'hôtel", d: 2027-01-16}
+  - {text: "Sortir le recyclage tous les 15 jours", c: Sortir le recyclage, d: 2027-01-06, r: "FREQ=DAILY;INTERVAL=15"}
+  - {text: "Payer le crédit chaque 1er du mois", c: Payer le crédit, d: 2027-02-01, r: "FREQ=MONTHLY;BYMONTHDAY=1"}
+  - {text: "Ranger le bureau tous les vendredis à partir du 15 janvier", c: Ranger le bureau, d: 2027-01-15, r: "FREQ=WEEKLY;BYDAY=FR"}
+  - {text: "Consulter ses mails chaque jour ouvré à 8h30", c: Consulter ses mails, d: 2027-01-06, t: "08:30", r: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"}
+  - {text: "Rapport mensuel chaque dernier jour du mois", c: Rapport mensuel, d: 2027-01-31, r: "FREQ=MONTHLY;BYMONTHDAY=-1"}
+  - {text: "Factures chaque premier jour du mois", c: Factures, d: 2027-02-01, r: "FREQ=MONTHLY;BYMONTHDAY=1"}
+  - {text: "Fête des mères tous les ans le 30 mai", c: Fête des mères, d: 2027-05-30, r: "FREQ=YEARLY;BYMONTH=5;BYMONTHDAY=30"}
+  - {text: "Préparer les impôts p2 {30 avril}", c: Préparer les impôts, p: 2, dl: 2027-04-30}
+  - {text: "Courses @courses #Maison aujourd'hui", c: Courses, d: 2027-01-06, pr: Maison, l: [courses]}
+  - {text: "Corriger le bug #Travail p1 @urgent demain 10h00", c: Corriger le bug, d: 2027-01-07, t: "10:00", p: 1, pr: Travail, l: [urgent]}
+  - {text: "Passer l'aspirateur tous les samedis jusqu'au 27 mars", c: "Passer l'aspirateur", d: 2027-01-09, r: "FREQ=WEEKLY;BYDAY=SA", u: 2027-03-27}
+  - {text: "Payer le loyer tous les! mois à partir du 1er février", c: Payer le loyer, d: 2027-02-01, r: "FREQ=MONTHLY", fc: true}
+  - {text: "Visite chez mamie mercredi prochain", c: Visite chez mamie, d: 2027-01-13}
+  - {text: "Faire du vélo demain pendant 1h30", c: Faire du vélo, d: 2027-01-07, du: 90}
+  - {text: "Point avec Sophie après-demain à 11h", c: Point avec Sophie, d: 2027-01-08, t: "11:00"}
+  - {text: "Conseil de classe chaque premier lundi du mois", c: Conseil de classe, d: 2027-02-01, r: "FREQ=MONTHLY;BYDAY=1MO"}
+  - {text: "Appeler mamie tous les deuxièmes dimanches du mois", c: Appeler mamie, d: 2027-01-10, r: "FREQ=MONTHLY;BYDAY=2SU"}
+  - {text: "Assurance auto tous les ans", c: Assurance auto, d: 2027-01-06, r: "FREQ=YEARLY"}
+  - {text: "Écrire les cartes de vœux", c: Écrire les cartes de vœux}
+  - {text: "Dégivrer le congélateur tous les 4 mois à partir du 1er avril", c: Dégivrer le congélateur, d: 2027-04-01, r: "FREQ=MONTHLY;INTERVAL=4"}
+  - {text: "Café avec Mia vendredi 8h15", c: Café avec Mia, d: 2027-01-08, t: "08:15"}
+  - {text: "Préparer la démo #Travail {semaine prochaine} p1", c: Préparer la démo, pr: Travail, dl: 2027-01-11, p: 1}
+  - {text: "Préparer l'ordre du jour le 1/2 à 11h", c: "Préparer l'ordre du jour", d: 2027-02-01, t: "11:00"}

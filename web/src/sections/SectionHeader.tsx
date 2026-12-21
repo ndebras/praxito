@@ -1,0 +1,159 @@
+import AddIcon from "@mui/icons-material/Add";
+import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
+import {
+  Alert,
+  Box,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  IconButton,
+  Menu,
+  MenuItem,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
+import { useState, type FormEvent } from "react";
+import type { Section } from "../api/client";
+import { useSectionChange } from "./sections";
+
+/** A one-line field opened by a button: Enter submits, Escape closes. */
+export function InlineAdd({
+  label,
+  placeholder,
+  onSubmit,
+  initial = "",
+  startOpen = false,
+  onClose,
+}: {
+  label: string;
+  placeholder: string;
+  onSubmit: (text: string) => Promise<unknown>;
+  initial?: string;
+  startOpen?: boolean;
+  onClose?: () => void;
+}) {
+  const [open, setOpen] = useState(startOpen);
+  const [text, setText] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const close = () => {
+    setOpen(false);
+    setText(initial);
+    setError(null);
+    onClose?.();
+  };
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!text.trim()) return close();
+    try {
+      await onSubmit(text.trim());
+      setText("");
+      setError(null);
+      if (initial) close();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  if (!open) {
+    return (
+      <Button size="small" startIcon={<AddIcon />} onClick={() => setOpen(true)} sx={{ color: "text.secondary", mt: 0.5 }}>
+        {label}
+      </Button>
+    );
+  }
+  return (
+    <Box component="form" onSubmit={submit} sx={{ my: 1 }}>
+      <TextField
+        autoFocus
+        fullWidth
+        size="small"
+        label={label}
+        placeholder={placeholder}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && close()}
+        onBlur={() => !text.trim() && close()}
+        error={error !== null}
+        helperText={error ?? "Enter to save, Escape to cancel"}
+      />
+    </Box>
+  );
+}
+
+/** Name of a section, with its actions: rename, move, archive, delete. */
+export function SectionHeader({ section, index, count }: { section: Section; index: number; count: number }) {
+  const change = useSectionChange();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const close = () => setAnchor(null);
+  const act = (action: () => void) => () => {
+    close();
+    action();
+  };
+
+  if (renaming) {
+    return (
+      <InlineAdd
+        label="Section name"
+        placeholder="Name"
+        initial={section.name}
+        startOpen
+        onClose={() => setRenaming(false)}
+        onSubmit={(name) => change.mutateAsync({ kind: "rename", section, name })}
+      />
+    );
+  }
+  return (
+    <>
+      <Stack direction="row" sx={{ alignItems: "center", borderBottom: 1, borderColor: "divider", mt: 3 }}>
+        <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700, flexGrow: 1 }}>
+          {section.name}
+        </Typography>
+        <IconButton size="small" aria-label={`Actions for section ${section.name}`} onClick={(e) => setAnchor(e.currentTarget)}>
+          <MoreHorizIcon fontSize="small" />
+        </IconButton>
+      </Stack>
+      <Menu anchorEl={anchor} open={anchor !== null} onClose={close}>
+        <MenuItem onClick={act(() => setRenaming(true))}>Rename</MenuItem>
+        <MenuItem disabled={index === 0} onClick={act(() => change.mutate({ kind: "move", section, index: index - 1 }))}>
+          Move up
+        </MenuItem>
+        <MenuItem disabled={index === count - 1} onClick={act(() => change.mutate({ kind: "move", section, index: index + 1 }))}>
+          Move down
+        </MenuItem>
+        <MenuItem onClick={act(() => change.mutate({ kind: "archive", section }))}>Archive</MenuItem>
+        <MenuItem onClick={act(() => setConfirming(true))} sx={{ color: "error.main" }}>
+          Delete section
+        </MenuItem>
+      </Menu>
+      {change.isError && (
+        <Alert severity="error" sx={{ my: 1 }} onClose={() => change.reset()}>
+          {change.error.message}
+        </Alert>
+      )}
+      <Dialog open={confirming} onClose={() => setConfirming(false)}>
+        <DialogTitle>Delete “{section.name}”?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>Its tasks go to the trash, where you can restore them for 30 days.</DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirming(false)}>Cancel</Button>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={() => {
+              setConfirming(false);
+              change.mutate({ kind: "delete", section });
+            }}
+          >
+            Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
+  );
+}

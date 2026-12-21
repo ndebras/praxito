@@ -1,0 +1,285 @@
+import { Alert, Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+import { useParams } from "react-router";
+import { api, unwrap, type Project, type Task } from "../api/client";
+import { useProjects } from "../app/projects";
+import { useMe } from "../app/session";
+import { ProjectMenu } from "../projects/ProjectMenu";
+import { ProjectTasks } from "../sections/ProjectTasks";
+import { addDays, isoToday, shortDay } from "../tasks/format";
+import { useTaskActions } from "../tasks/TaskActions";
+import { TaskList } from "../tasks/TaskList";
+import { fetchInbox, fetchProjectTasks, fetchToday, fetchUpcoming, taskKeys } from "../tasks/useTasks";
+import { ViewMenu } from "./ViewMenu";
+import { dayHeading, filterTasks, groupTasks, isManual, sortTasks, useViewOptions, type ViewOptions } from "./viewOptions";
+
+function PageTitle({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
+  return (
+    <Stack direction="row" sx={{ alignItems: "flex-start", justifyContent: "space-between", mb: 2 }}>
+      <Typography variant="h5" component="h1" sx={{ fontWeight: 600 }}>
+        {children}
+      </Typography>
+      {actions && <Stack direction="row">{actions}</Stack>}
+    </Stack>
+  );
+}
+
+function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <Typography variant="subtitle2" component="h2" sx={{ fontWeight: 700, mt: 3, mb: 0.5 }}>
+      {children}
+    </Typography>
+  );
+}
+
+/** Loading and error states shared by the task views; renders `children` once loaded. */
+function Loaded<T>({ query, children }: { query: UseQueryResult<T>; children: (data: T) => ReactNode }) {
+  if (query.isPending) {
+    return (
+      <Box sx={{ display: "grid", placeItems: "center", py: 6 }}>
+        <CircularProgress aria-label="Loading tasks" />
+      </Box>
+    );
+  }
+  if (query.isError) {
+    return (
+      <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => query.refetch()}>Retry</Button>}>
+        Could not load tasks: {query.error.message}
+      </Alert>
+    );
+  }
+  return <>{children(query.data)}</>;
+}
+
+function Empty({ children }: { children: string }) {
+  return (
+    <Typography color="text.secondary" sx={{ py: 4, textAlign: "center" }}>
+      {children}
+    </Typography>
+  );
+}
+
+function useToday(): string {
+  const me = useMe();
+  return isoToday(me.data?.timezone ?? "Europe/Brussels");
+}
+
+function useProjectMap(): Map<string, Project> {
+  const projects = useProjects();
+  return new Map((projects.data ?? []).map((p) => [p.id, p]));
+}
+
+/** Tasks filtered, sorted and grouped by the view's options, as flat lists. */
+function GroupedTasks({ tasks, options, today, label, projects, empty }: { tasks: Task[]; options: ViewOptions; today: string; label: string; projects?: Map<string, Project>; empty: string }) {
+  const shown = sortTasks(filterTasks(tasks, options), options.sort, projects);
+  if (shown.length === 0) return <Empty>{empty}</Empty>;
+  const groups = groupTasks(shown, options.group, today, projects);
+  return (
+    <>
+      {groups.map((group) => (
+        <section key={group.key} aria-label={group.title || label}>
+          {group.title && <SectionTitle>{group.title}</SectionTitle>}
+          <TaskList label={group.title ? `${group.title} tasks` : label} tasks={group.tasks} today={today} projects={projects} />
+        </section>
+      ))}
+    </>
+  );
+}
+
+/** Completed tasks at the end of a view, when the view shows them (VUE-07). */
+function CompletedTasks({ tasks, today, projects }: { tasks: Task[]; today: string; projects?: Map<string, Project> }) {
+  if (tasks.length === 0) return null;
+  return (
+    <section aria-label="Completed">
+      <SectionTitle>Completed</SectionTitle>
+      <TaskList label="Completed tasks" tasks={tasks} today={today} projects={projects} />
+    </section>
+  );
+}
+
+/** Inbox or project tasks: sections and drag and drop in manual order, else grouped lists. */
+function ListView({ projectId, label, tasks, options, today, empty }: { projectId: string; label: string; tasks: Task[]; options: ViewOptions; today: string; empty: string }) {
+  const projects = useProjectMap();
+  const open = tasks.filter((t) => !t.is_completed);
+  const done = tasks.filter((t) => t.is_completed);
+  if (isManual(options)) {
+    return (
+      <>
+        <ProjectTasks projectId={projectId} label={label} tasks={open} today={today} empty={empty} />
+        {options.showCompleted && <CompletedTasks tasks={done} today={today} />}
+      </>
+    );
+  }
+  return <GroupedTasks tasks={tasks} options={options} today={today} label={label} projects={projects} empty={empty} />;
+}
+
+export function InboxPage() {
+  const today = useToday();
+  const inbox = useProjects().data?.find((p) => p.is_inbox);
+  const [options, setOptions] = useViewOptions("inbox");
+  const query = useQuery({ queryKey: taskKeys.inbox(options.showCompleted), queryFn: () => fetchInbox(options.showCompleted) });
+  return (
+    <>
+      <PageTitle actions={<ViewMenu options={options} onChange={setOptions} />}>Inbox</PageTitle>
+      <Loaded query={query}>
+        {(tasks) =>
+          inbox ? <ListView projectId={inbox.id} label="Inbox tasks" tasks={tasks} options={options} today={today} empty="Your Inbox is empty." /> : null
+        }
+      </Loaded>
+    </>
+  );
+}
+
+/** "Reschedule" on an overdue section: every overdue task to today (PLA-05). */
+function RescheduleOverdue({ tasks }: { tasks: Task[] }) {
+  const client = useQueryClient();
+  const { offerUndo } = useTaskActions();
+  const move = useMutation({
+    mutationFn: () => unwrap(api.POST("/api/v1/views/today/reschedule-overdue")),
+    onSuccess: (moved) =>
+      offerUndo(`${moved.length} task(s) moved to today`, () =>
+        Promise.all(
+          tasks.map((t) =>
+            unwrap(api.PATCH("/api/v1/tasks/{task_id}", { params: { path: { task_id: t.id } }, body: { due_date: t.due_date } })),
+          ),
+        ),
+      ),
+    onSettled: () => client.invalidateQueries({ queryKey: taskKeys.all }),
+  });
+  return (
+    <Button size="small" disabled={move.isPending} onClick={() => move.mutate()}>
+      Reschedule to today
+    </Button>
+  );
+}
+
+function OverdueSection({ tasks, today, projects }: { tasks: Task[]; today: string; projects: Map<string, Project> }) {
+  if (tasks.length === 0) return null;
+  return (
+    <section aria-label="Overdue">
+      <Stack direction="row" sx={{ alignItems: "baseline", justifyContent: "space-between" }}>
+        <SectionTitle>Overdue</SectionTitle>
+        <RescheduleOverdue tasks={tasks} />
+      </Stack>
+      <TaskList label="Overdue tasks" tasks={tasks} today={today} projects={projects} />
+    </section>
+  );
+}
+
+export function TodayPage() {
+  const [options, setOptions] = useViewOptions("today");
+  const query = useQuery({ queryKey: taskKeys.today(options.showCompleted), queryFn: () => fetchToday(options.showCompleted) });
+  const byId = useProjectMap();
+  return (
+    <>
+      <PageTitle actions={<ViewMenu options={options} onChange={setOptions} />}>
+        Today
+      </PageTitle>
+      <Loaded query={query}>
+        {({ day, overdue, today, completed }) =>
+          isManual(options) ? (
+            <>
+              <OverdueSection tasks={overdue} today={day} projects={byId} />
+              <section aria-label="Today">
+                <SectionTitle>{shortDay(day)} · Today</SectionTitle>
+                {today.length ? <TaskList label="Tasks due today" tasks={today} today={day} projects={byId} /> : <Empty>Nothing else due today.</Empty>}
+              </section>
+              {options.showCompleted && <CompletedTasks tasks={completed} today={day} projects={byId} />}
+            </>
+          ) : (
+            <GroupedTasks
+              tasks={[...overdue, ...today, ...(options.showCompleted ? completed : [])]}
+              options={options}
+              today={day}
+              label="Tasks due today"
+              projects={byId}
+              empty="No task matches the view options."
+            />
+          )
+        }
+      </Loaded>
+    </>
+  );
+}
+
+const UPCOMING_DAYS = 14;
+
+/** Tasks day by day, overdue ones first (VUE-01); filters apply, two weeks at a time. */
+export function UpcomingPage() {
+  const today = useToday();
+  const [start, setStart] = useState(today);
+  const [options, setOptions] = useViewOptions("upcoming");
+  const query = useQuery({ queryKey: taskKeys.upcoming(start, UPCOMING_DAYS), queryFn: () => fetchUpcoming(start, UPCOMING_DAYS) });
+  const byId = useProjectMap();
+  const filter = (tasks: Task[]) => filterTasks(tasks, options);
+  return (
+    <>
+      <PageTitle actions={<ViewMenu options={options} onChange={setOptions} fields={["filter"]} />}>Upcoming</PageTitle>
+      <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
+        <Button size="small" disabled={start <= today} onClick={() => setStart(addDays(start, -UPCOMING_DAYS) < today ? today : addDays(start, -UPCOMING_DAYS))}>
+          Previous
+        </Button>
+        <Button size="small" disabled={start === today} onClick={() => setStart(today)}>
+          Today
+        </Button>
+        <Button size="small" onClick={() => setStart(addDays(start, UPCOMING_DAYS))}>
+          Next 2 weeks
+        </Button>
+      </Stack>
+      <Loaded query={query}>
+        {({ overdue, days }) => (
+          <>
+            <OverdueSection tasks={filter(overdue)} today={today} projects={byId} />
+            {days.map(({ day, tasks }) => (
+              <section key={day} aria-label={dayHeading(day, today)}>
+                <SectionTitle>{dayHeading(day, today)}</SectionTitle>
+                {filter(tasks).length ? (
+                  <TaskList label={`Tasks of ${shortDay(day)}`} tasks={filter(tasks)} today={today} projects={byId} />
+                ) : (
+                  <Typography variant="body2" color="text.disabled" sx={{ py: 0.5 }}>
+                    No tasks
+                  </Typography>
+                )}
+              </section>
+            ))}
+          </>
+        )}
+      </Loaded>
+    </>
+  );
+}
+
+export function ProjectPage() {
+  const { projectId = "" } = useParams();
+  const today = useToday();
+  const projects = useProjects();
+  const project = projects.data?.find((p) => p.id === projectId);
+  const [options, setOptions] = useViewOptions(`project:${projectId}`);
+  const query = useQuery({
+    queryKey: taskKeys.project(projectId, options.showCompleted),
+    queryFn: () => fetchProjectTasks(projectId, options.showCompleted),
+    enabled: project !== undefined,
+  });
+  if (projects.isSuccess && !project) return <PageTitle>Project not found</PageTitle>;
+  if (!project) return null;
+  return (
+    <>
+      <PageTitle
+        actions={
+          <>
+            <ViewMenu options={options} onChange={setOptions} />
+            <ProjectMenu project={project} />
+          </>
+        }
+      >
+        {project.name}
+      </PageTitle>
+      <Loaded query={query}>
+        {(tasks) => (
+          <ListView projectId={project.id} label={`${project.name} tasks`} tasks={tasks} options={options} today={today} empty="No open tasks in this project." />
+        )}
+      </Loaded>
+    </>
+  );
+}

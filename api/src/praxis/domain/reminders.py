@@ -1,0 +1,143 @@
+"""Reminders (PLA-06): when they go off, and which ones are due.
+
+A reminder goes off at `remind_at`, or `minutes_before` the task's date and time (a
+floating time is read in the user's zone). It goes off once for a given moment; a
+reminder before a recurring task goes off again at the next occurrence. A reminder
+whose moment passed more than LATE ago while the worker was stopped is skipped, not
+sent hours late.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from praxis.db import utcnow
+from praxis.domain import tasks
+from praxis.domain.actor import Actor
+from praxis.domain.errors import InvalidError, NotFoundError
+from praxis.models import Reminder, Task, UserSettings
+
+MAX_PER_TASK = 10
+MAX_MINUTES_BEFORE = 7 * 24 * 60
+LATE = timedelta(hours=1)
+
+
+def task_moment(task: Task, zone: ZoneInfo) -> datetime | None:
+    """The task's date and time as an instant, or None without a time."""
+    if task.due_date is None or task.due_time is None:
+        return None
+    task_zone = ZoneInfo(task.due_timezone) if task.due_timezone else zone
+    return datetime.combine(task.due_date, task.due_time, task_zone)
+
+
+def fire_moment(reminder: Reminder, task: Task, zone: ZoneInfo) -> datetime | None:
+    """When the reminder goes off; None when it cannot (no time on the task)."""
+    if reminder.remind_at is not None:
+        return reminder.remind_at
+    moment = task_moment(task, zone)
+    if moment is None or reminder.minutes_before is None:
+        return None
+    return moment - timedelta(minutes=reminder.minutes_before)
+
+
+def list_reminders(session: Session, actor: Actor, task_id: str) -> list[Reminder]:
+    tasks.get_task(session, actor, task_id)
+    query = select(Reminder).where(Reminder.owner_id == actor.user_id, Reminder.task_id == task_id)
+    return list(session.scalars(query.order_by(Reminder.created_at, Reminder.id)))
+
+
+def add_reminder(
+    session: Session,
+    actor: Actor,
+    task_id: str,
+    *,
+    remind_at: datetime | None = None,
+    minutes_before: int | None = None,
+) -> Reminder:
+    """A reminder at `remind_at` (an instant), or `minutes_before` the task's time."""
+    task = tasks.get_task(session, actor, task_id)
+    if (remind_at is None) == (minutes_before is None):
+        raise InvalidError(
+            "give either a moment or a number of minutes before the task",
+            field="remind_at",
+            expected="remind_at or minutes_before",
+        )
+    if remind_at is not None:
+        if remind_at.tzinfo is None:
+            raise InvalidError(
+                "the moment needs a time zone",
+                field="remind_at",
+                expected="an ISO time with offset",
+            )
+        if remind_at <= utcnow():
+            raise InvalidError("this moment is past", field="remind_at", expected="a future time")
+    if minutes_before is not None:
+        if not 0 <= minutes_before <= MAX_MINUTES_BEFORE:
+            raise InvalidError(
+                "a reminder goes off at most 7 days before",
+                field="minutes_before",
+                expected=f"0 to {MAX_MINUTES_BEFORE}",
+            )
+        if task.due_time is None:
+            raise InvalidError(
+                "the task has no time: give it a time, or remind at a fixed moment",
+                field="minutes_before",
+                expected="a task with a date and time",
+            )
+    count = len(list_reminders(session, actor, task_id))
+    if count >= MAX_PER_TASK:
+        raise InvalidError(f"at most {MAX_PER_TASK} reminders per task", field="task_id")
+    reminder = Reminder(
+        owner_id=actor.user_id,
+        task_id=task.id,
+        remind_at=remind_at,
+        minutes_before=minutes_before,
+    )
+    session.add(reminder)
+    session.flush()
+    return reminder
+
+
+def delete_reminder(session: Session, actor: Actor, reminder_id: str) -> None:
+    reminder = session.get(Reminder, reminder_id)
+    if reminder is None or reminder.owner_id != actor.user_id:
+        raise NotFoundError(f"reminder {reminder_id} not found", field="reminder_id")
+    session.delete(reminder)
+    session.flush()
+
+
+@dataclass
+class Due:
+    reminder: Reminder
+    task: Task
+    moment: datetime
+
+
+def due_reminders(session: Session, now: datetime | None = None) -> list[Due]:
+    """Reminders of open tasks whose moment has come and that have not gone off for
+    it. Those more than LATE behind are marked as gone off without being returned."""
+    now = now or utcnow()
+    rows = session.execute(
+        select(Reminder, Task, UserSettings.timezone)
+        .join(Task, Task.id == Reminder.task_id)
+        .join(UserSettings, UserSettings.user_id == Reminder.owner_id)
+        .where(Task.is_completed.is_(False), Task.deleted_at.is_(None))
+    )
+    due = []
+    for reminder, task, timezone in rows:
+        moment = fire_moment(reminder, task, ZoneInfo(timezone))
+        if moment is None or moment > now or reminder.sent_for == moment:
+            continue
+        if moment < now - LATE:
+            reminder.sent_for = moment  # missed while stopped: skip
+            continue
+        due.append(Due(reminder, task, moment))
+    session.flush()
+    return due
+
+
+def mark_sent(reminder: Reminder, moment: datetime) -> None:
+    reminder.sent_for = moment

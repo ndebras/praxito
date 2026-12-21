@@ -1,0 +1,45 @@
+# Praxis, one instance per environment: praxis@dev, praxis@prod.
+# Installed by bootstrap.sh into /etc/systemd/system/. The port comes from
+# /etc/praxis/<env>.conf; the runtime secrets and PRAXIS_VERSION from
+# /run/praxis/<env>.env, written by praxis-deploy at each deploy.
+[Unit]
+Description=Praxis (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=praxis
+Group=praxis
+EnvironmentFile=/etc/praxis/%i.conf
+EnvironmentFile=-/run/praxis/%i.env
+Environment=PRAXIS_ENVIRONMENT=%i
+Environment=PRAXIS_DATABASE_URL=sqlite:////srv/praxis/%i/data/praxis.db
+Environment=PRAXIS_WEB_DIR=/srv/praxis/%i/current/web
+Environment=PYTHONUNBUFFERED=1
+WorkingDirectory=/srv/praxis/%i/current
+ExecStart=/srv/praxis/%i/current/venv/bin/uvicorn praxis.main:app \
+  --host 127.0.0.1 --port ${PRAXIS_PORT} --proxy-headers --forwarded-allow-ips 127.0.0.1 \
+  --timeout-graceful-shutdown 5
+Restart=always
+RestartSec=3
+# A restart waits for the old process to stop. Uvicorn waits for open connections to close
+# (bounded to 5 s above); systemd's default of 90 s made every deploy hang that long.
+TimeoutStopSec=15
+
+# Hardening: read-only system, writes only to the environment's data directory.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadWritePaths=/srv/praxis/%i/data
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,211 @@
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import {
+  Alert,
+  Box,
+  Button,
+  Checkbox,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  FormControlLabel,
+  IconButton,
+  List,
+  ListItem,
+  ListItemText,
+  MenuItem,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+import { api, unwrap } from "../api/client";
+import type { components } from "../api/schema";
+import { useMe } from "../app/session";
+import { localMoment } from "../activity/ActivityPage";
+import { dayLabel, isoToday } from "../tasks/format";
+import { Notifications } from "./Notifications";
+
+type Token = components["schemas"]["ApiTokenOut"];
+type NewToken = components["schemas"]["NewApiTokenOut"];
+
+const LIFETIMES = [
+  { label: "No end", days: "" },
+  { label: "30 days", days: "30" },
+  { label: "90 days", days: "90" },
+  { label: "1 year", days: "365" },
+];
+
+function NewTokenForm({ onCreated }: { onCreated: (token: NewToken) => void }) {
+  const client = useQueryClient();
+  const [name, setName] = useState("");
+  const [canWrite, setCanWrite] = useState(true);
+  const [days, setDays] = useState("");
+  const create = useMutation({
+    mutationFn: () => unwrap(api.POST("/api/v1/tokens", { body: { name: name.trim(), can_write: canWrite, days: days ? Number(days) : null } })),
+    onSuccess: (token) => {
+      void client.invalidateQueries({ queryKey: ["tokens"] });
+      setName("");
+      onCreated(token);
+    },
+  });
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (name.trim()) create.mutate();
+  };
+  return (
+    <Box component="form" onSubmit={submit} aria-label="New API token">
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" } }}>
+        <TextField size="small" label="Token name" value={name} onChange={(e) => setName(e.target.value)} slotProps={{ htmlInput: { maxLength: 100 } }} />
+        <TextField size="small" select label="Lifetime" value={days} onChange={(e) => setDays(e.target.value)} sx={{ minWidth: 120 }}>
+          {LIFETIMES.map((l) => (
+            <MenuItem key={l.label} value={l.days}>
+              {l.label}
+            </MenuItem>
+          ))}
+        </TextField>
+        <FormControlLabel control={<Checkbox checked={canWrite} onChange={(e) => setCanWrite(e.target.checked)} />} label="Can make changes" />
+        <Button type="submit" variant="contained" disabled={!name.trim() || create.isPending}>
+          Create token
+        </Button>
+      </Stack>
+      {create.isError && <Alert severity="error" sx={{ mt: 1 }}>{create.error.message}</Alert>}
+    </Box>
+  );
+}
+
+function tokenDetails(token: Token, timezone: string, today: string): string {
+  const when = (iso: string) => dayLabel(localMoment(iso, timezone).day, today);
+  return [
+    token.can_write ? "Read and write" : "Read only",
+    `${token.prefix}…`,
+    token.last_used_at ? `last used ${when(token.last_used_at)}` : "never used",
+    token.expires_at ? `ends ${when(token.expires_at)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function Tokens() {
+  const client = useQueryClient();
+  const me = useMe();
+  const timezone = me.data?.timezone ?? "Europe/Brussels";
+  const today = isoToday(timezone);
+  const list = useQuery({ queryKey: ["tokens"], queryFn: () => unwrap(api.GET("/api/v1/tokens")) });
+  const [created, setCreated] = useState<NewToken | null>(null);
+  const [revoking, setRevoking] = useState<Token | null>(null);
+  const [copied, setCopied] = useState(false);
+  const revoke = useMutation({
+    mutationFn: (token: Token) => unwrap(api.DELETE("/api/v1/tokens/{token_id}", { params: { path: { token_id: token.id } } })),
+    onSuccess: () => {
+      setRevoking(null);
+      void client.invalidateQueries({ queryKey: ["tokens"] });
+    },
+  });
+  return (
+    <section aria-labelledby="tokens-title">
+      <Typography id="tokens-title" variant="h6" component="h2" sx={{ mt: 2 }}>
+        API tokens
+      </Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        For scripts and other apps: send the token as <code>Authorization: Bearer …</code> to <code>/api/v1</code>. Its changes show under its name in the activity.
+      </Typography>
+      <NewTokenForm onCreated={(token) => (setCopied(false), setCreated(token))} />
+      {list.isPending && <CircularProgress aria-label="Loading tokens" sx={{ mt: 2 }} />}
+      {list.isError && <Alert severity="error">Could not load tokens: {list.error.message}</Alert>}
+      {list.isSuccess && list.data.length === 0 && (
+        <Typography color="text.secondary" sx={{ py: 2 }}>
+          No token yet.
+        </Typography>
+      )}
+      {list.isSuccess && list.data.length > 0 && (
+        <List aria-label="API tokens">
+          {list.data.map((token) => (
+            <ListItem key={token.id} disableGutters secondaryAction={<Button color="error" onClick={() => setRevoking(token)}>Revoke</Button>}>
+              <ListItemText primary={token.name} secondary={tokenDetails(token, timezone, today)} />
+            </ListItem>
+          ))}
+        </List>
+      )}
+      <Dialog open={created !== null} onClose={() => setCreated(null)} aria-labelledby="new-token-title">
+        <DialogTitle id="new-token-title">Token “{created?.name}” created</DialogTitle>
+        <DialogContent>
+          <DialogContentText sx={{ mb: 2 }}>Copy it now: it will not be shown again.</DialogContentText>
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+            <Box component="code" aria-label="New token" sx={{ p: 1, bgcolor: "action.hover", borderRadius: 1, overflowWrap: "anywhere" }}>
+              {created?.token}
+            </Box>
+            <IconButton
+              aria-label="Copy the token"
+              onClick={async () => {
+                await navigator.clipboard?.writeText(created?.token ?? "");
+                setCopied(true);
+              }}
+            >
+              <ContentCopyIcon />
+            </IconButton>
+          </Stack>
+          {copied && (
+            <Typography variant="body2" color="success.main" sx={{ mt: 1 }}>
+              Copied.
+            </Typography>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setCreated(null)}>Done</Button>
+        </DialogActions>
+      </Dialog>
+      <Dialog open={revoking !== null} onClose={() => setRevoking(null)}>
+        <DialogTitle>Revoke “{revoking?.name}”?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>Apps using this token lose access at once.</DialogContentText>
+          {revoke.isError && <Alert severity="error" sx={{ mt: 2 }}>{revoke.error.message}</Alert>}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setRevoking(null)}>Cancel</Button>
+          <Button color="error" variant="contained" disabled={revoke.isPending} onClick={() => revoking && revoke.mutate(revoking)}>
+            Revoke
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </section>
+  );
+}
+
+function Export() {
+  return (
+    <section aria-labelledby="export-title">
+      <Typography id="export-title" variant="h6" component="h2" sx={{ mt: 4 }}>
+        Export
+      </Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        Download everything (projects, sections, labels, filters and tasks) as JSON, or the tasks as a CSV file for a spreadsheet.
+      </Typography>
+      <Stack direction="row" spacing={2}>
+        <Button variant="outlined" href="/api/v1/export?format=json" download>
+          Export as JSON
+        </Button>
+        <Button variant="outlined" href="/api/v1/export?format=csv" download>
+          Export tasks as CSV
+        </Button>
+      </Stack>
+    </section>
+  );
+}
+
+/** Account settings: notifications, API tokens (API-02) and export (API-07). */
+export function SettingsPage() {
+  return (
+    <>
+      <Typography variant="h5" component="h1" sx={{ fontWeight: 600 }}>
+        Settings
+      </Typography>
+      <Notifications />
+      <Tokens />
+      <Export />
+    </>
+  );
+}

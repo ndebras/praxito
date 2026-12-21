@@ -1,0 +1,124 @@
+from datetime import date
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel, Field
+
+from praxis.api.deps import CurrentActor, Db
+from praxis.api.schemas import TaskOut
+from praxis.domain import tasks, views
+from praxis.models import Task
+
+router = APIRouter(tags=["views"])
+
+
+class TodayOut(BaseModel):
+    day: date
+    overdue: list[TaskOut]
+    today: list[TaskOut]
+    completed: list[TaskOut] = Field(description="Completed today, with include_completed")
+
+
+class UpcomingDay(BaseModel):
+    day: date
+    tasks: list[TaskOut]
+
+
+class UpcomingOut(BaseModel):
+    start: date
+    overdue: list[TaskOut] = Field(description="Before today, when the range starts today")
+    days: list[UpcomingDay] = Field(description="Every day of the range, empty ones included")
+
+
+@router.get("/views/inbox")
+def inbox(actor: CurrentActor, db: Db, include_completed: bool = False) -> list[TaskOut]:
+    """Open tasks of the Inbox, in manual order; completed ones too on request."""
+    return TaskOut.many(db, views.inbox_tasks(db, actor, include_completed=include_completed))
+
+
+@router.get("/views/today")
+def today(
+    actor: CurrentActor, db: Db, day: date | None = None, include_completed: bool = False
+) -> TodayOut:
+    """Overdue tasks, then the day's tasks (today in the user's zone by default).
+
+    Each list ends with the open sub-tasks without a date of its tasks, to show under them.
+    """
+    day = day or views.today(db, actor)
+    zone = views.user_zone(db, actor)
+    found = views.today_tasks(db, actor, day)
+    overdue = [t for t in found if (views.local_due(t, zone)[0] or day) < day]
+    return TodayOut(
+        day=day,
+        overdue=TaskOut.many(db, views.with_undated_subtasks(db, actor, overdue)),
+        today=TaskOut.many(
+            db, views.with_undated_subtasks(db, actor, [t for t in found if t not in overdue])
+        ),
+        completed=TaskOut.many(db, views.completed_on(db, actor, day)) if include_completed else [],
+    )
+
+
+@router.get("/views/upcoming")
+def upcoming(
+    actor: CurrentActor,
+    db: Db,
+    start: date | None = None,
+    days: int = Query(14, ge=1, le=92),
+) -> UpcomingOut:
+    """Open tasks day by day from `start` (today by default), smart-sorted (VUE-01).
+
+    When the range starts today or before, overdue tasks come first, as in Today.
+    """
+    today = views.today(db, actor)
+    start = start or today
+    zone = views.user_zone(db, actor)
+    by_day: dict[date, list[Task]] = {
+        date.fromordinal(start.toordinal() + n): [] for n in range(days)
+    }
+    for task in views.upcoming_tasks(db, actor, start, days):
+        by_day[views.local_due(task, zone)[0] or start].append(task)
+    overdue = []
+    if start <= today:
+        overdue = [
+            t
+            for t in views.today_tasks(db, actor, today)
+            if (views.local_due(t, zone)[0] or start) < start
+        ]
+    return UpcomingOut(
+        start=start,
+        overdue=TaskOut.many(db, views.with_undated_subtasks(db, actor, overdue)),
+        days=[
+            UpcomingDay(
+                day=day, tasks=TaskOut.many(db, views.with_undated_subtasks(db, actor, found))
+            )
+            for day, found in by_day.items()
+        ],
+    )
+
+
+@router.post("/views/today/reschedule-overdue")
+def reschedule_overdue(actor: CurrentActor, db: Db) -> list[TaskOut]:
+    """Moves every overdue task to today, keeping its time and its recurrence (PLA-05)."""
+    moved = tasks.reschedule_overdue(db, actor)
+    db.commit()
+    return TaskOut.many(db, moved)
+
+
+@router.get("/views/deadlines")
+def deadlines(actor: CurrentActor, db: Db, within_days: int = 7) -> list[TaskOut]:
+    """Open tasks whose deadline is past or within the next days, soonest first (PLA-03)."""
+    return TaskOut.many(db, views.deadline_tasks(db, actor, within_days=within_days))
+
+
+@router.get("/views/trash")
+def trash(actor: CurrentActor, db: Db) -> list[TaskOut]:
+    """Deleted tasks, latest first; sub-tasks deleted with their parent come back with it."""
+    return [TaskOut.of(task) for task in tasks.trashed_tasks(db, actor)]
+
+
+@router.get("/projects/{project_id}/tasks")
+def project_tasks(
+    project_id: str, actor: CurrentActor, db: Db, include_completed: bool = False
+) -> list[TaskOut]:
+    """Open tasks of a project, in manual order; completed ones too on request."""
+    found = views.project_tasks(db, actor, project_id, include_completed=include_completed)
+    return TaskOut.many(db, found)

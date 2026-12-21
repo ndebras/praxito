@@ -1,0 +1,26 @@
+#!/bin/sh
+# Forced command of the `deploy` SSH account (see authorized_keys written by
+# bootstrap.sh). Each key is bound to one environment, passed as $1 by the
+# key's command= option; the client only chooses the commit SHA.
+#   ssh deploy@vps "deploy <40-hex-sha>" < praxis-<sha>.tar.gz
+set -eu
+
+env="${1:-}"
+case "$env" in
+  dev|prod) ;;
+  *) echo "praxis-deploy-ssh: key is not bound to an environment" >&2; exit 64 ;;
+esac
+
+# shellcheck disable=SC2086 # word splitting is the parsing here
+set -- ${SSH_ORIGINAL_COMMAND:-}
+if [ "$#" -ne 2 ] || [ "$1" != "deploy" ]; then
+  echo "usage: deploy <commit-sha>" >&2
+  exit 64
+fi
+sha="$2"
+if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
+  echo "praxis-deploy-ssh: invalid commit SHA" >&2
+  exit 64
+fi
+
+exec sudo -n /usr/local/sbin/praxis-deploy "$env" "$sha"

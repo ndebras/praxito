@@ -1,0 +1,96 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AppRoutes, Providers } from "../App";
+import { fakeApi, me } from "../test/fakeApi";
+
+function renderAt(path: string) {
+  return render(
+    <Providers>
+      <MemoryRouter initialEntries={[path]}>
+        <AppRoutes />
+      </MemoryRouter>
+    </Providers>,
+  );
+}
+
+const base: { created_at: string; expires_at: string | null; last_used_at: string | null } = {
+  created_at: "2026-12-01T10:00:00Z",
+  expires_at: null,
+  last_used_at: null,
+};
+
+describe("settings", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("creates a token, shows it once, and revokes one", async () => {
+    let tokens: (typeof base & { id: string; name: string; prefix: string; can_write: boolean })[] = [{ ...base, id: "K1", name: "Old script", prefix: "praxis_abcd", can_write: false, last_used_at: new Date().toISOString() }];
+    let sentBody: unknown = null;
+    fakeApi({
+      "GET /api/v1/me": me,
+      "GET /api/v1/projects": [],
+      "GET /api/v1/labels": [],
+      "GET /api/v1/filters": [],
+      "GET /api/v1/tokens": () => tokens,
+      "POST /api/v1/tokens": async (request: Request) => {
+        const body = (await request.json()) as { name: string; can_write: boolean; days: number | null };
+        sentBody = body;
+        const token = { ...base, id: "K2", name: body.name, prefix: "praxis_wxyz", can_write: body.can_write, expires_at: "2027-03-01T10:00:00Z" };
+        tokens = [token, ...tokens];
+        return Response.json({ ...token, token: "praxis_wxyz-secret" }, { status: 201 });
+      },
+      "DELETE /api/v1/tokens/K1": () => {
+        tokens = tokens.filter((t) => t.id !== "K1");
+        return new Response(null, { status: 204 });
+      },
+    });
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    renderAt("/settings");
+    const list = await screen.findByRole("list", { name: "API tokens" });
+    expect(within(list).getByText(/Read only · praxis_abcd… · last used Today/)).toBeVisible();
+
+    const form = screen.getByRole("form", { name: "New API token" });
+    await userEvent.type(within(form).getByRole("textbox", { name: "Token name" }), "Home Assistant");
+    await userEvent.click(within(form).getByRole("combobox", { name: "Lifetime" }));
+    await userEvent.click(await screen.findByRole("option", { name: "90 days" }));
+    await userEvent.click(within(form).getByRole("button", { name: "Create token" }));
+    const dialog = await screen.findByRole("dialog", { name: "Token “Home Assistant” created" });
+    expect(within(dialog).getByLabelText("New token")).toHaveTextContent("praxis_wxyz-secret");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Copy the token" }));
+    expect(writeText).toHaveBeenCalledWith("praxis_wxyz-secret");
+    expect(within(dialog).getByText("Copied.")).toBeVisible();
+    expect(sentBody).toEqual({ name: "Home Assistant", can_write: true, days: 90 });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(await screen.findByText(/Read and write · praxis_wxyz… · never used · ends/)).toBeVisible();
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await userEvent.click(within(screen.getByRole("list", { name: "API tokens" })).getAllByRole("button", { name: "Revoke" })[1]);
+    const confirm = await screen.findByRole("dialog", { name: "Revoke “Old script”?" });
+    await userEvent.click(within(confirm).getByRole("button", { name: "Revoke" }));
+    await vi.waitFor(() => expect(screen.queryByText("Old script")).toBeNull());
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("link", { name: "Export tasks as CSV" })).toHaveAttribute("href", "/api/v1/export?format=csv");
+  });
+
+  it("says when there is no token", async () => {
+    fakeApi({ "GET /api/v1/me": me, "GET /api/v1/projects": [], "GET /api/v1/labels": [], "GET /api/v1/filters": [], "GET /api/v1/tokens": [] });
+    renderAt("/settings");
+    expect(await screen.findByText("No token yet.")).toBeVisible();
+  });
+
+  it("says when notifications are not set up on the server", async () => {
+    fakeApi({
+      "GET /api/v1/me": me,
+      "GET /api/v1/projects": [],
+      "GET /api/v1/labels": [],
+      "GET /api/v1/filters": [],
+      "GET /api/v1/tokens": [],
+      "GET /api/v1/push/config": { public_key: null, email: false },
+    });
+    renderAt("/settings");
+    const section = await screen.findByRole("region", { name: "Notifications" });
+    expect(await within(section).findByText("Notifications are not set up on this server yet.")).toBeInTheDocument();
+  });
+});

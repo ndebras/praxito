@@ -1,0 +1,368 @@
+import CloseIcon from "@mui/icons-material/Close";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
+import {
+  Alert,
+  Autocomplete,
+  Box,
+  CircularProgress,
+  Drawer,
+  IconButton,
+  MenuItem,
+  Stack,
+  TextField,
+  Typography,
+  useMediaQuery,
+} from "@mui/material";
+import { useTheme } from "@mui/material/styles";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type ComponentProps } from "react";
+import { useSearchParams } from "react-router";
+import { api, unwrap, type Task } from "../api/client";
+import { projectTree, useProjects } from "../app/projects";
+import { useSections } from "../sections/sections";
+import { priorityColor } from "./format";
+import { Reminders } from "../reminders/Reminders";
+import { Markdown } from "./Markdown";
+import { useTaskActions } from "./TaskActions";
+import { withDescendants } from "./projection";
+import { fetchProjectTasks, taskKeys, taskTree } from "./useTasks";
+
+type TaskPatch = Partial<Omit<Task, "labels">> & { labels?: string[] };
+
+const fetchTask = (id: string) => unwrap(api.GET("/api/v1/tasks/{task_id}", { params: { path: { task_id: id } } }));
+const fetchLabels = () => unwrap(api.GET("/api/v1/labels"));
+
+/** The task shown in the side panel is in the URL (?task=<id>), so it survives a reload. */
+export function useOpenTask(): [string | null, (id: string | null) => void] {
+  const [params, setParams] = useSearchParams();
+  const open = (id: string | null) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (id) next.set("task", id);
+      else next.delete("task");
+      return next;
+    });
+  return [params.get("task"), open];
+}
+
+/** A text field saved when it loses focus, if it changed. */
+function BlurField({
+  value,
+  onSave,
+  ...props
+}: { value: string; onSave: (value: string) => void } & Omit<ComponentProps<typeof TextField>, "value" | "onChange">) {
+  const [draft, setDraft] = useState(value);
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    // The task changed on the server (or another field saved it): show the new value.
+    setSeen(value);
+    setDraft(value);
+  }
+  return (
+    <TextField
+      {...props}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => draft !== value && onSave(draft)}
+    />
+  );
+}
+
+function RecurrenceField({ task, onSave }: { task: Task; onSave: (patch: TaskPatch) => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const save = async (text: string) => {
+    setError(null);
+    if (!text.trim()) return onSave({ recurrence_rule: null });
+    try {
+      const parsed = await unwrap(api.POST("/api/v1/quick-add/parse", { body: { text, parse_dates: true } }));
+      if (!parsed.recurrence_rule) {
+        setError("Not understood: try “every monday” or “tous les 1er du mois”.");
+        return;
+      }
+      onSave({
+        recurrence_text: parsed.recurrence_text,
+        recurrence_rule: parsed.recurrence_rule,
+        recurrence_from_completion: parsed.recurrence_from_completion,
+        recurrence_until: parsed.recurrence_until,
+        due_date: task.due_date ?? parsed.due_date,
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  return (
+    <BlurField
+      label="Repeat"
+      size="small"
+      fullWidth
+      placeholder="every monday"
+      value={task.recurrence_text ?? (task.recurrence_rule ? task.recurrence_rule : "")}
+      onSave={save}
+      error={error !== null}
+      helperText={error ?? "In English or French; empty to stop repeating."}
+    />
+  );
+}
+
+/** Puts the task in one of its project's sections, or outside any section. */
+function SectionField({ task, onSave }: { task: Task; onSave: (patch: TaskPatch) => void }) {
+  const sections = useSections(task.project_id);
+  if (!sections.data?.length) return null;
+  return (
+    <TextField
+      select
+      label="Section"
+      size="small"
+      value={sections.data.some((s) => s.id === task.section_id) ? task.section_id : ""}
+      onChange={(e) => onSave({ section_id: e.target.value || null })}
+    >
+      <MenuItem value="">No section</MenuItem>
+      {sections.data.map((s) => (
+        <MenuItem key={s.id} value={s.id}>
+          {s.name}
+        </MenuItem>
+      ))}
+    </TextField>
+  );
+}
+
+/** Makes the task a sub-task of another task of its project, or a top-level task. */
+function ParentField({ task, onError }: { task: Task; onError: (message: string) => void }) {
+  const client = useQueryClient();
+  const tasks = useQuery({
+    queryKey: taskKeys.project(task.project_id),
+    queryFn: () => fetchProjectTasks(task.project_id),
+  });
+  const move = useMutation({
+    mutationFn: (parentId: string | null) =>
+      unwrap(
+        api.POST("/api/v1/tasks/{task_id}/move", {
+          params: { path: { task_id: task.id } },
+          // At the end of its new siblings.
+          body: { parent_id: parentId, index: 1_000_000, project_id: task.project_id },
+        }),
+      ),
+    onSuccess: (saved) => {
+      client.setQueryData(taskKeys.detail(task.id), saved);
+      void client.invalidateQueries({ queryKey: taskKeys.all });
+    },
+    onError: (e) => onError(e.message),
+  });
+  const tree = taskTree(tasks.data ?? []);
+  const own = withDescendants(tree, task.id);
+  const options = tree.filter((t) => !own.has(t.id));
+  return (
+    <TextField
+      select
+      label="Parent task"
+      size="small"
+      value={tasks.isSuccess ? (task.parent_id ?? "") : ""}
+      disabled={!tasks.isSuccess || move.isPending}
+      onChange={(e) => move.mutate(e.target.value || null)}
+    >
+      <MenuItem value="">None (top level)</MenuItem>
+      {options.map((t) => (
+        <MenuItem key={t.id} value={t.id} sx={{ pl: 2 + t.depth * 2 }}>
+          {t.content}
+        </MenuItem>
+      ))}
+    </TextField>
+  );
+}
+
+const RECURRENCE_FIELDS = ["recurrence_text", "recurrence_rule", "recurrence_from_completion", "recurrence_until"] as const;
+
+/** The task's values of the fields a patch changes, to undo it. */
+export function previousValues(task: Task, patch: TaskPatch): TaskPatch {
+  const keys = new Set(Object.keys(patch));
+  if (keys.has("recurrence_rule") || keys.has("recurrence_text") || keys.has("due_date")) {
+    for (const key of RECURRENCE_FIELDS) keys.add(key);
+    keys.add("due_date");
+    keys.add("due_time");
+  }
+  if (keys.has("project_id")) keys.add("section_id");
+  const previous: Record<string, unknown> = {};
+  for (const key of keys) previous[key] = task[key as keyof Task];
+  return previous as TaskPatch;
+}
+
+function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
+  const client = useQueryClient();
+  const { remove, offerUndo } = useTaskActions();
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const projects = useProjects();
+  const labels = useQuery({ queryKey: ["labels"], queryFn: fetchLabels });
+  const update = useMutation({
+    mutationFn: (patch: TaskPatch) =>
+      unwrap(api.PATCH("/api/v1/tasks/{task_id}", { params: { path: { task_id: task.id } }, body: patch as never })),
+    onSuccess: (saved) => {
+      client.setQueryData(taskKeys.detail(task.id), saved);
+      void client.invalidateQueries({ queryKey: taskKeys.all });
+      void client.invalidateQueries({ queryKey: ["labels"] });
+    },
+  });
+  const save = (patch: TaskPatch) =>
+    update.mutate(patch, {
+      onSuccess: () => {
+        const previous = previousValues(task, patch);
+        offerUndo("Task updated", () => unwrap(api.PATCH("/api/v1/tasks/{task_id}", { params: { path: { task_id: task.id } }, body: previous as never })));
+      },
+    });
+  const tree = projectTree(projects.data ?? []);
+  const inbox = projects.data?.find((p) => p.is_inbox);
+
+  return (
+    <Stack spacing={2.5} sx={{ p: 2 }}>
+      <Stack direction="row" sx={{ alignItems: "center" }}>
+        <Typography variant="h6" component="h2" sx={{ flexGrow: 1 }}>
+          Task
+        </Typography>
+        {update.isPending && <CircularProgress size={18} aria-label="Saving" sx={{ mr: 1 }} />}
+        <IconButton aria-label="Delete task" onClick={() => remove(task, onClose)}>
+          <DeleteOutlineIcon />
+        </IconButton>
+        <IconButton aria-label="Close" onClick={onClose}>
+          <CloseIcon />
+        </IconButton>
+      </Stack>
+      {update.isError && (
+        <Alert severity="error" onClose={() => update.reset()}>
+          Not saved: {update.error.message}
+        </Alert>
+      )}
+      <BlurField label="Title" fullWidth multiline value={task.content} onSave={(content) => content.trim() && save({ content: content.trim() })} />
+      <BlurField label="Description" fullWidth multiline minRows={3} value={task.description} onSave={(description) => save({ description })} helperText="Markdown: **bold**, *italic*, `code`, [link](https://…)" />
+      {/[*_`[]|https?:\/\//.test(task.description) && (
+        <Box role="note" aria-label="Description preview" sx={{ typography: "body2", px: 1.5, py: 1, borderRadius: 1, bgcolor: "action.hover", overflowWrap: "anywhere" }}>
+          <Markdown text={task.description} />
+        </Box>
+      )}
+      <Stack direction="row" spacing={1.5}>
+        <TextField
+          label="Date"
+          type="date"
+          size="small"
+          sx={{ flex: 1 }}
+          value={task.due_date ?? ""}
+          onChange={(e) => save(e.target.value ? { due_date: e.target.value } : { due_date: null, due_time: null, recurrence_rule: null })}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+        <TextField
+          label="Time"
+          type="time"
+          size="small"
+          sx={{ flex: 1 }}
+          disabled={!task.due_date}
+          value={task.due_time?.slice(0, 5) ?? ""}
+          onChange={(e) => save({ due_time: e.target.value || null })}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+      </Stack>
+      <RecurrenceField task={task} onSave={save} />
+      <Stack direction="row" spacing={1.5}>
+        <TextField
+          label="Deadline"
+          type="date"
+          size="small"
+          sx={{ flex: 1 }}
+          value={task.deadline_date ?? ""}
+          onChange={(e) => save({ deadline_date: e.target.value || null })}
+          slotProps={{ inputLabel: { shrink: true } }}
+          helperText="When it must be done"
+        />
+        <BlurField
+          label="Duration (min)"
+          type="number"
+          size="small"
+          sx={{ flex: 1 }}
+          value={task.duration_minutes ? String(task.duration_minutes) : ""}
+          onSave={(minutes) => {
+            const value = Math.round(Number(minutes));
+            save({ duration_minutes: minutes.trim() && value > 0 ? value : null });
+          }}
+          slotProps={{ htmlInput: { min: 1, step: 5 }, inputLabel: { shrink: true } }}
+          helperText="For time blocking"
+        />
+      </Stack>
+      <TextField
+        select
+        label="Priority"
+        size="small"
+        value={task.priority}
+        onChange={(e) => save({ priority: Number(e.target.value) })}
+      >
+        {[1, 2, 3, 4].map((p) => (
+          <MenuItem key={p} value={p} sx={{ color: priorityColor(p) }}>
+            P{p}
+          </MenuItem>
+        ))}
+      </TextField>
+      <TextField
+        select
+        label="Project"
+        size="small"
+        value={projects.data ? task.project_id : ""}
+        onChange={(e) => save({ project_id: e.target.value })}
+      >
+        {inbox && <MenuItem value={inbox.id}>Inbox</MenuItem>}
+        {tree.map((p) => (
+          <MenuItem key={p.id} value={p.id} sx={{ pl: 2 + p.depth * 2 }}>
+            {p.name}
+          </MenuItem>
+        ))}
+      </TextField>
+      <SectionField task={task} onSave={save} />
+      <ParentField task={task} onError={(message) => setMoveError(message)} />
+      {moveError && (
+        <Alert severity="error" onClose={() => setMoveError(null)}>
+          Not moved: {moveError}
+        </Alert>
+      )}
+      <Autocomplete
+          multiple
+          freeSolo
+          size="small"
+          options={(labels.data ?? []).map((l) => l.name)}
+          value={task.labels}
+          onChange={(_, names) => save({ labels: names.map((n) => n.trim().replace(/^@/, "")).filter(Boolean) })}
+        renderInput={(params) => <TextField {...params} label="Labels" placeholder="Add a label" />}
+      />
+      <Reminders task={task} />
+    </Stack>
+  );
+}
+
+/** Side panel to view and edit one task (VUE-08); full screen on phones. */
+export function TaskDetail() {
+  const [taskId, setTaskId] = useOpenTask();
+  const theme = useTheme();
+  const wide = useMediaQuery(theme.breakpoints.up("sm"));
+  const query = useQuery({
+    queryKey: taskKeys.detail(taskId ?? ""),
+    queryFn: () => fetchTask(taskId ?? ""),
+    enabled: taskId !== null,
+  });
+  const close = () => setTaskId(null);
+  return (
+    <Drawer
+      anchor="right"
+      open={taskId !== null}
+      onClose={close}
+      // Above the app bar, which sits above the navigation drawer.
+      sx={{ zIndex: (t) => t.zIndex.modal }}
+      slotProps={{ paper: { sx: { width: wide ? 420 : "100%" }, role: "dialog", "aria-label": "Task details" } as object }}
+    >
+      {query.isPending && (
+        <Box sx={{ display: "grid", placeItems: "center", py: 6 }}>
+          <CircularProgress aria-label="Loading task" />
+        </Box>
+      )}
+      {query.isError && (
+        <Alert severity="error" sx={{ m: 2 }} onClose={close}>
+          Could not open the task: {query.error.message}
+        </Alert>
+      )}
+      {query.data && <DetailForm key={query.data.id} task={query.data} onClose={close} />}
+    </Drawer>
+  );
+}

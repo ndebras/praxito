@@ -1,0 +1,35 @@
+# Backup of one environment's database to Google Drive: praxis-backup@prod, praxis-backup@dev.
+# Started daily by praxis-backup@.timer; installed by bootstrap.sh. See docs/backups.md.
+# Manual run: systemctl start praxis-backup@prod; logs: journalctl -u praxis-backup@prod
+[Unit]
+Description=Praxis backup to Google Drive (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=praxis
+Group=praxis
+EnvironmentFile=-/run/praxis/%i.env
+Environment=PRAXIS_ENVIRONMENT=%i
+Environment=PRAXIS_DATABASE_URL=sqlite:////srv/praxis/%i/data/praxis.db
+Environment=PYTHONUNBUFFERED=1
+WorkingDirectory=/srv/praxis/%i/current
+ExecStart=/srv/praxis/%i/current/venv/bin/praxis-backup run
+TimeoutStartSec=15min
+Nice=10
+IOSchedulingClass=idle
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+# SQLite may create the -shm and -wal files of the live database while reading it.
+ReadWritePaths=/srv/praxis/%i/data
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryMax=512M

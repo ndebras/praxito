@@ -1,0 +1,64 @@
+name: Deploy dev
+
+# DEV-02: on every merge into main, test again, build the release archive once
+# (kept 90 days as a workflow artifact, reused as-is for production), then
+# deploy it to the dev environment.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: ci
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: pipx install uv==0.11.32
+      - run: deploy/build-release.sh "$GITHUB_SHA" dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: praxis-${{ github.sha }}
+          path: dist/praxis-${{ github.sha }}.tar.gz
+          retention-days: 90
+          compression-level: 0
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: dev
+      url: ${{ vars.DEV_URL }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions
+      - uses: actions/download-artifact@v8
+        with:
+          name: praxis-${{ github.sha }}
+          path: dist
+      - uses: ./.github/actions/deploy
+        with:
+          ssh-key: ${{ secrets.DEPLOY_SSH_KEY_DEV }}
+          host: ${{ vars.VPS_HOST }}
+          port: ${{ vars.VPS_SSH_PORT || '22' }}
+          known-hosts: ${{ vars.VPS_KNOWN_HOSTS }}
+          sha: ${{ github.sha }}
+          archive: dist/praxis-${{ github.sha }}.tar.gz

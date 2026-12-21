@@ -1,0 +1,231 @@
+import DateRangeIcon from "@mui/icons-material/DateRange";
+import AddIcon from "@mui/icons-material/Add";
+import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
+import CircleIcon from "@mui/icons-material/Circle";
+import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
+import FilterListIcon from "@mui/icons-material/FilterList";
+import HistoryIcon from "@mui/icons-material/History";
+import InboxIcon from "@mui/icons-material/Inbox";
+import LabelOutlinedIcon from "@mui/icons-material/LabelOutlined";
+import SearchIcon from "@mui/icons-material/Search";
+import MenuIcon from "@mui/icons-material/Menu";
+import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
+import TodayIcon from "@mui/icons-material/Today";
+import {
+  AppBar,
+  Box,
+  Button,
+  Drawer,
+  IconButton,
+  List,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  ListSubheader,
+  Toolbar,
+  Typography,
+  useMediaQuery,
+} from "@mui/material";
+import { useTheme } from "@mui/material/styles";
+import { useState, type ReactNode } from "react";
+import { NavLink, Outlet, useLocation, useMatch, useNavigate } from "react-router";
+import type { Me } from "../api/client";
+import { FilterDialog } from "../filters/FilterDialog";
+import { useLabels, useSavedFilters } from "../filters/filters";
+import { ArchivedProjects } from "../projects/ArchivedProjects";
+import { projectColor } from "../projects/colors";
+import { ProjectDialog } from "../projects/ProjectDialog";
+import { isoToday } from "../tasks/format";
+import { QuickAdd, type QuickAddDefaults } from "../tasks/QuickAdd";
+import { TaskDetail } from "../tasks/TaskDetail";
+import { projectTree, useProjects } from "./projects";
+import { signOut } from "./session";
+import { Shortcuts } from "./Shortcuts";
+
+const DRAWER_WIDTH = 264;
+
+function NavItem({ to, icon, label, depth = 0 }: { to: string; icon: ReactNode; label: string; depth?: number }) {
+  return (
+    <ListItemButton component={NavLink} to={to} sx={{ pl: 2 + depth * 2, "&.active": { bgcolor: "action.selected" } }}>
+      <ListItemIcon sx={{ minWidth: 36 }}>{icon}</ListItemIcon>
+      <ListItemText primary={label} slotProps={{ primary: { noWrap: true } }} />
+    </ListItemButton>
+  );
+}
+
+/** Saved filters (FIL-02), then labels (ORG-05), each opening its list of tasks. */
+function FiltersAndLabels() {
+  const filters = useSavedFilters();
+  const labels = useLabels();
+  const navigate = useNavigate();
+  const [adding, setAdding] = useState(false);
+  return (
+    <>
+      <List
+        subheader={
+          <ListSubheader sx={{ display: "flex", alignItems: "center", pr: 1 }}>
+            <Box component="span" sx={{ flexGrow: 1 }}>
+              Filters
+            </Box>
+            <IconButton size="small" edge="end" aria-label="Add filter" onClick={() => setAdding(true)}>
+              <AddIcon fontSize="small" />
+            </IconButton>
+          </ListSubheader>
+        }
+      >
+        {(filters.data ?? []).map((filter) => (
+          <NavItem
+            key={filter.id}
+            to={`/filters/${filter.id}`}
+            icon={<FilterListIcon fontSize="small" sx={{ color: projectColor(filter.color) }} />}
+            label={filter.name}
+          />
+        ))}
+        {filters.isSuccess && filters.data.length === 0 && (
+          <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1 }}>
+            No filter yet.
+          </Typography>
+        )}
+      </List>
+      {(labels.data ?? []).length > 0 && (
+        <List subheader={<ListSubheader>Labels</ListSubheader>}>
+          {(labels.data ?? []).map((label) => (
+            <NavItem
+              key={label.id}
+              to={`/labels/${encodeURIComponent(label.name)}`}
+              icon={<LabelOutlinedIcon fontSize="small" sx={{ color: projectColor(label.color) }} />}
+              label={label.name}
+            />
+          ))}
+        </List>
+      )}
+      <FilterDialog open={adding} onClose={() => setAdding(false)} onSaved={(f) => navigate(`/filters/${f.id}`)} />
+    </>
+  );
+}
+
+function Sidebar() {
+  const projects = useProjects();
+  const tree = projectTree(projects.data ?? []);
+  const navigate = useNavigate();
+  const [adding, setAdding] = useState(false);
+  const [archived, setArchived] = useState(false);
+  return (
+    <Box component="nav" aria-label="Main">
+      <List>
+        <NavItem to="/inbox" icon={<InboxIcon color="primary" />} label="Inbox" />
+        <NavItem to="/today" icon={<TodayIcon color="success" />} label="Today" />
+        <NavItem to="/upcoming" icon={<DateRangeIcon color="secondary" />} label="Upcoming" />
+        <NavItem to="/search" icon={<SearchIcon />} label="Search" />
+      </List>
+      <List
+        subheader={
+          <ListSubheader sx={{ display: "flex", alignItems: "center", pr: 1 }}>
+            <Box component="span" sx={{ flexGrow: 1 }}>
+              Projects
+            </Box>
+            <IconButton size="small" edge="end" aria-label="Add project" onClick={() => setAdding(true)}>
+              <AddIcon fontSize="small" />
+            </IconButton>
+          </ListSubheader>
+        }
+      >
+        {projects.isError && (
+          <Typography role="alert" color="error" variant="body2" sx={{ px: 2 }}>
+            Could not load projects.
+          </Typography>
+        )}
+        {tree.map((project) => (
+          <NavItem
+            key={project.id}
+            to={`/projects/${project.id}`}
+            depth={project.depth}
+            icon={<CircleIcon fontSize="small" sx={{ color: projectColor(project.color) }} />}
+            label={project.name}
+          />
+        ))}
+        {projects.isSuccess && tree.length === 0 && (
+          <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1 }}>
+            No project yet.
+          </Typography>
+        )}
+        <NavItem to="/activity" icon={<HistoryIcon fontSize="small" />} label="Activity" />
+        <NavItem to="/trash" icon={<DeleteOutlinedIcon fontSize="small" />} label="Trash" />
+        <NavItem to="/settings" icon={<SettingsOutlinedIcon fontSize="small" />} label="Settings" />
+        <ListItemButton onClick={() => setArchived(true)} sx={{ pl: 2 }}>
+          <ListItemIcon sx={{ minWidth: 36 }}>
+            <ArchiveOutlinedIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText primary="Archived projects" slotProps={{ primary: { variant: "body2", color: "text.secondary" } }} />
+        </ListItemButton>
+      </List>
+      <FiltersAndLabels />
+      <ProjectDialog open={adding} onClose={() => setAdding(false)} onSaved={(p) => navigate(`/projects/${p.id}`)} />
+      <ArchivedProjects open={archived} onClose={() => setArchived(false)} />
+    </Box>
+  );
+}
+
+export function Layout({ me }: { me: Me }) {
+  const theme = useTheme();
+  const wide = useMediaQuery(theme.breakpoints.up("md"));
+  const [open, setOpen] = useState(false);
+  const location = useLocation();
+  // Close the mobile drawer after navigation.
+  const [path, setPath] = useState(location.pathname);
+  if (path !== location.pathname) {
+    setPath(location.pathname);
+    setOpen(false);
+  }
+
+  // A task added from a project page goes to that project; from Today, it is due today.
+  const projectMatch = useMatch("/projects/:projectId");
+  const projects = useProjects();
+  const openProject = projects.data?.find((p) => p.id === projectMatch?.params.projectId);
+  const defaults: QuickAddDefaults = openProject
+    ? { projectId: openProject.id, projectName: openProject.name }
+    : location.pathname === "/today"
+      ? { dueDate: isoToday(me.timezone) }
+      : {};
+
+  const onSignOut = async () => {
+    await signOut(me.csrf_token);
+    window.location.assign("/");
+  };
+
+  return (
+    <Box sx={{ display: "flex", minHeight: "100dvh" }}>
+      <AppBar position="fixed" color="default" elevation={0} sx={{ zIndex: (t) => t.zIndex.drawer + 1, borderBottom: 1, borderColor: "divider" }}>
+        <Toolbar>
+          {!wide && (
+            <IconButton edge="start" aria-label="Open menu" onClick={() => setOpen(true)} sx={{ mr: 1 }}>
+              <MenuIcon />
+            </IconButton>
+          )}
+          <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
+            Praxito
+          </Typography>
+          <QuickAdd timezone={me.timezone} compact={!wide} defaults={defaults} />
+          <Button color="inherit" onClick={onSignOut} title={`Signed in as ${me.github_login}`}>
+            Sign out
+          </Button>
+        </Toolbar>
+      </AppBar>
+      <Drawer
+        variant={wide ? "permanent" : "temporary"}
+        open={wide || open}
+        onClose={() => setOpen(false)}
+        sx={{ width: DRAWER_WIDTH, flexShrink: 0, "& .MuiDrawer-paper": { width: DRAWER_WIDTH, boxSizing: "border-box" } }}
+      >
+        <Toolbar />
+        <Sidebar />
+      </Drawer>
+      <Box component="main" sx={{ flexGrow: 1, minWidth: 0, p: { xs: 2, sm: 3 } }}>
+        <Toolbar />
+        <Outlet />
+        <TaskDetail />
+      </Box>
+      <Shortcuts />
+    </Box>
+  );
+}

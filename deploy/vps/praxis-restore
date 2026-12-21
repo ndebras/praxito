@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Restores one environment's database from a backup in Google Drive (docs/backups.md).
+#   praxis-restore <dev|prod> list           backups in Drive, newest first
+#   praxis-restore <dev|prod> [backup-name]  restore one (default: the newest)
+# Steps: download and check the backup (as praxis), stop praxis@<env>, keep the current
+# database in /srv/praxis/<env>/backups, put the backup in place, migrate, restart,
+# check /health. Run as root.
+set -Eeuo pipefail
+umask 022
+
+readonly ROOT=/srv/praxis
+log() { printf '[praxis-restore %s] %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
+die() { log "ERROR: $*"; exit 1; }
+
+env="${1:-}"; name="${2:-}"
+[[ "$env" == dev || "$env" == prod ]] || die "usage: praxis-restore <dev|prod> [list|backup-name]"
+[[ -z "$name" || "$name" == list || "$name" =~ ^praxis-[a-z]+-[0-9]{8}T[0-9]{6}Z\.db\.gz$ ]] \
+  || die "invalid backup name: $name"
+[[ $EUID -eq 0 ]] || die "run as root"
+
+base="$ROOT/$env"
+data_dir="$base/data"
+current="$base/current"
+secrets_file="/run/praxis/$env.env"
+service="praxis@$env"
+# shellcheck source=/dev/null
+port="$(. "/etc/praxis/$env.conf" && echo "${PRAXIS_PORT:?}")"
+[[ -x "$current/venv/bin/praxis-backup" ]] || die "no deployed release with praxis-backup in $current"
+[[ -r "$secrets_file" ]] || die "missing $secrets_file: deploy once to write it"
+
+exec 9>"$base/.lock"
+flock -n 9 || die "a deploy of $env is running"
+
+as_praxis() {  # runs praxis-backup as praxis, with the runtime secrets of the environment
+  local -a vars=()
+  while IFS= read -r line; do
+    [[ "$line" =~ ^[A-Z_][A-Z0-9_]*= ]] && vars+=("$line")
+  done < "$secrets_file"
+  runuser -u praxis -- env -i -C "$current" PATH=/usr/bin:/bin HOME="$data_dir" "${vars[@]}" \
+    PRAXIS_ENVIRONMENT="$env" PRAXIS_DATABASE_URL="sqlite:///$data_dir/praxis.db" \
+    "$current/venv/bin/praxis-backup" "$@"
+}
+
+if [[ "$name" == list ]]; then
+  as_praxis list
+  exit 0
+fi
+
+restored="$data_dir/restore-$$.db"
+trap 'rm -f "$restored"' EXIT
+log "downloading ${name:-the newest backup}"
+if [[ -n "$name" ]]; then as_praxis fetch "$name" "$restored"; else as_praxis fetch "$restored"; fi
+
+log "stopping $service"
+systemctl stop "$service"
+if [[ -f "$data_dir/praxis.db" ]]; then
+  keep="$base/backups/praxis-$(date -u +%Y%m%dT%H%M%SZ)-before-restore.db"
+  "$current/venv/bin/python" -c \
+    "import sqlite3,sys; s=sqlite3.connect(sys.argv[1]); d=sqlite3.connect(sys.argv[2]); s.backup(d); d.close()" \
+    "$data_dir/praxis.db" "$keep"
+  log "current database kept as $keep"
+fi
+rm -f "$data_dir/praxis.db-wal" "$data_dir/praxis.db-shm"
+install -m 600 -o praxis -g praxis "$restored" "$data_dir/praxis.db"
+
+log "running migrations"
+runuser -u praxis -- env -i -C "$current" PATH=/usr/bin:/bin HOME="$data_dir" \
+  PRAXIS_ENVIRONMENT="$env" PRAXIS_DATABASE_URL="sqlite:///$data_dir/praxis.db" \
+  "$current/venv/bin/alembic" upgrade head
+log "starting $service"
+systemctl start "$service"
+curl -fsS --retry 15 --retry-delay 1 --retry-connrefused --retry-all-errors \
+  -o /dev/null "http://127.0.0.1:$port/health" || die "$service does not answer /health"
+log "restored $env"

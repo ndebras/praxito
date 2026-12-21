@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Deploys one commit of Praxis to one environment (DEV-04), without Docker.
+#   praxis-deploy <dev|prod> <commit-sha> < praxis-<sha>.tar.gz
+#   praxis-deploy <dev|prod> <commit-sha> < /dev/null   (release already on disk:
+#                                                        manual rollback)
+# Steps: unpack the release, build its venv offline, decrypt the secrets, back up
+# SQLite, migrate, switch and restart praxis@<env>, check /health. On failure:
+# restore the backup and the previous release.
+set -Eeuo pipefail
+umask 022
+
+readonly ROOT=/srv/praxis
+readonly CONF=/etc/praxis
+readonly KEEP_RELEASES=5
+readonly KEEP_BACKUP_DAYS=30
+
+log() { printf '[praxis-deploy %s] %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
+die() { log "ERROR: $*"; exit 1; }
+
+env="${1:-}"; sha="${2:-}"
+[[ "$env" == dev || "$env" == prod ]] || die "usage: praxis-deploy <dev|prod> <commit-sha>"
+[[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "invalid commit SHA"
+
+base="$ROOT/$env"
+release="$base/releases/$sha"
+data_dir="$base/data"
+age_key="$CONF/age-$env.key"
+secrets_file="/run/praxis/$env.env"
+# shellcheck source=/dev/null
+port="$(. "$CONF/$env.conf" && echo "${PRAXIS_PORT:?}")"
+service="praxis@$env"
+
+install -d -m 755 "$base/releases"
+install -d -m 700 "$base/backups" /run/praxis
+exec 9>"$base/.lock"
+flock -n 9 || die "another deploy of $env is running"
+
+# 1. Unpack the release received on stdin.
+if [[ ! -t 0 ]]; then
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  cat > "$tmp/release.tar.gz"
+  if [[ -s "$tmp/release.tar.gz" ]]; then
+    log "unpacking release ${sha:0:12}"
+    tar -xzf "$tmp/release.tar.gz" -C "$tmp" --no-same-owner
+    [[ "$(cat "$tmp/praxis-$sha/REVISION" 2>/dev/null)" == "$sha" ]] \
+      || die "archive does not contain release $sha"
+    rm -rf "$release"
+    mv "$tmp/praxis-$sha" "$release"
+  fi
+fi
+[[ -f "$release/REVISION" ]] || die "release $sha not found: send the archive on stdin"
+
+# 2. Build the release's venv, offline, from its wheels.
+if [[ ! -x "$release/venv/bin/uvicorn" ]]; then
+  log "building venv"
+  rm -rf "$release/venv"
+  python3 -m venv "$release/venv"
+  "$release/venv/bin/pip" install --quiet --no-index --find-links "$release/wheels" \
+    --require-hashes -r "$release/requirements.txt"
+  "$release/venv/bin/pip" install --quiet --no-index --no-deps "$release"/wheels/praxis-*.whl
+fi
+
+# 3. Decrypt the runtime secrets of the release (root only, tmpfs).
+write_env() {  # write_env <release-dir> <sha> <target>
+  local src="$1/secrets.$env.env"
+  ( umask 077
+    if [[ -f "$src" ]]; then
+      [[ -r "$age_key" ]] || die "missing age key $age_key"
+      SOPS_AGE_KEY_FILE="$age_key" sops --decrypt --input-type dotenv --output-type dotenv "$src"
+    else
+      log "no secrets.$env.env in release ${2:0:12}: no runtime secrets"
+    fi
+    echo "PRAXIS_VERSION=$2"
+  ) > "$3"
+  chmod 600 "$3"
+}
+write_env "$release" "$sha" "$secrets_file.new"
+
+previous=""
+[[ -L "$base/current" ]] && previous="$(basename "$(readlink -f "$base/current")")"
+
+# 4. Back up the SQLite database (online backup, consistent with WAL).
+backup=""
+if [[ -f "$data_dir/praxis.db" ]]; then
+  backup="$base/backups/praxis-$(date -u +%Y%m%dT%H%M%SZ)-before-${sha:0:12}.db"
+  log "backing up database to $backup"
+  "$release/venv/bin/python" -c \
+    "import sqlite3,sys; s=sqlite3.connect(sys.argv[1]); d=sqlite3.connect(sys.argv[2]); s.backup(d); d.close()" \
+    "$data_dir/praxis.db" "$backup"
+fi
+
+as_praxis() {  # runs a command as the praxis user, in the release, with its environment
+  runuser -u praxis -- env -i -C "$release" PATH=/usr/bin:/bin HOME="$data_dir" \
+    PRAXIS_ENVIRONMENT="$env" PRAXIS_DATABASE_URL="sqlite:///$data_dir/praxis.db" \
+    "$@"
+}
+
+rollback() {
+  set +e
+  log "deploy failed, rolling back"
+  systemctl stop "$service"
+  if [[ -n "$backup" ]]; then
+    log "restoring $backup"
+    rm -f "$data_dir/praxis.db-wal" "$data_dir/praxis.db-shm"
+    install -m 600 -o praxis -g praxis "$backup" "$data_dir/praxis.db"
+  fi
+  if [[ -n "$previous" && "$previous" != "$sha" ]]; then
+    log "restarting previous release ${previous:0:12}"
+    ln -sfn "$base/releases/$previous" "$base/current"
+    write_env "$base/releases/$previous" "$previous" "$secrets_file"
+    systemctl start "$service" || log "previous release did not start"
+  fi
+  journalctl -u "$service" -n 30 --no-pager >&2
+  exit 1
+}
+# 5. Migrate, switch, restart. From here on, any failure rolls back.
+log "running migrations"
+as_praxis "$release/venv/bin/alembic" upgrade head || rollback
+mv "$secrets_file.new" "$secrets_file"
+ln -sfn "$release" "$base/current"
+log "restarting $service on ${sha:0:12}"
+systemctl restart "$service" || rollback
+
+# 6. Smoke checks.
+health="$(curl -fsS --retry 15 --retry-delay 1 --retry-connrefused --retry-all-errors \
+  "http://127.0.0.1:$port/health")" || rollback
+grep -q "\"version\":\"$sha\"" <<<"$health" || { log "unexpected /health: $health"; rollback; }
+curl -fsS -o /dev/null "http://127.0.0.1:$port/" || { log "web app not served"; rollback; }
+# TODO(MCP): once the MCP server exists, list its tools here (tools/list) and
+# roll back if the list is empty.
+
+# 7. Clean up: keep the last releases (current and previous included) and 30 days of backups.
+# `|| true`: grep exits 1 when there is nothing to delete, which pipefail would turn
+# into a failed deploy after a successful restart.
+# shellcheck disable=SC2012 # release names are commit SHAs
+ls -1dt "$base/releases"/*/ | tail -n +$((KEEP_RELEASES + 1)) \
+  | { grep -v -e "/$sha/\$" -e "/${previous:-none}/\$" || true; } | xargs -r rm -rf
+find "$base/backups" -name 'praxis-*.db' -mtime +"$KEEP_BACKUP_DAYS" -delete
+log "deployed ${sha:0:12} to $env"

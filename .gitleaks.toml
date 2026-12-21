@@ -1,0 +1,12 @@
+# gitleaks configuration (CI and pre-commit). Default rules, plus an allowlist
+# for SOPS-encrypted files, whose values are ciphertext.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "SOPS-encrypted secrets and test fixtures"
+paths = [
+  '''^deploy/secrets\.(dev|prod)\.env$''',
+  '''(^|/)package-lock\.json$''',
+  '''(^|/)uv\.lock$''',
+]

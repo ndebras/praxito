@@ -1,0 +1,154 @@
+import FlagOutlinedIcon from "@mui/icons-material/FlagOutlined";
+import TimerOutlinedIcon from "@mui/icons-material/TimerOutlined";
+import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import EventIcon from "@mui/icons-material/Event";
+import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
+import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
+import RepeatIcon from "@mui/icons-material/Repeat";
+import { Box, ButtonBase, Checkbox, List, ListItem, Stack, Typography } from "@mui/material";
+import type { Project, Task } from "../api/client";
+import { dayLabel, deadlineState, dueLabel, durationLabel, isOverdue, priorityColor } from "./format";
+import { Markdown } from "./Markdown";
+import { RescheduleButton } from "./Reschedule";
+import { useTaskActions } from "./TaskActions";
+import { useOpenTask } from "./TaskDetail";
+import SubdirectoryArrowRightIcon from "@mui/icons-material/SubdirectoryArrowRight";
+import { taskTree, type TaskNode } from "./useTasks";
+
+type Props = {
+  tasks: (Task | TaskNode)[];
+  today: string;
+  /** Shown under each task when the list mixes projects (Today). */
+  projects?: Map<string, Project>;
+  label: string;
+};
+
+function Meta({ task, today, project, nested }: { task: Task; today: string; project?: Project; nested?: boolean }) {
+  const due = dueLabel(task, today);
+  const items = [];
+  // A sub-task shown without its parent says which task it belongs to.
+  if (task.parent_content && !nested) {
+    items.push(
+      <Box component="span" key="parent" aria-label={`Sub-task of ${task.parent_content}`} sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, minWidth: 0 }}>
+        <SubdirectoryArrowRightIcon sx={{ fontSize: 14 }} />
+        <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 200 }}>
+          {task.parent_content}
+        </Box>
+      </Box>,
+    );
+  }
+  if (due) {
+    items.push(
+      <Box component="span" key="due" sx={{ color: isOverdue(task, today) ? "error.main" : "success.main", display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+        {task.recurrence_rule ? <RepeatIcon sx={{ fontSize: 14 }} aria-label="Recurring" /> : <EventIcon sx={{ fontSize: 14 }} />}
+        {due}
+      </Box>,
+    );
+  }
+  const deadline = deadlineState(task, today);
+  if (task.deadline_date) {
+    items.push(
+      <Box
+        component="span"
+        key="deadline"
+        aria-label={`Deadline ${dayLabel(task.deadline_date, today)}${deadline === "past" ? ", passed" : ""}`}
+        sx={{ color: deadline === "past" ? "error.main" : deadline === "soon" ? "warning.main" : undefined, display: "inline-flex", alignItems: "center", gap: 0.5, fontWeight: deadline ? 600 : undefined }}
+      >
+        <FlagOutlinedIcon sx={{ fontSize: 14 }} />
+        {dayLabel(task.deadline_date, today)}
+      </Box>,
+    );
+  }
+  if (task.duration_minutes) {
+    items.push(
+      <Box component="span" key="duration" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+        <TimerOutlinedIcon sx={{ fontSize: 14 }} />
+        {durationLabel(task.duration_minutes)}
+      </Box>,
+    );
+  }
+  if (task.subtasks) {
+    items.push(
+      <Box component="span" key="subtasks" aria-label={`${task.subtasks.completed} of ${task.subtasks.total} sub-tasks done`} sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+        <AccountTreeOutlinedIcon sx={{ fontSize: 14 }} />
+        {task.subtasks.completed}/{task.subtasks.total}
+      </Box>,
+    );
+  }
+  for (const label of task.labels) {
+    items.push(
+      <Box component="span" key={`label-${label}`} sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+        <LocalOfferOutlinedIcon sx={{ fontSize: 14 }} />
+        {label}
+      </Box>,
+    );
+  }
+  if (project) items.push(<Box component="span" key="project" sx={{ ml: "auto" }}>{project.is_inbox ? "Inbox" : project.name}</Box>);
+  if (items.length === 0) return null;
+  return (
+    <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: "wrap", typography: "caption", color: "text.secondary", mt: 0.25 }}>
+      {items}
+    </Stack>
+  );
+}
+
+/** Row buttons show on hover or focus with a mouse, always on touch screens. */
+export const ROW_ACTIONS = {
+  "& .row-action": { opacity: { xs: 0.7, md: 0 } },
+  "&:hover .row-action, & .row-action:focus-visible, & .row-action[aria-expanded]": { opacity: 1 },
+} as const;
+
+/** Checkbox and title of one task; the row around it is up to the list. */
+export function TaskRowContent({ task, today, project, nested }: { task: Task; today: string; project?: Project; nested?: boolean }) {
+  const { complete, reopen, completingId } = useTaskActions();
+  const [, openTask] = useOpenTask();
+  const pending = completingId === task.id;
+  return (
+    <>
+      <Checkbox
+        checked={pending || task.is_completed}
+        disabled={pending}
+        onChange={() => (task.is_completed ? reopen(task) : complete(task))}
+        icon={<RadioButtonUncheckedIcon />}
+        checkedIcon={<CheckCircleIcon />}
+        slotProps={{ input: { "aria-label": `${task.is_completed ? "Reopen" : "Complete"} ${task.content}` } }}
+        sx={{ color: priorityColor(task.priority), "&.Mui-checked": { color: priorityColor(task.priority) }, ml: -1, mt: -0.5 }}
+      />
+      <ButtonBase
+        onClick={() => openTask(task.id)}
+        aria-label={`Open ${task.content}`}
+        sx={{ display: "block", textAlign: "left", minWidth: 0, flexGrow: 1, pt: 0.5, pb: 0.25, borderRadius: 1 }}
+      >
+        <Typography sx={{ overflowWrap: "anywhere", ...(task.is_completed && { textDecoration: "line-through", color: "text.secondary" }) }}>
+          <Markdown text={task.content} links={false} />
+        </Typography>
+        {task.description && (
+          <Typography variant="body2" color="text.secondary" noWrap>
+            <Markdown text={task.description.split("\n")[0]} links={false} />
+          </Typography>
+        )}
+        <Meta task={task} today={today} project={project} nested={nested} />
+      </ButtonBase>
+      <RescheduleButton task={task} today={today} />
+    </>
+  );
+}
+
+export function TaskList({ tasks, today, projects, label }: Props) {
+  // Lists in date or query order (Today, Upcoming, filters) put sub-tasks under their
+  // parent when both are shown; the order of the rest is kept.
+  const rows: TaskNode[] = tasks.some((t) => "depth" in t) ? (tasks as TaskNode[]) : taskTree(tasks);
+  return (
+    <List aria-label={label} disablePadding>
+      {rows.map((task) => {
+        const depth = task.depth ?? 0;
+        return (
+          <ListItem key={task.id} divider alignItems="flex-start" sx={{ pl: depth * 4, pr: 0, py: 0.5, ...ROW_ACTIONS }}>
+            <TaskRowContent task={task} today={today} project={projects?.get(task.project_id)} nested={depth > 0} />
+          </ListItem>
+        );
+      })}
+    </List>
+  );
+}

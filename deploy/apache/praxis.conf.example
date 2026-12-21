@@ -1,0 +1,25 @@
+# Apache vhosts forwarding to the Praxito services (uvicorn, systemd praxis@prod
+# and praxis@dev) on localhost. Replace tasks.example.com and tasks-dev.example.com with
+# your own names, the same as PRAXIS_BASE_URL in /etc/praxis/<env>.conf.
+# Requires: a2enmod proxy proxy_http headers ssl rewrite
+# Certificates: certbot --apache -d tasks.example.com -d tasks-dev.example.com
+
+<VirtualHost *:443>
+    ServerName tasks.example.com
+    ProxyPreserveHost On
+    RequestHeader set X-Forwarded-Proto "https"
+    # MCP uses streamed HTTP responses: no buffering, long timeout.
+    ProxyPass        / http://127.0.0.1:8081/ flushpackets=on timeout=3600
+    ProxyPassReverse / http://127.0.0.1:8081/
+    SSLEngine on
+    # SSLCertificateFile / SSLCertificateKeyFile: added by certbot
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName tasks-dev.example.com
+    ProxyPreserveHost On
+    RequestHeader set X-Forwarded-Proto "https"
+    ProxyPass        / http://127.0.0.1:8082/ flushpackets=on timeout=3600
+    ProxyPassReverse / http://127.0.0.1:8082/
+    SSLEngine on
+</VirtualHost>

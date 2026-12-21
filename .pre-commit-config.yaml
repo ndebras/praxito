@@ -1,0 +1,21 @@
+# Install once per clone: pipx install pre-commit && pre-commit install
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+        files: ^api/
+      - id: ruff-format
+        files: ^api/
+  - repo: local
+    hooks:
+      - id: no-plaintext-secrets
+        name: secrets files must be SOPS-encrypted
+        language: system
+        entry: sh -c 'for f in "$@"; do grep -q "^sops_version=" "$f" || { echo "$f is not encrypted with sops"; exit 1; }; done' --
+        files: ^deploy/secrets\.(dev|prod)\.env$

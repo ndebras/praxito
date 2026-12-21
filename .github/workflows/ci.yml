@@ -1,0 +1,153 @@
+name: CI
+
+# DEV-01: every pull request, and reused by deploy-dev.yml before building the
+# release. No Docker: everything runs directly on the runner.
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GITLEAKS_VERSION: 8.30.1
+  UV_VERSION: 0.11.32
+
+jobs:
+  api:
+    name: API (lint, types, tests, audit)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pipx install "uv==$UV_VERSION"
+      - run: uv sync --frozen --python 3.12
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest
+      - name: Dependency audit
+        run: uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/requirements.txt && uv run pip-audit --strict -r /tmp/requirements.txt
+
+  web:
+    name: Web (lint, types, tests, audit)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Dependency audit
+        run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    name: End-to-end (Playwright)
+    runs-on: ubuntu-24.04
+    # Normally under a minute; fail fast instead of burning Actions minutes on a hang.
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: pipx install "uv==$UV_VERSION"
+      - name: Build the web app
+        working-directory: web
+        run: npm ci && npm run build
+      - name: Start the API serving the web app, as in production
+        working-directory: api
+        run: |
+          uv sync --frozen --no-dev --python 3.12
+          PRAXIS_WEB_DIR="$GITHUB_WORKSPACE/web/dist" PRAXIS_DATABASE_URL=sqlite:////tmp/praxis.db \
+            uv run --no-sync alembic upgrade head
+          PRAXIS_WEB_DIR="$GITHUB_WORKSPACE/web/dist" PRAXIS_DATABASE_URL=sqlite:////tmp/praxis.db \
+            nohup uv run --no-sync uvicorn praxis.main:app --port 8080 > /tmp/api.log 2>&1 &
+          curl -fsS --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:8080/health
+      - name: Playwright (with the runner's preinstalled Google Chrome)
+        working-directory: web
+        env:
+          PLAYWRIGHT_CHANNEL: chrome
+        run: |
+          google-chrome --version
+          npm run e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: web/playwright-report
+          retention-days: 7
+      - name: API logs
+        if: failure()
+        run: cat /tmp/api.log || true
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION"
+          cd /tmp
+          curl -fsSLO "$base/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
+      - name: gitleaks
+        run: /tmp/gitleaks git . --config .gitleaks.toml --redact --verbose
+      - name: Secrets files are encrypted
+        run: |
+          for f in deploy/secrets.dev.env deploy/secrets.prod.env; do
+            [ ! -f "$f" ] || grep -q '^sops_version=' "$f" || { echo "::error file=$f::not encrypted with sops"; exit 1; }
+          done
+
+  deploy-script:
+    name: Deploy script (praxis-deploy)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: pipx install "uv==$UV_VERSION"
+      - name: Build a release archive
+        run: deploy/build-release.sh "$GITHUB_SHA" /tmp/release
+      - name: Deploy, redeploy and roll back with the system Python (as on the VPS)
+        env:
+          SOPS_VERSION: "3.13.0"  # keep in step with deploy/vps/bootstrap.sh
+        run: |
+          sudo apt-get install -y -qq age python3-venv >/dev/null
+          base="https://github.com/getsops/sops/releases/download/v$SOPS_VERSION"
+          curl -fsSLo "sops-v$SOPS_VERSION.linux.amd64" "$base/sops-v$SOPS_VERSION.linux.amd64"
+          curl -fsSLo checksums.txt "$base/sops-v$SOPS_VERSION.checksums.txt"
+          grep " sops-v$SOPS_VERSION.linux.amd64\$" checksums.txt | sha256sum -c -
+          sudo install -m 755 "sops-v$SOPS_VERSION.linux.amd64" /usr/local/bin/sops
+          rm "sops-v$SOPS_VERSION.linux.amd64" checksums.txt
+          sudo deploy/tests/test-praxis-deploy.sh "/tmp/release/praxis-$GITHUB_SHA.tar.gz" "$GITHUB_SHA"

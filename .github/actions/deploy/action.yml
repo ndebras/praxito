@@ -1,0 +1,46 @@
+name: Deploy to the VPS
+description: >-
+  Sends a release archive to the forced command of the `deploy` SSH account on
+  the VPS, which runs praxis-deploy for the environment the key is bound to.
+inputs:
+  ssh-key:
+    description: Private SSH key bound to the target environment
+    required: true
+  host:
+    description: VPS host name or IP
+    required: true
+  port:
+    description: SSH port
+    default: "22"
+  known-hosts:
+    description: known_hosts line(s) of the VPS
+    required: true
+  sha:
+    description: Commit SHA of the release
+    required: true
+  archive:
+    description: Path to praxis-<sha>.tar.gz
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Deploy
+      shell: bash
+      env:
+        SSH_KEY: ${{ inputs.ssh-key }}
+        HOST: ${{ inputs.host }}
+        PORT: ${{ inputs.port }}
+        KNOWN_HOSTS: ${{ inputs.known-hosts }}
+        SHA: ${{ inputs.sha }}
+        ARCHIVE: ${{ inputs.archive }}
+      run: |
+        set -euo pipefail
+        dir="$(mktemp -d)"
+        trap 'rm -rf "$dir"' EXIT
+        printf '%s\n' "$SSH_KEY" > "$dir/key"
+        printf '%s\n' "$KNOWN_HOSTS" > "$dir/known_hosts"
+        chmod 600 "$dir/key"
+        ssh -i "$dir/key" -p "$PORT" \
+          -o UserKnownHostsFile="$dir/known_hosts" -o StrictHostKeyChecking=yes \
+          -o IdentitiesOnly=yes -o BatchMode=yes \
+          "deploy@$HOST" "deploy $SHA" < "$ARCHIVE"

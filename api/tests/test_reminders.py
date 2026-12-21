@@ -1,0 +1,254 @@
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Any
+from unittest.mock import MagicMock
+
+import pytest
+from fastapi.testclient import TestClient
+from pywebpush import WebPushException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from praxis import notify, vapid, worker
+from praxis.db import utcnow
+from praxis.domain import quick_add, reminders, tasks
+from praxis.domain.actor import Actor
+from praxis.domain.errors import InvalidError, NotFoundError
+from praxis.domain.users import ensure_user
+from praxis.models import ActivityEvent, PushSubscription, Task
+from praxis.settings import Settings
+
+
+@pytest.fixture
+def actor(session: Session) -> Actor:
+    user = ensure_user(session, github_id=1036666, github_login="nicolas")
+    return Actor(user_id=user.id, origin="web")
+
+
+def settings(**fields: Any) -> Settings:
+    return Settings(**{"environment": "test", **fields})
+
+
+def test_reminder_rules(session: Session, actor: Actor) -> None:
+    timed = tasks.create_task(
+        session, actor, "Call", due_date=date(2027, 1, 6), due_time=time(15, 0)
+    )
+    plain = tasks.create_task(session, actor, "Read")
+    soon = utcnow() + timedelta(hours=1)
+    first = reminders.add_reminder(session, actor, timed.id, minutes_before=30)
+    reminders.add_reminder(session, actor, plain.id, remind_at=soon)
+    assert reminders.list_reminders(session, actor, timed.id) == [first]
+    for kwargs, message in [
+        ({}, "either a moment"),
+        ({"remind_at": soon, "minutes_before": 5}, "either a moment"),
+        ({"remind_at": datetime(2027, 1, 1, 9)}, "time zone"),
+        ({"remind_at": utcnow() - timedelta(minutes=1)}, "past"),
+        ({"minutes_before": -1}, "7 days"),
+    ]:
+        with pytest.raises(InvalidError, match=message):
+            reminders.add_reminder(session, actor, timed.id, **kwargs)
+    with pytest.raises(InvalidError, match="no time"):
+        reminders.add_reminder(session, actor, plain.id, minutes_before=10)
+    for _ in range(9):
+        reminders.add_reminder(session, actor, timed.id, minutes_before=1)
+    with pytest.raises(InvalidError, match="at most 10"):
+        reminders.add_reminder(session, actor, timed.id, minutes_before=1)
+    reminders.delete_reminder(session, actor, first.id)
+    with pytest.raises(NotFoundError):
+        reminders.delete_reminder(session, actor, first.id)
+
+
+def test_due_reminders_follow_the_task(session: Session, actor: Actor) -> None:
+    # 15:00 in Brussels on 6 January 2027 is 14:00 UTC.
+    fields = quick_add.parse_due(session, actor, "every day 15:00")
+    daily = tasks.create_task(session, actor, "Pills", **fields)
+    daily.due_date = date(2027, 1, 6)
+    fixed = tasks.create_task(
+        session, actor, "Flight", due_date=date(2027, 1, 6), due_time=time(9, 0), due_timezone="UTC"
+    )
+    before = reminders.add_reminder(session, actor, daily.id, minutes_before=10)
+    on_time = reminders.add_reminder(session, actor, fixed.id, minutes_before=0)
+    at = reminders.add_reminder(session, actor, fixed.id, remind_at=utcnow() + timedelta(days=1))
+    session.flush()
+
+    def due(now: datetime) -> list[str]:
+        found = reminders.due_reminders(session, now)
+        for item in found:
+            reminders.mark_sent(item.reminder, item.moment)
+        return [item.reminder.id for item in found]
+
+    assert due(datetime(2027, 1, 6, 8, 59, tzinfo=UTC)) == []
+    assert due(datetime(2027, 1, 6, 9, 0, tzinfo=UTC)) == [on_time.id]
+    assert due(datetime(2027, 1, 6, 9, 30, tzinfo=UTC)) == []  # already sent
+    assert due(datetime(2027, 1, 6, 13, 50, tzinfo=UTC)) == [before.id]
+    tasks.complete_task(session, actor, daily.id)  # moves to the 7th
+    assert daily.due_date == date(2027, 1, 7)
+    assert due(datetime(2027, 1, 7, 13, 51, tzinfo=UTC)) == [before.id]
+    # Missed by more than an hour: skipped, not sent late.
+    at.remind_at = datetime(2027, 1, 7, 10, 0, tzinfo=UTC)
+    assert due(datetime(2027, 1, 7, 12, 0, tzinfo=UTC)) == []
+    assert at.sent_for == datetime(2027, 1, 7, 10, 0, tzinfo=UTC)
+    fixed.due_time = None  # a reminder before a task without time never goes off
+    on_time.sent_for = None
+    assert due(datetime(2027, 1, 8, 9, 0, tzinfo=UTC)) == []
+
+
+def test_worker_sends_by_push_and_email(
+    session: Session, actor: Actor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    task = tasks.create_task(session, actor, "Call Bob", description="About the roof")
+    reminder = reminders.add_reminder(
+        session, actor, task.id, remind_at=utcnow() + timedelta(minutes=5)
+    )
+    gone = PushSubscription(
+        owner_id=actor.user_id, endpoint="https://push/gone", p256dh="k", auth="a"
+    )
+    alive = PushSubscription(
+        owner_id=actor.user_id, endpoint="https://push/ok", p256dh="k", auth="a"
+    )
+    flaky = PushSubscription(
+        owner_id=actor.user_id, endpoint="https://push/flaky", p256dh="k", auth="a"
+    )
+    session.add_all([gone, alive, flaky])
+    session.commit()
+
+    pushed: list[dict[str, Any]] = []
+
+    def fake_webpush(**kwargs: Any) -> None:
+        endpoint = kwargs["subscription_info"]["endpoint"]
+        if endpoint.endswith("gone"):
+            raise WebPushException("gone", response=MagicMock(status_code=410))
+        if endpoint.endswith("flaky"):
+            raise WebPushException("busy", response=MagicMock(status_code=503))
+        pushed.append(kwargs)
+
+    smtp = MagicMock()
+    monkeypatch.setattr(notify, "webpush", fake_webpush)
+    monkeypatch.setattr(notify.smtplib, "SMTP", smtp)
+    config = settings(
+        vapid_public_key="pub",
+        vapid_private_key="priv",
+        smtp_host="smtp.example.org",
+        smtp_user="me@example.org",
+        smtp_password="secret",  # noqa: S106 (test value)
+        notify_email="me@example.org",
+    )
+    assert worker.send_reminders(config, utcnow() + timedelta(minutes=6)) == 1
+    assert len(pushed) == 1 and '"title": "Call Bob"' in pushed[0]["data"]
+    assert pushed[0]["vapid_private_key"] == "priv"
+    sent = smtp.return_value.__enter__.return_value.send_message.call_args.args[0]
+    assert sent["Subject"] == "Praxito: Call Bob" and "About the roof" in sent.get_content()
+
+    session.expire_all()
+    endpoints = {s.endpoint: s.last_error for s in session.scalars(select(PushSubscription))}
+    assert endpoints["https://push/ok"] is None and set(endpoints) == {
+        "https://push/ok",
+        "https://push/flaky",
+    }
+    assert "busy" in str(endpoints["https://push/flaky"])
+    assert session.get(type(reminder), reminder.id).sent_for is not None  # type: ignore[union-attr]
+    assert worker.send_reminders(config, utcnow() + timedelta(minutes=7)) == 0
+
+    # SMTP down: the push still goes and the reminder counts as sent.
+    smtp.side_effect = OSError("down")
+    other = tasks.create_task(session, actor, "Other")
+    reminders.add_reminder(session, actor, other.id, remind_at=utcnow() + timedelta(minutes=5))
+    session.commit()
+    assert worker.send_reminders(config, utcnow() + timedelta(minutes=6)) == 1
+    # Without settings, nothing is sent but reminders still go off.
+    assert (
+        notify.send_push(session, settings(), actor.user_id, notify.Message("a", "b", "c", "d"))
+        == 0
+    )
+    assert notify.send_email(settings(), notify.Message("a", "b", "c", "d")) is False
+
+
+def test_worker_rounds_and_trash_purge(session: Session, actor: Actor) -> None:
+    old = tasks.create_task(session, actor, "Old")
+    child = tasks.create_task(session, actor, "Child", parent_id=old.id)
+    recent = tasks.create_task(session, actor, "Recent")
+    for task in (old, child, recent):
+        tasks.delete_task(session, actor, task.id) if task is not child else None
+    old.deleted_at = utcnow() - timedelta(days=31)
+    child.deleted_at = old.deleted_at
+    session.commit()
+    runner = worker.Worker(settings(worker_interval_seconds=1))
+    runner.round()
+    assert runner.last_purge is not None
+    session.expire_all()
+    assert [t.content for t in session.scalars(select(Task))] == ["Recent"]
+    events = session.scalars(select(ActivityEvent).where(ActivityEvent.action == "purged"))
+    assert [(e.origin, e.client) for e in events] == [("system", "trash purge")]
+    runner.round()  # no purge again so soon
+    runner.start()
+    runner.close()
+    assert not runner.thread.is_alive()
+
+
+def test_worker_survives_a_failed_round(monkeypatch: pytest.MonkeyPatch) -> None:
+    runner = worker.Worker(settings(worker_interval_seconds=0))
+    calls = []
+
+    def fail() -> None:
+        calls.append(1)
+        runner.stop.set()
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(runner, "round", fail)
+    runner.run()
+    assert calls == [1]
+
+
+def test_vapid_keys(capsys: pytest.CaptureFixture[str]) -> None:
+    public, private = vapid.new_keys()
+    assert len(public) == 87 and len(private) == 43
+    vapid.main()
+    assert capsys.readouterr().out.startswith("PRAXIS_VAPID_PUBLIC_KEY=")
+
+
+def test_reminder_and_push_routes(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    task = client.post(
+        "/api/v1/tasks", json={"content": "Call", "due_date": "2030-01-06", "due_time": "15:00"}
+    ).json()
+    url = f"/api/v1/tasks/{task['id']}/reminders"
+    created = client.post(url, json={"minutes_before": 15})
+    assert created.status_code == 201, created.text
+    assert client.post(url, json={"remind_at": "2030-01-06T08:00:00+01:00"}).status_code == 201
+    assert [r["minutes_before"] for r in client.get(url).json()] == [15, None]
+    assert client.delete(f"/api/v1/reminders/{created.json()['id']}").status_code == 204
+    assert client.post(url, json={}).status_code == 422
+
+    assert client.get("/api/v1/push/config").json() == {"public_key": None, "email": False}
+    monkeypatch.setenv("PRAXIS_VAPID_PUBLIC_KEY", "pub")
+    monkeypatch.setenv("PRAXIS_VAPID_PRIVATE_KEY", "priv")
+    assert client.get("/api/v1/push/config").json()["public_key"] == "pub"
+    subscription = {"endpoint": "https://push.example/1", "keys": {"p256dh": "k", "auth": "a"}}
+    for _ in range(2):  # subscribing again updates the same row
+        assert client.post("/api/v1/push/subscriptions", json=subscription).status_code == 204
+    monkeypatch.setattr(notify, "webpush", lambda **kwargs: None)
+    assert client.post("/api/v1/push/test").json() == {"push": 1, "email": False}
+    refused = {"endpoint": "http://insecure", "keys": {"p256dh": "k", "auth": "a"}}
+    assert client.post("/api/v1/push/subscriptions", json=refused).status_code == 422
+    unsubscribe = client.post(
+        "/api/v1/push/unsubscribe", json={"endpoint": subscription["endpoint"]}
+    )
+    assert unsubscribe.status_code == 204
+    assert client.post("/api/v1/push/test").json()["push"] == 0
+    client.post("/api/v1/push/unsubscribe", json={"endpoint": "https://unknown"})
+
+
+def test_install_worker_runs_with_the_app(monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi import FastAPI
+
+    started: list[str] = []
+    monkeypatch.setattr(worker.Worker, "start", lambda self: started.append("start"))
+    monkeypatch.setattr(worker.Worker, "close", lambda self: started.append("close"))
+    app = FastAPI()
+    worker.install_worker(app, settings(environment="dev"))
+    with TestClient(app):
+        assert started == ["start"]
+    assert started == ["start", "close"]
+    off = FastAPI()
+    worker.install_worker(off, settings())
+    with TestClient(off):
+        pass
+    assert started == ["start", "close"]

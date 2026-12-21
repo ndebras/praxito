@@ -1,0 +1,79 @@
+# REST API v1
+
+JSON over HTTPS, documented in OpenAPI 3.1 at `/docs` (schema: `/openapi.json`). Routes
+are thin: every rule lives in `praxis.domain` (see `docs/database.md`).
+
+## Authentication
+
+Web sessions (see `docs/auth.md`): sign in with GitHub, then send the CSRF token from
+`GET /api/v1/me` in `X-CSRF-Token` on every unsafe request. Personal API tokens come
+in V1.1 (API-02).
+
+## Personal API tokens (API-02)
+
+Scripts and other apps send `Authorization: Bearer praxis_…` instead of the session
+cookie; no CSRF token is needed then. A token is created in the web app (Settings) or
+with `POST /api/v1/tokens` from a signed-in session: `{name, can_write, days}`; its
+value is in that answer only, and only its SHA-256 is stored. A read-only token gets 403
+on any write; a revoked or expired one gets 401. Changes made with a token appear in the
+activity log with origin `api` and the token's name. A token cannot manage tokens.
+
+## Errors
+
+| Status | When | Body |
+| --- | --- | --- |
+| 401 | not signed in | `{"detail": "sign in first"}` |
+| 403 | bad CSRF token | `{"detail": "..."}` |
+| 404 | unknown object, or another user's | `{"error": {"message", "field", "expected"}}` |
+| 422 | business rule or invalid body | `{"error": {...}}` (rules), FastAPI's `detail` list (body shape) |
+
+A refused filter query (field `query`) also gives `position` (0-based) and `length` of
+the faulty part.
+
+## Routes
+
+| Route | Purpose |
+| --- | --- |
+| `GET/POST /api/v1/projects`, `GET/PATCH/DELETE /api/v1/projects/{id}` | Projects (`?include_archived=true`) |
+| `POST /api/v1/projects/{id}/archive`, `/unarchive` | Archive or restore with sub-projects |
+| `GET /api/v1/projects/{id}/tasks` | Open tasks of a project, manual order |
+| `GET/POST /api/v1/sections`, `PATCH/DELETE /api/v1/sections/{id}` | Sections (ORG-03); list with `?project_id=` and `?include_archived=true`; DELETE sends the section's tasks to the trash (they come back without a section) |
+| `POST /api/v1/sections/{id}/move`, `/archive`, `/unarchive` | `{index}`: new position among the project's sections; an archived section hides its tasks from the project view |
+| `GET/POST /api/v1/labels`, `PATCH/DELETE /api/v1/labels/{id}` | Labels |
+| `GET/POST /api/v1/filters`, `GET/PATCH/DELETE /api/v1/filters/{id}` | Saved filters (FIL-02): `name`, `query`, `color`; a query that cannot run is refused |
+| `GET /api/v1/views/filter?query=` | Runs a filter query (see `docs/filters.md`): `[{query, tasks}]`, one group per comma-separated part |
+| `GET /api/v1/search?q=&limit=50` | Full-text search of titles and descriptions, open tasks first (FIL-04) |
+| `POST /api/v1/tasks`, `GET/PATCH/DELETE /api/v1/tasks/{id}` | Tasks; DELETE moves to the trash |
+| `POST /api/v1/tasks/{id}/complete`, `/reopen` | Complete (with sub-tasks), reopen (with parents). A recurring task moves to its next date instead; `?reset_subtasks=true` reopens its done sub-tasks (see `docs/recurrence.md`) |
+| `POST /api/v1/tasks/{id}/move` | `{parent_id, index, project_id?, section_id?}`: new parent (null for the top level), section (null for none) and position among the new siblings, which are renumbered (drag and drop); sub-tasks follow |
+| `POST /api/v1/tasks/{id}/restore` | Take a task out of the trash, with the sub-tasks deleted along with it; back at the top level if its parent is still in the trash |
+| `POST /api/v1/quick-add/parse`, `POST /api/v1/quick-add` | Quick add: preview a sentence, or create its task (see `docs/quickadd.md`) |
+| `POST /api/v1/quick-add/many` | `{items: [{text, indent}], project_id?, section_id?, due_date?}`: one task per line (multi-line paste, SAI-04), all or nothing, at most 200; a line indented more than the one above becomes its sub-task |
+| `GET /api/v1/views/inbox` | Open Inbox tasks, manual order; `?include_completed=true` adds the completed ones (also on project tasks) |
+| `GET /api/v1/views/today?day=YYYY-MM-DD` | `overdue` and `today` lists, smart sort (VUE-05), each followed by the open undated sub-tasks of its tasks; `completed` (done that day) with `?include_completed=true` |
+| `GET /api/v1/views/upcoming?start=&days=14` | Open tasks day by day (every day of the range listed, 1 to 92 days), smart sort; `overdue` first when the range starts today |
+| `POST /api/v1/views/today/reschedule-overdue` | Moves every overdue open task to today, keeping its time; a recurring task keeps its series (PLA-05) |
+| `GET /api/v1/views/deadlines?within_days=7` | Open tasks whose deadline is past or within the given days, soonest first (PLA-03) |
+| `GET /api/v1/views/completed?start=&days=7&project_id=` | Tasks completed over `days` days (1 to 366) ending today, or from `start`; latest first (SUI-02) |
+| `GET /api/v1/activity` | Activity log, latest first (SUI-01): `object_type`, `object_id`, `origin`, `since`, `until`, `limit` (≤ 500), `before_id` (last id of the previous page). Each event gives `origin`, `client`, `title` and the changed fields `before` and `after` |
+| `GET/POST /api/v1/tokens`, `DELETE /api/v1/tokens/{id}` | Personal API tokens (web session only): list, create (value shown once), revoke |
+| `GET /api/v1/sync?since=` | Incremental sync (API-03): without `since`, every project, section, label, filter and task (open and completed; `full: true`); with the previous `cursor`, only the objects changed since then and `deleted: [{type, id}]` (trash included). Changes come from the activity log, with a 10-second overlap, so an object may come twice |
+| `GET /api/v1/export?format=json\|csv` | Export (API-07): everything as one JSON file, or the tasks as CSV (UTF-8 with BOM, one row per task, labels space-separated), as a download |
+| `GET /api/v1/mcp-calls?before_id=&limit=100` | Journal of MCP tool calls (MCP-13), latest first |
+| `GET/POST /api/v1/tasks/{id}/reminders`, `DELETE /api/v1/reminders/{id}` | Reminders (PLA-06): `{minutes_before}` or `{remind_at}`, at most 10 per task |
+| `GET /api/v1/push/config`, `POST /api/v1/push/subscriptions`, `/push/unsubscribe`, `/push/test` | Web Push devices and test notification (see `docs/notifications.md`) |
+| `GET /api/v1/views/trash` | Deleted tasks, latest first (`deleted_at` set); sub-tasks deleted with their parent are left out |
+
+A task's `section_id` must be a section of its project: setting it also sets the project,
+and moving a task to another project takes it out of its section. Sub-tasks always share
+their parent's project and section. Task lists (views, project tasks, `GET /tasks/{id}`)
+give `subtasks: {completed, total}` for tasks with direct sub-tasks (ORG-04). Sub-tasks
+in lists also give `parent_content`, the title of their parent.
+
+PATCH changes only the fields sent; `null` clears a nullable field (date, time,
+recurrence, deadline, duration, parent…). Tasks take label **names**: missing labels are
+created. Times are local `HH:MM`; `due_timezone` set means a fixed time in that zone,
+null a floating time.
+
+The smart sort orders by day and time in the user's zone (tasks with a time first),
+then priority, deadline, manual order and creation date.

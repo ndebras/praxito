@@ -1,0 +1,41 @@
+/// <reference types="vitest/config" />
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+export default defineConfig({
+  plugins: [react()],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Several smaller files instead of one: each downloads and caches on its own.
+        advancedChunks: {
+          groups: [
+            { name: "react", test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/ },
+            { name: "mui-icons", test: /node_modules[\\/]@mui[\\/]icons-material/ },
+            { name: "mui", test: /node_modules[\\/](@mui|@emotion|@popperjs|stylis)/ },
+            { name: "vendor", test: /node_modules/ },
+          ],
+        },
+      },
+    },
+  },
+  server: {
+    proxy: {
+      "/health": "http://127.0.0.1:8000",
+      "/api": "http://127.0.0.1:8000",
+      "/mcp": "http://127.0.0.1:8000",
+      "/auth": "http://127.0.0.1:8000",
+    },
+  },
+  test: {
+    environment: "jsdom",
+    setupFiles: ["./src/setupTests.ts"],
+    include: ["src/**/*.test.{ts,tsx}"],
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/main.tsx", "src/setupTests.ts", "src/test/**"],
+      thresholds: { lines: 80 },
+    },
+  },
+});

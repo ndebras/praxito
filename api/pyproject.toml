@@ -1,0 +1,70 @@
+[project]
+name = "praxis"
+version = "0.1.0"
+description = "Praxito API and MCP server"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.168",
+    "uvicorn[standard]>=0.58",
+    "sqlalchemy>=2.1",
+    "alembic>=1.20",
+    "pydantic-settings>=2.6",
+    "python-ulid>=4.2.0",
+    "itsdangerous>=2.2.0",
+    "httpx>=0.29.0",
+    "python-dateutil>=4.0.0",
+    "mcp>=2.4.0",
+    "pywebpush>=2.5.0",
+]
+
+[project.scripts]
+praxis-mcp = "praxis.mcp.stdio:main"
+praxis-backup = "praxis.backup.cli:entrypoint"
+praxis-vapid = "praxis.vapid:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2",
+    "pytest-cov>=7.1",
+    "httpx>=0.29",
+    "ruff>=0.17",
+    "mypy>=2.5",
+    "pip-audit>=2.10",
+    "types-python-dateutil>=2.9.0.20261218",
+    "pyyaml>=6.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/praxis"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+# SQL built from the constant name of the search table, never from user input.
+"src/praxis/search.py" = ["S608"]
+# Seeded random test data, not secrets.
+"scripts/benchmark.py" = ["S311", "E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["praxis"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=praxis --cov-report=term-missing --cov-report=xml --cov-fail-under=90"
+
+[[tool.mypy.overrides]]
+module = ["pywebpush", "py_vapid", "py_vapid.*"]
+ignore_missing_imports = true

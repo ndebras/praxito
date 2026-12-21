@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*.key)",
+      "Read(**/*.pem)",
+      "Read(**/id_ed25519*)",
+      "Read(**/id_rsa*)",
+      "Read(~/.ssh/**)",
+      "Read(~/.config/sops/**)",
+      "Read(/etc/praxis/**)",
+      "Read(/run/praxis/**)",
+      "Read(**/secrets.*.dec.env)",
+      "Bash(sops --decrypt:*)",
+      "Bash(sops -d:*)",
+      "Bash(sops exec-env:*)",
+      "Bash(sops exec-file:*)",
+      "Bash(ssh deploy@*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push origin main:*)",
+      "Bash(git tag:*)"
+    ]
+  }
+}

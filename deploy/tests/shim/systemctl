@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Test stand-in for systemd (CI runners and containers have no usable PID 1):
+# runs praxis@<env> the way deploy/vps/praxis@.service does.
+set -u
+action="$1"; env="${2#praxis@}"; pidf="/tmp/praxis-test-$env.pid"
+stop() { [[ -f $pidf ]] && kill "$(cat "$pidf")" 2>/dev/null; sleep 1; rm -f "$pidf"; }
+start() {
+  set -a
+  # shellcheck source=/dev/null
+  . "/etc/praxis/$env.conf"
+  # shellcheck source=/dev/null
+  [[ -f "/run/praxis/$env.env" ]] && . "/run/praxis/$env.env"
+  set +a
+  cd "/srv/praxis/$env/current" || exit 1
+  # 9>&-: do not inherit praxis-deploy's lock (systemd would not).
+  runuser -u praxis -- env PRAXIS_VERSION="$PRAXIS_VERSION" PRAXIS_ENVIRONMENT="$env" \
+    PRAXIS_DATABASE_URL="sqlite:////srv/praxis/$env/data/praxis.db" \
+    PRAXIS_WEB_DIR="/srv/praxis/$env/current/web" \
+    "/srv/praxis/$env/current/venv/bin/uvicorn" praxis.main:app --host 127.0.0.1 \
+    --port "$PRAXIS_PORT" > "/tmp/praxis-test-$env.log" 2>&1 9>&- &
+  echo $! > "$pidf"
+}
+case "$action" in
+  stop) stop ;;
+  start) start ;;
+  restart) stop; start ;;
+  *) echo "systemctl shim: unsupported action $action" >&2; exit 1 ;;
+esac

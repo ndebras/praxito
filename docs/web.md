@@ -1,0 +1,202 @@
+# Web app
+
+React 19 + Vite + TypeScript in `web/`, built into `web/dist` and served by the API
+(`PRAXIS_WEB_DIR`); unknown paths fall back to `index.html` for client-side routing.
+
+## Stack
+
+| Concern | Choice |
+| --- | --- |
+| Components, theme | MUI 9, light and dark color schemes following the system (`src/app/theme.ts`) |
+| Routing | React Router (`/inbox`, `/today`, `/projects/:id`; `/` opens Today) |
+| Server state | TanStack Query (`["me"]`, `["projects"]`, …) |
+| API client | `openapi-fetch` typed by `src/api/schema.d.ts` |
+
+## API client
+
+`src/api/schema.d.ts` is generated from the API's OpenAPI schema. Regenerate it after any
+REST API change and commit it:
+
+```sh
+cd web && npm run gen:api   # needs uv (api/) and network access for npx openapi-typescript
+```
+
+`openapi-typescript` runs through `npx` rather than as a dev dependency: its peer range
+does not accept TypeScript 6 yet.
+
+`src/api/client.ts` sends the session's CSRF token (from `GET /api/v1/me`) on unsafe
+requests, and `unwrap()` turns an error answer into an `ApiError` carrying the API's message.
+
+## Task views
+
+- **Inbox** and **project** pages list open tasks with sub-tasks indented under their parent.
+- **Today** shows an *Overdue* section, then the day's tasks, in the API's smart sort, with
+  each task's project.
+- A task shows its priority as the color of its round checkbox (P1 red, P2 orange, P3 blue,
+  P4 grey), then its date (`Today`, `Tomorrow`, `Mon 4 Jan`, 24-hour time), labels and a
+  recurring icon.
+- A task with sub-tasks shows a counter of done over total (ORG-04).
+- A deadline (PLA-03) shows with a flag, in orange within two days and in red once
+  passed; a duration (PLA-04) shows as `45 min` or `1 h 30`. Both are set in the task
+  panel, or by quick add (`{friday}`, `for 30 min`).
+- The calendar button of each row (on hover, always on phones) reschedules the task to
+  today, tomorrow, this weekend (Saturday), next week (Monday) or no date (PLA-05). On
+  Today, **Reschedule to today** moves every overdue task at once. Both offer Undo.
+- Completing a task refreshes every list (query keys start with `"tasks"`). A recurring
+  task moves to its next date instead.
+
+## Upcoming, view options and shortcuts
+
+- **Upcoming** (`/upcoming`, VUE-01) lists overdue tasks, then every day of the next two
+  weeks; **Next 2 weeks**, **Previous** and **Today** move the range.
+- Each view has a **View options** button (VUE-06, VUE-07): sort (manual, date, deadline,
+  priority, name, date added, project), group (date, deadline, priority, project, label),
+  filter by priority or label, and show completed tasks (with a checkbox to reopen them).
+  The choice is kept per view in `localStorage` (`praxis.view.<view>`); Upcoming offers the
+  filters only. In manual order without filters, sections and drag and drop stay; any
+  other choice shows flat grouped lists (`src/views/viewOptions.ts`).
+- Shortcuts (VUE-10, `src/app/Shortcuts.tsx`): **Q** quick add, **G** then **I**, **T**
+  or **U** to go to the Inbox, Today or Upcoming, **Ctrl+Z** undo, **?** lists them all.
+
+## Filters, labels and search
+
+The sidebar lists saved filters (with "Add filter") and labels. A filter page
+(`/filters/:id`) shows one list per comma-separated part of its query, with Edit and
+Delete in its menu; a label page (`/labels/:name`) runs the filter `@name`. `/search`
+(shortcut `/`) finds tasks by their words, or, in Filter mode, runs a typed query that
+can then be saved. A query the API refuses is shown with the faulty part underlined in
+red and the cause below it (`QueryProblemText`). Code: `src/filters/`.
+
+## Activity
+
+`/activity` (sidebar, above Trash) has three tabs: Changes (the activity log by day,
+each change with its origin and client, "Show older changes" pages by 100), Completed
+(tasks completed in the last 30 days, by completion day, SUI-02) and MCP calls (the
+journal of Claude's tool calls, errors flagged). Times are in the user's zone. Code:
+`src/activity/`.
+
+## Settings
+
+`/settings` (sidebar, under Trash) manages personal API tokens (name, lifetime,
+read-only or not; the value is shown once with a copy button; Revoke asks first) and
+offers the JSON and CSV exports as downloads. **Notifications** turns Web Push on or off
+for this device and sends a test (see `docs/notifications.md`). Code: `src/settings/`.
+
+## Undo (ORG-11)
+
+The last action can be undone for ten seconds, with the **Undo** button or Ctrl+Z
+(Cmd+Z on a Mac) when no text field has the focus: completion (a recurring task gets its
+previous date back), deletion, drag and drop, and each change made in the task panel.
+`TaskActionsProvider` (`offerUndo`) holds that last action, above the views, so it
+outlives an emptied list.
+
+## Sections
+
+Project pages and the Inbox show the tasks outside any section first, then each section
+(ORG-03) with its own drag-and-drop list and an **Add task** field (quick add, filed in
+that section). **Add section** at the bottom creates one; each section's **⋯** menu
+renames, moves up or down, archives (its tasks are hidden with it) or deletes it after a
+confirmation (its tasks go to the trash). The task panel has a **Section** field.
+
+## Drag and drop and sub-tasks
+
+In the Inbox and project pages, the handle at the left of each task (always shown on
+phones, on hover elsewhere) drags it (ORG-07): up or down to reorder, right to make it a
+sub-task of the task above, left to take it out. Its sub-tasks move with it. On phones, a
+long press starts the drag; with the keyboard, focus the handle, press Space, move with
+the arrows and press Space again. The pure logic is in `src/tasks/projection.ts`; each
+drop calls `POST /api/v1/tasks/{id}/move`. The **Parent task** field of the task panel does
+the same without dragging. Today is sorted by date and has no manual order.
+
+## Trash
+
+The bin icon in the task panel moves the task (and its sub-tasks) to the trash, with Undo.
+**Trash** in the sidebar lists deleted tasks, latest first, with **Restore**. Emptying the
+trash after 30 days comes with the worker (V1.1).
+
+## Projects
+
+The **+** next to *Projects* in the sidebar adds a project: name, color (stored by name,
+see `src/projects/colors.ts`) and parent (sub-projects go three levels deep). On a project
+page, the **⋯** menu edits, archives (with its sub-projects) or deletes the project after
+a confirmation (its tasks are deleted for good). *Archived projects* in the sidebar lists
+archived projects with **Restore**.
+
+## Quick add
+
+**Q** (outside a text field) or the **Add task** button opens the quick add dialog. While
+typing, `POST /api/v1/quick-add/parse` (debounced 200 ms) previews the title, date and
+time, recurrence, priority, project, labels (new ones marked), deadline and duration.
+**Enter** creates the task with `POST /api/v1/quick-add` (Shift+Enter adds a line), then
+every task list refreshes. Without `#project`, the task goes to the open project (from a
+project page) or the Inbox; from Today, a task without a date is due today. A snackbar
+says where the task went, with **Show** to open it. A `#name` that matches no project is
+reported in the dialog, with a button to create that project.
+
+Under the field, the sentence is repeated with what was recognised highlighted (SAI-02,
+`src/tasks/Highlighted.tsx`); a click on a highlight keeps that piece in the title (sent
+as `ignored` spans), another click restores it. **Recognise dates** off keeps every date
+in the title (`parse_dates: false`). Pasting several lines (SAI-04) asks to create one task
+per line with `POST /api/v1/quick-add/many`: bullets and checkboxes are dropped, and an
+indented line becomes a sub-task (`src/tasks/pasteLines.ts`); **Paste as one task**
+keeps a single sentence.
+
+## Markdown
+
+Titles and descriptions accept a safe subset of Markdown (SAI-05, `src/tasks/Markdown.tsx`):
+`**bold**`, `*italic*`, `` `code` ``, `[link](https://…)` and bare URLs. Nothing is injected
+as HTML. In the lists, links show as underlined text (the row itself opens the task); the
+task panel previews the description with clickable links.
+
+## Sub-tasks in date lists
+
+Lists in date or query order (Today, Upcoming, overdue, filters, search) put a sub-task
+under its parent, indented, when both are shown; the order of the rest is kept. A
+sub-task shown without its parent names it (↳ parent title, from `parent_content`).
+Today and Upcoming also list, under each task, its open sub-tasks without a date (at
+any depth); dated sub-tasks show on their own day.
+
+## Task details
+
+Clicking a task (or Enter on it) opens a side panel (VUE-08), full screen on phones. The
+open task is in the URL (`?task=<id>`), so a reload or a shared link reopens it. Every
+field saves on its own with `PATCH /api/v1/tasks/{id}`: title and description when they
+lose focus, the others on change. **Repeat** takes words in English or French, read by
+`POST /api/v1/quick-add/parse`; a task without a date takes the first occurrence.
+Clearing the date also clears the time and the recurrence.
+
+Date and time use the browser's native pickers, so their display follows the browser's
+locale (24-hour with a European locale).
+
+**Reminders** (PLA-06) lists a task's reminders as chips (the cross deletes one) and adds
+one: presets before the task's time when it has one, or a moment, read in the user's
+zone. Code: `src/reminders/`.
+
+## Installable app (PWA)
+
+`web/public/` holds `manifest.json` (standalone, opens on Today), the icons (`icon.svg`,
+192 and 512 px PNG, a maskable 512 px, `apple-touch-icon.png`) and `sw.js`, a service
+worker that caches nothing: it makes the app installable, shows Web Push notifications
+and opens the task when one is tapped.
+It is registered in production builds only. `index.html` paints a startup screen
+before the app's code runs, so the phone's splash screen goes away at once. It shows
+the steps (page received, app code, session, tasks) with a progress bar and the time
+spent; the app moves it on with `bootStep()` (`src/app/boot.ts`) and removes it once
+the first view's data has arrived. After 10 seconds, or on a script error, it shows the
+error and a Reload button. The API serves the hashed files
+under `/assets/` with a one-year immutable cache, so later launches load no code from
+the network (the build splits the code into a few files: React, MUI, MUI icons, other
+libraries and the app); `index.html`, `sw.js` and the manifest are revalidated each time. On Android, Chrome offers *Install app*; on
+iPhone, Safari's *Share > Add to Home Screen*. Praxito still needs the network.
+
+## Sign-in
+
+Without a session, `/api/v1/me` answers 401 and the app shows the sign-in screen, which
+links to `/auth/login?next=<current path>`. `POST /auth/logout` signs out.
+
+## Tests
+
+- Unit (Vitest, jsdom): `npm test`. `src/test/fakeApi.ts` stubs `fetch` with routes such
+  as `"GET /api/v1/me"`.
+- End-to-end (Playwright, desktop and Pixel 7): `npm run e2e` against the API serving the
+  build. Tests sign in with `POST /auth/test-login`, which exists only in `local` and `test`.

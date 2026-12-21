@@ -1,0 +1,12 @@
+# Daily backup of one environment (docs/backups.md). Persistent: a run missed while the
+# VPS was off happens at the next boot.
+[Unit]
+Description=Daily Praxis backup to Google Drive (%i)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Europe/Brussels
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

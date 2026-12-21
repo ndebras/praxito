@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Node
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# Secrets: only SOPS-encrypted files are committed
+.env
+.env.*
+*.age
+*.key
+*.pem
+id_ed25519*
+/deploy/secrets.*.dec.env
+
+# Local data
+*.db
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+data/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store

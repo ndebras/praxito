@@ -1,0 +1,93 @@
+import { expect, test } from "@playwright/test";
+import { signIn, unique } from "./helpers";
+
+test("completes a task due today and undoes it", async ({ page }) => {
+  const csrf = await signIn(page);
+  const me = await (await page.request.get("/api/v1/me")).json();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: me.timezone }).format(new Date());
+  const content = unique("E2E task");
+  const created = await page.request.post("/api/v1/tasks", {
+    data: { content, due_date: today, priority: 1, labels: ["e2e"] },
+    headers: { "X-CSRF-Token": csrf },
+  });
+  expect(created.ok()).toBeTruthy();
+
+  await page.goto("/today");
+  const list = page.getByRole("list", { name: "Tasks due today" });
+  await expect(list.getByText(content)).toBeVisible();
+
+  await list.getByRole("checkbox", { name: `Complete ${content}` }).click();
+  await expect(page.getByText("Task completed")).toBeVisible();
+  await expect(list.getByText(content)).toBeHidden();
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(list.getByText(content)).toBeVisible();
+});
+
+test("adds a task with quick add", async ({ page }) => {
+  await signIn(page);
+  const title = unique("E2E quick");
+  await page.goto("/today");
+  await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
+
+  await page.keyboard.press("q");
+  const dialog = page.getByRole("dialog", { name: "Add task" });
+  await dialog.getByRole("textbox", { name: "Task" }).fill(`${title} today 23:59 p1 @e2e`);
+  const preview = dialog.getByRole("group", { name: "Preview" });
+  await expect(preview).toContainText(`Title: ${title}`);
+  await expect(preview.getByText("Today 23:59")).toBeVisible();
+  await expect(preview.getByText("P1")).toBeVisible();
+  await page.keyboard.press("Enter");
+
+  await expect(dialog).toBeHidden();
+  const list = page.getByRole("list", { name: "Tasks due today" });
+  await expect(list.getByText(title)).toBeVisible();
+});
+
+test("edits a task in the details panel (create, modify, complete)", async ({ page }) => {
+  await signIn(page);
+  const title = unique("E2E detail");
+  await page.goto("/inbox");
+  await page.getByRole("button", { name: "Add task" }).click();
+  await page.getByRole("textbox", { name: "Task" }).fill(title);
+  await page.keyboard.press("Enter");
+  const list = page.getByRole("list", { name: "Inbox tasks" });
+
+  // Open with the keyboard: focus the task, then Enter.
+  await list.getByRole("button", { name: `Open ${title}` }).focus();
+  await page.keyboard.press("Enter");
+  const panel = page.getByRole("dialog", { name: "Task details" });
+  const field = panel.getByRole("textbox", { name: "Title" });
+  await field.fill(`${title} edited`);
+  await panel.getByRole("textbox", { name: "Description" }).click(); // blur saves the title
+  await panel.getByRole("combobox", { name: "Priority" }).click();
+  await page.getByRole("option", { name: "P1" }).click();
+  await expect(panel.getByLabel("Saving")).toBeHidden();
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(panel).toBeHidden();
+  await expect(page).toHaveURL(/\/inbox$/);
+
+  await list.getByRole("checkbox", { name: `Complete ${title} edited` }).click();
+  await expect(page.getByText("Task completed")).toBeVisible();
+  await expect(list.getByText(`${title} edited`)).toBeHidden();
+});
+
+test("quick add creates a missing project, and the task shows on Today", async ({ page }) => {
+  await signIn(page);
+  const projectName = unique("Maison").replaceAll(" ", "-");
+  const title = unique("Laver le sol");
+  await page.goto("/today");
+  await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
+
+  await page.keyboard.press("q");
+  const dialog = page.getByRole("dialog", { name: "Add task" });
+  await dialog.getByRole("textbox", { name: "Task" }).fill(`${title} #${projectName.toLowerCase()}`);
+  await expect(dialog.getByText(`No project “${projectName.toLowerCase()}”`, { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Create project" }).click();
+  await expect(dialog.getByText(`# ${projectName.toLowerCase()}`)).toBeVisible();
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByText(`Added “${title}” to ${projectName.toLowerCase()}`)).toBeVisible();
+  const list = page.getByRole("list", { name: "Tasks due today" });
+  await expect(list.getByText(title)).toBeVisible();
+});

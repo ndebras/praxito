@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#3557c9" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Praxito" />
+    <title>Praxito</title>
+    <style>
+      /* Startup screen (index.html): painted before the app's code runs, so the phone's
+         splash screen goes away at once, and shows each startup step as it completes. */
+      #boot { position: fixed; inset: 0; z-index: 2000; display: grid; place-content: center; justify-items: center; gap: 14px; font: 15px system-ui, sans-serif; color: #444; background: #fff; text-align: center; padding: 24px; }
+      #boot img { width: 64px; height: 64px; }
+      #boot .bar { width: 240px; height: 4px; border-radius: 2px; background: #dde3f6; overflow: hidden; }
+      #boot .bar div { height: 100%; width: 5%; background: #3557c9; transition: width 0.3s; }
+      #boot ol { list-style: none; margin: 0; padding: 0; text-align: left; min-width: 240px; }
+      #boot li { padding: 2px 0; color: #888; }
+      #boot li::before { content: "○ "; }
+      #boot li.now { color: inherit; }
+      #boot li.now::before { content: "◌ "; }
+      #boot li.done { color: inherit; }
+      #boot li.done::before { content: "✓ "; color: #2e7d32; }
+      #boot .time { font-size: 13px; color: #888; }
+      #boot .slow { display: none; max-width: 320px; }
+      #boot.late .slow { display: block; }
+      #boot button { font: inherit; padding: 8px 16px; border: 0; border-radius: 8px; background: #3557c9; color: #fff; }
+      @media (prefers-color-scheme: dark) { #boot { background: #121212; color: #ccc; } #boot .bar { background: #2a3150; } }
+    </style>
+  </head>
+  <body>
+    <div id="boot" role="status" aria-live="polite">
+      <img src="/icon.svg" alt="" />
+      <div class="bar"><div id="boot-bar"></div></div>
+      <ol>
+        <li id="boot-page" class="done">Page received</li>
+        <li id="boot-code" class="now">Loading the app's code</li>
+        <li id="boot-session">Checking your session</li>
+        <li id="boot-data">Loading your tasks</li>
+      </ol>
+      <div class="time" id="boot-time"></div>
+      <div class="slow">
+        <p>This is taking longer than usual.</p>
+        <p id="boot-error" style="font-size: 13px; color: #b3261e; word-break: break-word"></p>
+        <button type="button" onclick="location.reload()">Reload</button>
+      </div>
+    </div>
+    <div id="root"></div>
+    <script>
+      // Startup progress: the app calls praxisBoot("code" | "session" | "data" | "ready").
+      (function () {
+        var steps = ["page", "code", "session", "data"];
+        var started = Date.now();
+        var timer = setInterval(function () {
+          var time = document.getElementById("boot-time");
+          if (time) time.textContent = ((Date.now() - started) / 1000).toFixed(1) + " s";
+        }, 100);
+        window.praxisBoot = function (step) {
+          var boot = document.getElementById("boot");
+          if (!boot) return;
+          if (step === "ready") {
+            clearInterval(timer);
+            boot.remove();
+            return;
+          }
+          var index = steps.indexOf(step);
+          for (var i = 0; i < steps.length; i++) {
+            var item = document.getElementById("boot-" + steps[i]);
+            item.className = i <= index ? "done" : i === index + 1 ? "now" : "";
+          }
+          document.getElementById("boot-bar").style.width = ((index + 1) / steps.length) * 100 + "%";
+        };
+        window.praxisBootLate = function (message) {
+          var boot = document.getElementById("boot");
+          if (!boot) return;
+          boot.classList.add("late");
+          if (message) document.getElementById("boot-error").textContent = message;
+        };
+        window.praxisBoot("page");
+        setTimeout(function () { window.praxisBootLate(); }, 10000);
+        window.addEventListener("error", function (e) { window.praxisBootLate("Error: " + (e.message || e.filename || "a file failed to load")); }, true);
+        window.addEventListener("unhandledrejection", function (e) { window.praxisBootLate("Error: " + ((e.reason && e.reason.message) || e.reason)); });
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
