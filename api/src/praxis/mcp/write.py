@@ -73,6 +73,9 @@ class TaskChange(BaseModel):
     labels: list[str] | None = Field(None, description="Replaces the labels")
     deadline: date | None = None
     duration_minutes: int | None = Field(None, gt=0)
+    auto_reminder: bool = Field(
+        True, description="False: no automatic reminder before this task's time"
+    )
 
 
 def _names(session: Session, actor: Actor) -> dict[str, str]:
@@ -83,7 +86,14 @@ def _fields(session: Session, actor: Actor, item: NewTask | TaskChange) -> dict[
     """Tool fields → task fields; only the fields the client gave."""
     given = item.model_fields_set
     fields: dict[str, Any] = {}
-    for key in ("content", "description", "priority", "labels", "duration_minutes"):
+    for key in (
+        "content",
+        "description",
+        "priority",
+        "labels",
+        "duration_minutes",
+        "auto_reminder",
+    ):
         if key in given:
             fields[key] = getattr(item, key)
     if "description" in fields and fields["description"] is None:

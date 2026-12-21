@@ -66,7 +66,7 @@ and the expected value.
 | `get_completed` | `tasks:read` | Completed tasks, most recent first, by day range and project; paginated |
 | `get_activity` | `tasks:read` | What changed, latest first, with origin (web, api, mcp…), client and the fields before and after; by task, object type, origin and days back; paginated |
 | `add_tasks` | `tasks:write` | Quick add sentences or explicit fields (title, project, section, parent, priority, `due` phrase, labels, deadline, duration) |
-| `update_tasks` | `tasks:write` | Only the given fields change; null clears one |
+| `update_tasks` | `tasks:write` | Only the given fields change; null clears one; `auto_reminder: false` turns off the automatic reminder of a task |
 | `complete_tasks` | `tasks:write` | A recurring task moves to its next date |
 | `reopen_tasks` | `tasks:write` | Reopens the parents too |
 | `move_tasks` | `tasks:write` | To a project or section (an empty string leaves the section), under a task, or back to the top level |

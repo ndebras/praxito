@@ -56,8 +56,8 @@ journalctl -u praxis-backup@prod -n 20        # result of the last runs
 praxis-restore prod list                      # backups in Drive, newest first
 ```
 
-A failed backup leaves the unit in the `failed` state (`systemctl --failed`). Alerts come
-with supervision in V1.1.
+A failed backup leaves the unit in the `failed` state (`systemctl --failed`). To be told
+about it, set `PRAXIS_BACKUP_PING_URL`: see [supervision.md](supervision.md).
 
 The backup units read the runtime secrets from `/run/praxis/<env>.env`, written by each
 deploy. `/run` is emptied at reboot, like for `praxis@<env>`: after a reboot, backups fail

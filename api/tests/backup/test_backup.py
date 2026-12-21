@@ -9,6 +9,7 @@ from typing import Any
 
 import httpx
 import pytest
+from pydantic import SecretStr
 
 from praxis.backup import cli
 from praxis.backup.core import (
@@ -341,3 +342,24 @@ def test_attached_files_are_archived_and_put_back(
     fake.content[result.files.id] = b"damaged"
     with pytest.raises(BackupError, match="MD5"):
         fetch_files(settings, drive, result.uploaded.name)
+
+
+def test_a_successful_backup_tells_the_supervision(
+    drive: DriveClient,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    called: list[str] = []
+
+    def get(url: str, **_: Any) -> httpx.Response:
+        called.append(url)
+        return httpx.Response(404, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(cli, "drive_client", lambda _settings: drive)
+    monkeypatch.setattr(httpx, "get", get)
+    told = settings.model_copy(update={"backup_ping_url": SecretStr("https://kuma.test/push/x")})
+    assert cli.main(["run"], told) == 0  # a deaf supervision is not a failed backup
+    assert called == ["https://kuma.test/push/x"]
+    shown = capsys.readouterr()
+    assert "HTTPStatusError" in shown.err and "kuma.test" not in shown.err + shown.out

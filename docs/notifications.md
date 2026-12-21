@@ -1,7 +1,7 @@
 # Reminders and notifications
 
 Reminders (PLA-06) send a notification on every device the user turned on (Web Push,
-NOT-01) and, when SMTP is set up, an email (NOT-02).
+NOT-01) and, as chosen in Settings, an email (NOT-02).
 
 ## Reminders
 
@@ -20,12 +20,24 @@ Where they are set: the task panel in the web app (presets before a timed task, 
 moment), `POST /api/v1/tasks/{id}/reminders`, and the MCP tool `add_reminder` (a phrase
 such as "tomorrow 9:00", or minutes before).
 
+## Automatic reminder
+
+Every open task with a time has a reminder 30 minutes before it, without anything to set.
+**Settings › Automatic reminder** changes the delay or turns it off
+(`user_settings.auto_reminder_minutes`, null for none), at once for every task. In the
+task panel it shows as "30 min before (automatic)"; removing it there turns it off for that
+task only (`tasks.auto_reminder`).
+
+It is computed, not stored as a reminder: `tasks.auto_sent_for` keeps the moment it last
+went off for. It does not go off when the user chose a reminder for the same moment, nor
+when the task was created or changed after that moment (a task added at 14:50 for 15:00).
+
 ## The worker
 
 `praxis.worker` runs a thread inside the API process (no extra systemd unit). Every
 `PRAXIS_WORKER_INTERVAL_SECONDS` (30 by default) it:
 
-1. sends the reminders that are due (Web Push to every subscription, then email);
+1. sends the reminders that are due (Web Push to every subscription, then email if chosen);
 2. purges tasks deleted more than 30 days ago (logged as `purged`, origin `system`).
 
 It starts with the application, unless `PRAXIS_ENVIRONMENT=test` or
@@ -64,7 +76,17 @@ are kept in `push_subscriptions.last_error`.
 Set in the environment's configuration file (not secrets): `PRAXIS_SMTP_HOST`,
 `PRAXIS_SMTP_PORT` (587, STARTTLS), `PRAXIS_SMTP_USER`, `PRAXIS_SMTP_FROM` and
 `PRAXIS_NOTIFY_EMAIL` (the recipient). The password, `PRAXIS_SMTP_PASSWORD`, goes in SOPS.
-Email is off until host, sender and recipient are set.
+Email is off until host, user, password and recipient are set.
+
+**Settings › Reminders by email** (`user_settings.reminder_email`) says when they go:
+
+| Choice | An email goes |
+| --- | --- |
+| Never (`never`) | Never |
+| Only when no notification could be sent (`fallback`, the default) | When no device accepted the notification, or none is turned on |
+| Always (`always`) | With every reminder |
+
+**Send a test** always tries both.
 
 ## Routes
 
@@ -72,6 +94,7 @@ Email is off until host, sender and recipient are set.
 | --- | --- |
 | `GET/POST /api/v1/tasks/{id}/reminders` | A task's reminders; body `{minutes_before}` or `{remind_at}` |
 | `DELETE /api/v1/reminders/{id}` | Delete a reminder |
+| `PATCH /api/v1/settings/reminders` | `{auto_reminder_minutes, reminder_email}`; a field left out is not changed. Read them in `GET /api/v1/me` |
 | `GET /api/v1/push/config` | VAPID public key (null: push off) and whether email is on |
 | `POST /api/v1/push/subscriptions` | Register this device (`endpoint`, `keys.p256dh`, `keys.auth`) |
 | `POST /api/v1/push/unsubscribe` | Forget this device |

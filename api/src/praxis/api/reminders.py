@@ -1,6 +1,7 @@
 """Reminders (PLA-06) and Web Push subscriptions (NOT-01)."""
 
 from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, Request, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -9,7 +10,7 @@ from sqlalchemy import select
 from praxis import notify
 from praxis.api.deps import CurrentActor, Db
 from praxis.domain import reminders
-from praxis.models import PushSubscription
+from praxis.models import PushSubscription, UserSettings
 from praxis.settings import get_settings
 
 router = APIRouter(tags=["reminders"])
@@ -52,9 +53,39 @@ def delete_reminder(reminder_id: str, actor: CurrentActor, db: Db) -> None:
     db.commit()
 
 
+class ReminderSettings(BaseModel):
+    """The user's choices; a field left out is not changed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    auto_reminder_minutes: int | None = Field(
+        None,
+        ge=0,
+        le=reminders.MAX_MINUTES_BEFORE,
+        description="Automatic reminder before every task with a time; null: none",
+    )
+    reminder_email: Literal["never", "fallback", "always"] = Field(
+        "fallback",
+        description="Reminders by email: never, only when no notification went out, or always",
+    )
+
+
+@router.patch("/settings/reminders")
+def change_reminder_settings(
+    body: ReminderSettings, actor: CurrentActor, db: Db
+) -> ReminderSettings:
+    settings = db.get_one(UserSettings, actor.user_id)
+    for key in body.model_fields_set:
+        setattr(settings, key, getattr(body, key))
+    db.commit()
+    return ReminderSettings.model_validate(
+        {key: getattr(settings, key) for key in ReminderSettings.model_fields}
+    )
+
+
 class PushConfigOut(BaseModel):
     public_key: str | None = Field(description="VAPID key for PushManager.subscribe; null: off")
-    email: bool = Field(description="Whether reminders also go out by email")
+    email: bool = Field(description="Whether the server can send emails")
 
 
 class SubscriptionKeys(BaseModel):

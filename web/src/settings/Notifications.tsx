@@ -2,6 +2,7 @@ import { Alert, Button, Stack, Typography } from "@mui/material";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, unwrap } from "../api/client";
+import { ReminderSettings } from "./ReminderSettings";
 
 /** The VAPID key as the bytes PushManager.subscribe wants. */
 export function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
@@ -63,8 +64,7 @@ export function Notifications() {
         Notifications
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Reminders arrive as notifications on every device turned on here
-        {config.data?.email ? ", and by email" : ""}. On an iPhone, add Praxito to the Home Screen first (Share › Add to Home Screen), then open it from there.
+        Reminders arrive as notifications on every device turned on here. On an iPhone, add Praxito to the Home Screen first (Share › Add to Home Screen), then open it from there.
       </Typography>
       {config.isSuccess && !config.data.public_key && <Alert severity="info">Notifications are not set up on this server yet.</Alert>}
       {config.data?.public_key && !supported() && <Alert severity="info">This browser cannot receive notifications.</Alert>}
@@ -82,10 +82,12 @@ export function Notifications() {
               Turn on for this device
             </Button>
           )}
-          <Button variant="outlined" onClick={() => test.mutate()} disabled={test.isPending}>
-            Send a test
-          </Button>
         </Stack>
+      )}
+      {(config.data?.public_key || config.data?.email) && (
+        <Button variant="outlined" onClick={() => test.mutate()} disabled={test.isPending} sx={{ mt: 2 }}>
+          Send a test
+        </Button>
       )}
       {enable.isError && <Alert severity="error" sx={{ mt: 2 }}>Not turned on: {enable.error.message}</Alert>}
       {test.isSuccess && (
@@ -94,6 +96,7 @@ export function Notifications() {
           {test.data.email ? " and by email" : ""}.
         </Typography>
       )}
+      <ReminderSettings emailReady={config.data?.email ?? true} />
     </section>
   );
 }

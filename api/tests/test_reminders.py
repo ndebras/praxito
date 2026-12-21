@@ -14,7 +14,7 @@ from praxis.domain import quick_add, reminders, tasks
 from praxis.domain.actor import Actor
 from praxis.domain.errors import InvalidError, NotFoundError
 from praxis.domain.users import ensure_user
-from praxis.models import ActivityEvent, PushSubscription, Task
+from praxis.models import ActivityEvent, PushSubscription, Task, UserSettings
 from praxis.settings import Settings
 
 
@@ -22,6 +22,12 @@ from praxis.settings import Settings
 def actor(session: Session) -> Actor:
     user = ensure_user(session, github_id=4242, github_login="octocat")
     return Actor(user_id=user.id, origin="web")
+
+
+def change_settings(session: Session, actor: Actor, **fields: Any) -> None:
+    for key, value in fields.items():
+        setattr(session.get_one(UserSettings, actor.user_id), key, value)
+    session.commit()
 
 
 def settings(**fields: Any) -> Settings:
@@ -58,6 +64,7 @@ def test_reminder_rules(session: Session, actor: Actor) -> None:
 
 
 def test_due_reminders_follow_the_task(session: Session, actor: Actor) -> None:
+    change_settings(session, actor, auto_reminder_minutes=None)
     # 15:00 in Brussels on 6 January 2027 is 14:00 UTC.
     fields = quick_add.parse_due(session, actor, "every day 15:00")
     daily = tasks.create_task(session, actor, "Pills", **fields)
@@ -73,8 +80,8 @@ def test_due_reminders_follow_the_task(session: Session, actor: Actor) -> None:
     def due(now: datetime) -> list[str]:
         found = reminders.due_reminders(session, now)
         for item in found:
-            reminders.mark_sent(item.reminder, item.moment)
-        return [item.reminder.id for item in found]
+            reminders.mark_sent(item)
+        return [item.reminder.id for item in found if item.reminder]
 
     assert due(datetime(2027, 1, 6, 8, 59, tzinfo=UTC)) == []
     assert due(datetime(2027, 1, 6, 9, 0, tzinfo=UTC)) == [on_time.id]
@@ -132,6 +139,7 @@ def test_worker_sends_by_push_and_email(
         smtp_password="secret",  # noqa: S106 (test value)
         notify_email="me@example.org",
     )
+    change_settings(session, actor, reminder_email="always")
     assert worker.send_reminders(config, utcnow() + timedelta(minutes=6)) == 1
     assert len(pushed) == 1 and '"title": "Call Bob"' in pushed[0]["data"]
     assert pushed[0]["vapid_private_key"] == "priv"
@@ -160,6 +168,96 @@ def test_worker_sends_by_push_and_email(
         == 0
     )
     assert notify.send_email(settings(), notify.Message("a", "b", "c", "d")) is False
+
+
+def test_automatic_reminders(session: Session, actor: Actor) -> None:
+    def at(hour: int, minute: int, day: int = 6) -> datetime:
+        return datetime(2027, 1, day, hour, minute, tzinfo=UTC)
+
+    def due(now: datetime) -> list[str]:
+        found = reminders.due_reminders(session, now)
+        for item in found:
+            reminders.mark_sent(item)
+        session.commit()
+        return [item.task.content for item in found]
+
+    fields = quick_add.parse_due(session, actor, "every day 15:00")
+    daily = tasks.create_task(session, actor, "Pills", **fields)
+    daily.due_date = date(2027, 1, 6)  # 14:00 UTC
+    quiet = tasks.create_task(
+        session, actor, "Quiet", due_date=date(2027, 1, 6), due_time=time(15), auto_reminder=False
+    )
+    tasks.create_task(session, actor, "No time", due_date=date(2027, 1, 6))
+    session.commit()
+    changed = daily.updated_at
+
+    assert due(at(13, 29)) == []
+    assert due(at(13, 30)) == ["Pills"]
+    assert due(at(13, 31)) == []
+    assert daily.updated_at == changed  # the task itself did not change
+    assert reminders.automatic_minutes(session, daily) == 30
+    assert reminders.automatic_minutes(session, quiet) is None
+
+    # The next occurrence has its own; one chosen for the same moment is enough.
+    tasks.complete_task(session, actor, daily.id)
+    reminders.add_reminder(session, actor, daily.id, minutes_before=30)
+    assert due(at(13, 30, day=7)) == ["Pills"]
+    assert due(at(13, 31, day=7)) == []
+
+    # Too late after a stop, or a task set after its reminder's moment: nothing.
+    daily.due_date = date(2027, 1, 8)
+    session.commit()
+    assert due(at(14, 31, day=8)) == []
+    daily.due_date = date(2027, 1, 9)
+    daily.updated_at = at(13, 45, day=9)
+    reminders.list_reminders(session, actor, daily.id)[0].minutes_before = 0
+    session.commit()
+    assert due(at(13, 46, day=9)) == []
+    change_settings(session, actor, auto_reminder_minutes=None)
+    daily.due_date = date(2027, 1, 10)
+    session.commit()
+    assert due(at(13, 30, day=10)) == []
+
+
+@pytest.mark.parametrize(
+    ("choice", "pushed", "emailed"),
+    [("never", 0, 0), ("fallback", 0, 1), ("fallback", 1, 0), ("always", 1, 1)],
+)
+def test_reminder_email_choice(
+    session: Session,
+    actor: Actor,
+    monkeypatch: pytest.MonkeyPatch,
+    choice: str,
+    pushed: int,
+    emailed: int,
+) -> None:
+    change_settings(session, actor, reminder_email=choice)
+    task = tasks.create_task(session, actor, "Call")
+    reminders.add_reminder(session, actor, task.id, remind_at=utcnow() + timedelta(minutes=5))
+    session.commit()
+    email = MagicMock()
+    monkeypatch.setattr(notify, "send_push", lambda *_: pushed)
+    monkeypatch.setattr(notify, "send_email", email)
+    assert worker.send_reminders(settings(), utcnow() + timedelta(minutes=6)) == 1
+    assert email.call_count == emailed
+
+
+def test_reminder_settings_api(client: TestClient) -> None:
+    me = client.get("/api/v1/me").json()
+    assert (me["auto_reminder_minutes"], me["reminder_email"]) == (30, "fallback")
+    url = "/api/v1/settings/reminders"
+    changed = client.patch(url, json={"auto_reminder_minutes": 10}).json()
+    assert changed == {"auto_reminder_minutes": 10, "reminder_email": "fallback"}
+    client.patch(url, json={"auto_reminder_minutes": None, "reminder_email": "never"})
+    me = client.get("/api/v1/me").json()
+    assert (me["auto_reminder_minutes"], me["reminder_email"]) == (None, "never")
+    for wrong in ({"auto_reminder_minutes": -1}, {"reminder_email": "often"}):
+        assert client.patch(url, json=wrong).status_code == 422
+
+    task = client.post("/api/v1/tasks", json={"content": "Call"}).json()
+    assert task["auto_reminder"] is True
+    off = client.patch(f"/api/v1/tasks/{task['id']}", json={"auto_reminder": False}).json()
+    assert off["auto_reminder"] is False
 
 
 def test_worker_rounds_and_trash_purge(session: Session, actor: Actor) -> None:

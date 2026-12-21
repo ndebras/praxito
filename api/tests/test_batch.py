@@ -113,3 +113,25 @@ def test_changes_nothing_when_one_task_fails(client: TestClient) -> None:
     assert response.status_code == 404
     assert get(client, task)[0]["priority"] == 4
     assert client.post("/api/v1/tasks/batch", json={"operations": []}).status_code == 422
+
+
+def test_complete_and_reset_can_be_undone(client: TestClient) -> None:
+    fields = {"due_date": "2027-01-04", "recurrence_rule": "FREQ=WEEKLY"}
+    parent = client.post("/api/v1/tasks", json={"content": "Clean", **fields}).json()
+    children = [
+        client.post("/api/v1/tasks", json={"content": name, "parent_id": parent["id"]}).json()
+        for name in ("Floor", "Windows")
+    ]
+    client.post(f"/api/v1/tasks/{children[0]['id']}/complete")
+
+    def state() -> list[object]:
+        shown = [client.get(f"/api/v1/tasks/{t['id']}").json() for t in (parent, *children)]
+        return [shown[0]["due_date"], *(t["is_completed"] for t in shown)]
+
+    before = state()
+    assert before == ["2027-01-04", False, True, False]
+    operation = {"task_id": parent["id"], "action": "complete_and_reset"}
+    undo = client.post("/api/v1/tasks/batch", json={"operations": [operation]}).json()["undo"]
+    assert state() == ["2027-01-11", False, False, False]
+    client.post("/api/v1/tasks/batch", json={"operations": undo})
+    assert state() == before

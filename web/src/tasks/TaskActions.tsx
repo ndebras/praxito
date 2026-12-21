@@ -2,6 +2,7 @@ import { Alert, Button, Snackbar } from "@mui/material";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, unwrap, type Task } from "../api/client";
+import type { components } from "../api/schema";
 import { isTyping } from "./keys";
 import { taskKeys, useSetCompleted, useSetDeleted } from "./useTasks";
 
@@ -14,6 +15,8 @@ type TaskActions = {
   /** Both resolve once the task lists are up to date, even on an error (shown). */
   complete: (task: Task) => Promise<void>;
   reopen: (task: Task) => Promise<void>;
+  /** Moves a recurring task to its next date and reopens its done sub-tasks (PLA-02). */
+  completeAndReset: (task: Task) => Promise<void>;
   /** Moves the task to the trash, with Undo. */
   remove: (task: Task, onDone?: () => void) => void;
   /** Shows `message` with an Undo button (and Ctrl+Z) that runs `undo`. */
@@ -94,6 +97,21 @@ export function TaskActionsProvider({ children }: { children: ReactNode }) {
       offerUndo("Task completed", () => setCompleted.mutateAsync({ task, completed: false }));
     }
   };
+  const change = async (operations: components["schemas"]["TaskOperation"][]) => {
+    try {
+      return await unwrap(api.POST("/api/v1/tasks/batch", { body: { operations } }));
+    } finally {
+      await client.invalidateQueries({ queryKey: taskKeys.all });
+    }
+  };
+  const completeAndReset = async (task: Task) => {
+    try {
+      const { undo } = await change([{ task_id: task.id, action: "complete_and_reset" }]);
+      offerUndo("Task moved to its next date, sub-tasks reset", () => change(undo));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
   const reopen = async (task: Task) => {
     try {
       await setCompleted.mutateAsync({ task, completed: false });
@@ -117,7 +135,7 @@ export function TaskActionsProvider({ children }: { children: ReactNode }) {
     setCompleted.isPending && setCompleted.variables.completed ? setCompleted.variables.task.id : null;
 
   return (
-    <Context.Provider value={{ complete, reopen, remove, offerUndo, completingId }}>
+    <Context.Provider value={{ complete, reopen, completeAndReset, remove, offerUndo, completingId }}>
       {children}
       <Snackbar
         open={last !== null}

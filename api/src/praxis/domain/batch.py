@@ -10,7 +10,7 @@ from praxis.domain import tasks
 from praxis.domain.actor import Actor
 from praxis.models import Task
 
-Action = Literal["update", "complete", "reopen", "delete", "restore"]
+Action = Literal["update", "complete", "complete_and_reset", "reopen", "delete", "restore"]
 
 
 @dataclass
@@ -49,14 +49,17 @@ def _update(session: Session, actor: Actor, operation: Operation) -> list[Operat
     return [Operation(task.id, changes=old)] if old else []
 
 
-def _complete(session: Session, actor: Actor, task_id: str) -> list[Operation]:
+def _complete(session: Session, actor: Actor, task_id: str, reset: bool) -> list[Operation]:
     task = tasks.get_task(session, actor, task_id)
-    opened = [t for t in tasks.with_descendants(session, task) if not t.is_completed]
+    family = tasks.with_descendants(session, task)
+    opened = [t for t in family if not t.is_completed]
+    done = [t for t in family if t.is_completed]
     due_date = task.due_date
-    tasks.complete_task(session, actor, task_id)
+    tasks.complete_task(session, actor, task_id, reset_subtasks=reset)
     undo = [Operation(t.id, "reopen") for t in opened if t.is_completed]
     if task.due_date != due_date:  # a recurring task went to its next date
         undo.append(Operation(task_id, changes={"due_date": due_date}))
+    undo += [Operation(t.id, "complete") for t in done if not t.is_completed]
     return undo
 
 
@@ -74,8 +77,9 @@ def run(session: Session, actor: Actor, operations: Iterable[Operation]) -> list
         task_id = found.id if found else operation.task_id
         if operation.action == "update":
             undo += _update(session, actor, operation)
-        elif operation.action == "complete":
-            undo += _complete(session, actor, task_id)
+        elif operation.action in ("complete", "complete_and_reset"):
+            reset = operation.action == "complete_and_reset"
+            undo += _complete(session, actor, task_id, reset)
         elif operation.action == "reopen":
             if tasks.get_task(session, actor, task_id).is_completed:
                 tasks.reopen_task(session, actor, task_id)
