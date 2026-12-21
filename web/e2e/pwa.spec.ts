@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("is installable: manifest, icons and service worker", async ({ page }) => {
   const manifest = await (await page.request.get("/manifest.json")).json();
-  expect(manifest).toMatchObject({ name: "Praxito", display: "standalone", start_url: "/today" });
+  expect(manifest).toMatchObject({ name: "Praxito ToDo List", display: "standalone", start_url: "/today" });
   for (const icon of manifest.icons) {
     const response = await page.request.get(icon.src);
     expect(response.ok(), icon.src).toBeTruthy();

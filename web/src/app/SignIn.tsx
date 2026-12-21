@@ -9,7 +9,7 @@ export function SignIn() {
     <Box component="main" sx={{ minHeight: "100dvh", display: "grid", placeItems: "center", p: 2 }}>
       <Paper variant="outlined" sx={{ p: 4, maxWidth: 360, width: "100%", textAlign: "center" }}>
         <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>
-          Praxito
+          Praxito ToDo List
         </Typography>
         <Typography color="text.secondary" sx={{ mt: 1, mb: 3 }}>
           Your tasks, from the browser and from Claude.
