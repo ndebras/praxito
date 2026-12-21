@@ -1,3 +1,4 @@
+import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
 import DateRangeIcon from "@mui/icons-material/DateRange";
 import AddIcon from "@mui/icons-material/Add";
 import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
@@ -118,6 +119,7 @@ function Sidebar() {
         <NavItem to="/inbox" icon={<InboxIcon color="primary" />} label="Inbox" />
         <NavItem to="/today" icon={<TodayIcon color="success" />} label="Today" />
         <NavItem to="/upcoming" icon={<DateRangeIcon color="secondary" />} label="Upcoming" />
+        <NavItem to="/calendar" icon={<CalendarMonthIcon color="info" />} label="Calendar" />
         <NavItem to="/search" icon={<SearchIcon />} label="Search" />
       </List>
       <List

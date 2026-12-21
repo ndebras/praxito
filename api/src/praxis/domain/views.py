@@ -52,10 +52,18 @@ class Dated(Protocol):
 
 def local_due(task: Dated, zone: ZoneInfo) -> tuple[date | None, time | None]:
     """The task's day and time in the user's zone."""
-    if task.due_date is None or task.due_time is None or task.due_timezone is None:
-        return task.due_date, task.due_time
-    moment = datetime.combine(task.due_date, task.due_time, ZoneInfo(task.due_timezone))
-    local = moment.astimezone(zone)
+    if task.due_date is None:
+        return None, task.due_time
+    return local_moment(task.due_date, task.due_time, task.due_timezone, zone)
+
+
+def local_moment(
+    day: date, at: time | None, timezone: str | None, zone: ZoneInfo
+) -> tuple[date, time | None]:
+    """A day and time in the user's zone; without a zone of their own, they are already."""
+    if at is None or timezone is None:
+        return day, at
+    local = datetime.combine(day, at, ZoneInfo(timezone)).astimezone(zone)
     return local.date(), local.time()
 
 

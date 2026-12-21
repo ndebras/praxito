@@ -57,6 +57,7 @@ the faulty part.
 | `GET /api/v1/views/inbox` | Open Inbox tasks, manual order; `?include_completed=true` adds the completed ones (also on project tasks) |
 | `GET /api/v1/views/today?day=YYYY-MM-DD` | `overdue` and `today` lists, smart sort (VUE-05), each followed by the open undated sub-tasks of its tasks; `completed` (done that day) with `?include_completed=true` |
 | `GET /api/v1/views/upcoming?start=&days=14` | Open tasks day by day (every day of the range listed, 1 to 92 days), smart sort; `overdue` first when the range starts today |
+| `GET /api/v1/views/calendar?start=&days=7` | Tasks placed on their day in the user's zone, 1 to 92 days: `tasks` once each, and `entries` (`task_id`, `day`, `time`, `projected`). `project_id` or `query` (a filter) limits it. A recurring task also gives its next dates, `projected`, as if it were done on time; `?include_completed=true` adds completed tasks |
 | `POST /api/v1/views/today/reschedule-overdue` | Moves every overdue open task to today, keeping its time; a recurring task keeps its series (PLA-05) |
 | `GET /api/v1/views/deadlines?within_days=7` | Open tasks whose deadline is past or within the given days, soonest first (PLA-03) |
 | `GET /api/v1/views/completed?start=&days=7&project_id=` | Tasks completed over `days` days (1 to 366) ending today, or from `start`; latest first (SUI-02) |

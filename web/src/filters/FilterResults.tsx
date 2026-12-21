@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useProjects } from "../app/projects";
 import { useMe } from "../app/session";
 import { isoToday } from "../tasks/format";
+import { LazyCalendar } from "../calendar/LazyCalendar";
 import { GroupBoard } from "../board/GroupBoard";
 import { TaskList } from "../tasks/TaskList";
 import { ViewBar } from "../views/ViewBar";
@@ -12,18 +13,25 @@ import { QueryProblemText } from "./QueryProblemText";
 
 type Options = [ViewOptions, (change: Partial<ViewOptions>) => void];
 
-/** List or board, remembered for one filter or label. */
+/** List, board or calendar, remembered for one filter or label. */
 export const useFilterOptions = (view: string): Options => useViewOptions(view);
 
 /** The view bar of a filter or a label: the query filters already, so only the layout. */
 export function FilterViewBar({ options: [options, onChange] }: { options: Options }) {
   return (
-    <ViewBar options={options} onChange={onChange} fields={[]} layout={options.layout} onLayout={(layout) => onChange({ layout })} board={options.board ?? "priority"} />
+    <ViewBar options={options} onChange={onChange} fields={options.layout === "calendar" ? ["filter", "color"] : []} calendar layout={options.layout} onLayout={(layout) => onChange({ layout })} board={options.board ?? "priority"} />
   );
 }
 
-/** The tasks a query finds: one titled list per comma-separated part, or one board. */
-export function FilterResults({ query, label, options }: { query: string; label: string; options?: Options }) {
+/** The tasks a query finds: lists, a board or a calendar. */
+export function FilterResults(props: { query: string; label: string; options?: Options }) {
+  if (props.options?.[0].layout !== "calendar") return <FoundTasks {...props} />;
+  const [options, onChange] = props.options;
+  return <LazyCalendar key={props.query} label={`${props.label} calendar`} source={{ query: props.query }} options={options} onChange={onChange} />;
+}
+
+/** One titled list per comma-separated part of the query, or one board. */
+function FoundTasks({ query, label, options }: { query: string; label: string; options?: Options }) {
   const me = useMe();
   const today = isoToday(me.data?.timezone ?? "Europe/Brussels");
   const projects = new Map((useProjects().data ?? []).map((p) => [p.id, p]));

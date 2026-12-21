@@ -1,3 +1,4 @@
+import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
 import ViewKanbanOutlinedIcon from "@mui/icons-material/ViewKanbanOutlined";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import { Button, FormControlLabel, MenuItem, Select, Stack, Switch, ToggleButton, ToggleButtonGroup } from "@mui/material";
@@ -5,12 +6,12 @@ import type { ReactNode } from "react";
 import type { ViewStyle } from "../app/projects";
 import { useLabels } from "../filters/filters";
 import { SelectButton } from "../selection/selection";
-import { BOARD_LABELS, DEFAULT_OPTIONS, GROUP_LABELS, SORT_LABELS, type BoardKey, type GroupKey, type SortKey, type ViewOptions } from "./viewOptions";
+import { BOARD_LABELS, COLOR_LABELS, DEFAULT_OPTIONS, GROUP_LABELS, SORT_LABELS, type BoardKey, type ColorKey, type GroupKey, type SortKey, type ViewOptions } from "./viewOptions";
 
-type Field = "sort" | "group" | "filter" | "completed";
+type Field = "sort" | "group" | "filter" | "completed" | "color";
 
 /** The options each field sets. */
-const KEYS = { sort: ["sort"], group: ["group"], filter: ["priority", "label"], completed: ["showCompleted"] } as const;
+const KEYS = { sort: ["sort"], group: ["group"], filter: ["priority", "label"], completed: ["showCompleted"], color: ["color"] } as const;
 
 /** A select without a frame: "Sort: Manual", in color when it changes what the view shows. */
 function Choice({ name, prefix, value, active, onChange, children }: { name: string; prefix?: string; value: string; active: boolean; onChange: (value: string) => void; children: { value: string; label: string }[] }) {
@@ -46,7 +47,7 @@ function Choice({ name, prefix, value, active, onChange, children }: { name: str
 const choices = (labels: Record<string, string>, keys = Object.keys(labels)) => keys.map((value) => ({ value, label: labels[value] }));
 
 /**
- * The options of a view, always visible under its title: list or board, sort, group,
+ * The options of a view, always visible under its title: list, board or calendar, sort, group,
  * filter, completed tasks (VUE-06, VUE-07). One line, which scrolls sideways on phones.
  */
 export function ViewBar({
@@ -55,14 +56,17 @@ export function ViewBar({
   fields = ["sort", "completed", "group", "filter"],
   layout,
   onLayout,
+  calendar = false,
   board,
 }: {
   options: ViewOptions;
   onChange: (change: Partial<ViewOptions>) => void;
   fields?: Field[];
-  /** List or board. */
-  layout: ViewStyle;
-  onLayout: (layout: ViewStyle) => void;
+  /** The layout shown, for the views that let choose one. */
+  layout?: ViewStyle;
+  onLayout?: (layout: ViewStyle) => void;
+  /** Whether the calendar is one of the layouts. */
+  calendar?: boolean;
   /** The columns of the board, for the views that let choose them. */
   board?: BoardKey;
 }) {
@@ -86,6 +90,7 @@ export function ViewBar({
         pr: { xs: 2, sm: 3 },
       }}
     >
+      {onLayout && (
       <ToggleButtonGroup exclusive size="small" aria-label="Layout" value={layout} onChange={(_, value: ViewStyle | null) => value && onLayout(value)} sx={{ flexShrink: 0, "& .MuiToggleButton-root": { py: 0.5, textTransform: "none" } }}>
         <ToggleButton value="list">
           <ViewListIcon fontSize="small" sx={{ mr: 0.5 }} />
@@ -95,7 +100,14 @@ export function ViewBar({
           <ViewKanbanOutlinedIcon fontSize="small" sx={{ mr: 0.5 }} />
           Board
         </ToggleButton>
+        {calendar && (
+          <ToggleButton value="calendar">
+            <CalendarMonthIcon fontSize="small" sx={{ mr: 0.5 }} />
+            Calendar
+          </ToggleButton>
+        )}
       </ToggleButtonGroup>
+      )}
       {layout === "board" && board && (
         <Choice name="Columns" prefix="Columns" value={board} active={false} onChange={(value) => onChange({ board: value as BoardKey, hidden: [] })}>
           {choices(BOARD_LABELS)}
@@ -135,7 +147,13 @@ export function ViewBar({
           </Choice>
         </>
       )}
-      <SelectButton />
+      {fields.includes("color") && (
+        <Choice name="Color by" prefix="Color" value={options.color} active={options.color !== "priority"} onChange={(value) => onChange({ color: value as ColorKey })}>
+          {choices(COLOR_LABELS)}
+        </Choice>
+      )}
+      {/* The blocks of a calendar cannot be selected. */}
+      {layout !== undefined && layout !== "calendar" && <SelectButton />}
       {changed.length > 0 && (
         <Button size="small" sx={{ flexShrink: 0 }} onClick={() => onChange(Object.fromEntries(changed.map((key) => [key, DEFAULT_OPTIONS[key]])))}>
           Reset

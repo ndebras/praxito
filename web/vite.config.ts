@@ -13,6 +13,8 @@ export default defineConfig({
             { name: "react", test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/ },
             { name: "mui-icons", test: /node_modules[\\/]@mui[\\/]icons-material/ },
             { name: "mui", test: /node_modules[\\/](@mui|@emotion|@popperjs|stylis)/ },
+            // Loaded only by the pages that show a calendar.
+            { name: "calendar", test: /node_modules[\\/](@fullcalendar|@full-ui|temporal-)/ },
             { name: "vendor", test: /node_modules/ },
           ],
         },

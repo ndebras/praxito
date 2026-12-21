@@ -1,11 +1,14 @@
 from datetime import date
+from datetime import time as time_of_day
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
+from praxis import filters as language
 from praxis.api.deps import CurrentActor, Db
 from praxis.api.schemas import TaskOut
-from praxis.domain import tasks, views
+from praxis.domain import calendar, tasks, views
+from praxis.domain.errors import InvalidError
 from praxis.models import Task
 
 router = APIRouter(tags=["views"])
@@ -27,6 +30,22 @@ class UpcomingOut(BaseModel):
     start: date
     overdue: list[TaskOut] = Field(description="Before today, when the range starts today")
     days: list[UpcomingDay] = Field(description="Every day of the range, empty ones included")
+
+
+class CalendarEntry(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    task_id: str
+    day: date = Field(description="In the user's zone")
+    time: time_of_day | None = Field(description="In the user's zone; null for the whole day")
+    projected: bool = Field(description="A later date of a recurring task, not its due date")
+
+
+class CalendarOut(BaseModel):
+    start: date
+    end: date = Field(description="Last day, included")
+    tasks: list[TaskOut] = Field(description="The tasks of the entries, once each")
+    entries: list[CalendarEntry] = Field(description="By day, then time, whole days first")
 
 
 @router.get("/views/inbox")
@@ -92,6 +111,45 @@ def upcoming(
             )
             for day, found in by_day.items()
         ],
+    )
+
+
+@router.get("/views/calendar")
+def calendar_view(
+    actor: CurrentActor,
+    db: Db,
+    start: date,
+    days: int = Query(7, ge=1, le=92),
+    project_id: str | None = None,
+    query: str | None = Query(None, min_length=1, max_length=1000, description="A filter query"),
+    include_completed: bool = False,
+) -> CalendarOut:
+    """Tasks placed on their day from `start`, in the user's zone (VUE-02).
+
+    Open tasks of every project, of one project, or found by a filter query. A recurring
+    task also gives its next dates, marked `projected`. Completed tasks come on request,
+    except with a query, which chooses by itself.
+    """
+    if project_id is not None and query is not None:
+        raise InvalidError(
+            "give project_id or query, not both", field="query", expected="one of the two"
+        )
+    if query is not None:
+        # A task found by several parts of the query shows once.
+        parts = language.run(db, actor, query)
+        found = list({task.id: task for part in parts for task in part.tasks}.values())
+    elif project_id is not None:
+        found = views.project_tasks(db, actor, project_id, include_completed=include_completed)
+    else:
+        found = calendar.dated_tasks(db, actor, include_completed=include_completed)
+    last = date.fromordinal(start.toordinal() + days - 1)
+    entries = calendar.place(db, actor, found, start, last)
+    shown = {entry.task_id for entry in entries}
+    return CalendarOut(
+        start=start,
+        end=last,
+        tasks=TaskOut.many(db, [task for task in found if task.id in shown]),
+        entries=[CalendarEntry.model_validate(entry) for entry in entries],
     )
 
 

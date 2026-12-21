@@ -606,6 +606,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/views/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calendar View
+         * @description Tasks placed on their day from `start`, in the user's zone (VUE-02).
+         *
+         *     Open tasks of every project, of one project, or found by a filter query. A recurring
+         *     task also gives its next dates, marked `projected`. Completed tasks come on request,
+         *     except with a query, which chooses by itself.
+         */
+        get: operations["calendar_view_api_v1_views_calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/views/today/reschedule-overdue": {
         parameters: {
             query?: never;
@@ -1158,6 +1182,51 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** CalendarEntry */
+        CalendarEntry: {
+            /** Task Id */
+            task_id: string;
+            /**
+             * Day
+             * Format: date
+             * @description In the user's zone
+             */
+            day: string;
+            /**
+             * Time
+             * @description In the user's zone; null for the whole day
+             */
+            time: string | null;
+            /**
+             * Projected
+             * @description A later date of a recurring task, not its due date
+             */
+            projected: boolean;
+        };
+        /** CalendarOut */
+        CalendarOut: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             * @description Last day, included
+             */
+            end: string;
+            /**
+             * Tasks
+             * @description The tasks of the entries, once each
+             */
+            tasks: components["schemas"]["TaskOut"][];
+            /**
+             * Entries
+             * @description By day, then time, whole days first
+             */
+            entries: components["schemas"]["CalendarEntry"][];
         };
         /** CommentIn */
         CommentIn: {
@@ -3360,6 +3429,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpcomingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calendar_view_api_v1_views_calendar_get: {
+        parameters: {
+            query: {
+                start: string;
+                days?: number;
+                project_id?: string | null;
+                /** @description A filter query */
+                query?: string | null;
+                include_completed?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarOut"];
                 };
             };
             /** @description Validation Error */

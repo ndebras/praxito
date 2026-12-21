@@ -8,6 +8,7 @@ export const SHORTCUTS: [string, string][] = [
   ["G then I", "Go to the Inbox"],
   ["G then T", "Go to Today"],
   ["G then U", "Go to Upcoming"],
+  ["G then C", "Go to the Calendar"],
   ["/", "Search"],
   ["Ctrl+Z", "Undo the last action (10 seconds)"],
   ["Ctrl+click", "Select a task, for a bulk action"],
@@ -16,7 +17,7 @@ export const SHORTCUTS: [string, string][] = [
   ["?", "Show this list"],
 ];
 
-const GO_TO: Record<string, string> = { i: "/inbox", t: "/today", u: "/upcoming" };
+const GO_TO: Record<string, string> = { i: "/inbox", t: "/today", u: "/upcoming", c: "/calendar" };
 
 /** Keyboard shortcuts of the app (VUE-10), and their cheat sheet on "?". */
 export function Shortcuts() {
