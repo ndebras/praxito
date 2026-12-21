@@ -3,12 +3,27 @@ import { useQuery } from "@tanstack/react-query";
 import { useProjects } from "../app/projects";
 import { useMe } from "../app/session";
 import { isoToday } from "../tasks/format";
+import { GroupBoard } from "../board/GroupBoard";
 import { TaskList } from "../tasks/TaskList";
+import { ViewBar } from "../views/ViewBar";
+import { useViewOptions, type ViewOptions } from "../views/viewOptions";
 import { filterKeys, queryProblem, runFilter } from "./filters";
 import { QueryProblemText } from "./QueryProblemText";
 
-/** The tasks a query finds: one titled list per comma-separated part. */
-export function FilterResults({ query, label }: { query: string; label: string }) {
+type Options = [ViewOptions, (change: Partial<ViewOptions>) => void];
+
+/** List or board, remembered for one filter or label. */
+export const useFilterOptions = (view: string): Options => useViewOptions(view);
+
+/** The view bar of a filter or a label: the query filters already, so only the layout. */
+export function FilterViewBar({ options: [options, onChange] }: { options: Options }) {
+  return (
+    <ViewBar options={options} onChange={onChange} fields={[]} layout={options.layout} onLayout={(layout) => onChange({ layout })} board={options.board ?? "priority"} />
+  );
+}
+
+/** The tasks a query finds: one titled list per comma-separated part, or one board. */
+export function FilterResults({ query, label, options }: { query: string; label: string; options?: Options }) {
   const me = useMe();
   const today = isoToday(me.data?.timezone ?? "Europe/Brussels");
   const projects = new Map((useProjects().data ?? []).map((p) => [p.id, p]));
@@ -27,6 +42,20 @@ export function FilterResults({ query, label }: { query: string; label: string }
       <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => result.refetch()}>Retry</Button>}>
         Could not load tasks: {result.error.message}
       </Alert>
+    );
+  }
+  if (options?.[0].layout === "board") {
+    return (
+      <GroupBoard
+        label={label}
+        tasks={result.data.flatMap((group) => group.tasks)}
+        by={options[0].board ?? "priority"}
+        options={options[0]}
+        onChange={options[1]}
+        today={today}
+        projects={projects}
+        above={20}
+      />
     );
   }
   const several = result.data.length > 1;

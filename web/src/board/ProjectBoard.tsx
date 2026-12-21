@@ -1,4 +1,4 @@
-import { Alert, Box } from "@mui/material";
+import { Alert } from "@mui/material";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap, type Project, type Task } from "../api/client";
 import { InlineAdd, SectionHeader } from "../sections/SectionHeader";
@@ -22,6 +22,7 @@ export function ProjectBoard({
   label,
   tasks,
   options,
+  onChange,
   today,
   projects,
 }: {
@@ -29,6 +30,7 @@ export function ProjectBoard({
   label: string;
   tasks: Task[];
   options: ViewOptions;
+  onChange: (change: Partial<ViewOptions>) => void;
   today: string;
   projects: Map<string, Project>;
 }) {
@@ -76,7 +78,7 @@ export function ProjectBoard({
   const onDrop = async (drop: Drop) => {
     if (drop.to === DONE) {
       if (drop.from !== DONE) await complete(drop.task);
-    } else if (drop.from !== drop.to || options.sort === "manual") {
+    } else {
       await move.mutateAsync(drop).catch(() => undefined); // shown below
     }
   };
@@ -85,17 +87,19 @@ export function ProjectBoard({
     await unwrap(api.POST("/api/v1/quick-add", { body: { text, project_id: projectId, section_id: sectionId, parse_dates: true } }));
     await client.invalidateQueries({ queryKey: taskKeys.all });
   };
+  const hidden = { ids: options.hidden, onChange: (ids: string[]) => onChange({ hidden: ids }) };
   const columns: BoardColumn[] = [
     {
       id: NO_SECTION,
       title: "No section",
+      canHide: true,
       cards: shown.filter((t) => columnOf(t) === NO_SECTION),
       footer: <InlineAdd label="Add task" placeholder="New task without a section" onSubmit={addTo(null)} />,
     },
     ...sections.map((section, index) => ({
       id: section.id,
       title: section.name,
-      header: <SectionHeader section={section} index={index} count={sections.length} column />,
+      header: <SectionHeader section={section} index={index} count={sections.length} column onHide={() => hidden.onChange([...hidden.ids, section.id])} />,
       cards: shown.filter((t) => t.section_id === section.id),
       footer: <InlineAdd label="Add task" placeholder={`New task in ${section.name}`} onSubmit={addTo(section.id)} />,
     })),
@@ -117,15 +121,11 @@ export function ProjectBoard({
         today={today}
         // A sub-task shown without its parent (filtered out) cannot leave it by a drag.
         fixed={(task) => task.parent_id !== null}
+        ordered={options.sort === "manual"}
+        hidden={hidden}
         onDrop={onDrop}
         end={
-          <Box sx={{ width: { xs: "82vw", sm: 260 }, flexShrink: 0, scrollSnapAlign: "start" }}>
-            <InlineAdd
-              label="Add section"
-              placeholder="Section name"
-              onSubmit={(name) => change.mutateAsync({ kind: "create", projectId, name })}
-            />
-          </Box>
+          <InlineAdd label="Add section" placeholder="Section name" onSubmit={(name) => change.mutateAsync({ kind: "create", projectId, name })} />
         }
       />
     </>

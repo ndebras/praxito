@@ -40,7 +40,9 @@ Protocol.
 
 **Plan**
 - Today, Upcoming (two weeks at a glance, overdue first), deadlines, durations.
-- One-click rescheduling, view options to sort, group and filter each view.
+- One-click rescheduling, a bar to sort, group and filter each view.
+- Kanban boards: by section in projects, by priority, date or label elsewhere; cards move by
+  drag and drop, columns can be hidden.
 - A filter language (`today & p1`, `#Work & @calls`, `overdue | no date`), saved
   filters and full-text search.
 

@@ -84,7 +84,7 @@ export function InlineAdd({
 }
 
 /** Name of a section, with its actions: rename, move, archive, delete. */
-export function SectionHeader({ section, index, count, column = false }: { section: Section; index: number; count: number; /** At the top of a board column. */ column?: boolean }) {
+export function SectionHeader({ section, index, count, column = false, onHide }: { section: Section; index: number; count: number; /** At the top of a board column. */ column?: boolean; onHide?: () => void }) {
   const change = useSectionChange();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [renaming, setRenaming] = useState(false);
@@ -125,6 +125,7 @@ export function SectionHeader({ section, index, count, column = false }: { secti
         <MenuItem disabled={index === count - 1} onClick={act(() => change.mutate({ kind: "move", section, index: index + 1 }))}>
           {column ? "Move right" : "Move down"}
         </MenuItem>
+        {onHide && <MenuItem onClick={act(onHide)}>Hide column</MenuItem>}
         <MenuItem onClick={act(() => change.mutate({ kind: "archive", section }))}>Archive</MenuItem>
         <MenuItem onClick={act(() => setConfirming(true))} sx={{ color: "error.main" }}>
           Delete section

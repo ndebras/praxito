@@ -5,6 +5,7 @@ import { useParams } from "react-router";
 import { api, unwrap, type Project, type Task } from "../api/client";
 import { useProjects, useSetViewStyle } from "../app/projects";
 import { useMe } from "../app/session";
+import { GroupBoard } from "../board/GroupBoard";
 import { ProjectBoard } from "../board/ProjectBoard";
 import { ProjectMenu } from "../projects/ProjectMenu";
 import { ProjectTasks } from "../sections/ProjectTasks";
@@ -12,12 +13,12 @@ import { addDays, isoToday, shortDay } from "../tasks/format";
 import { useTaskActions } from "../tasks/TaskActions";
 import { TaskList } from "../tasks/TaskList";
 import { fetchInbox, fetchProjectTasks, fetchToday, fetchUpcoming, taskKeys } from "../tasks/useTasks";
-import { ViewMenu } from "./ViewMenu";
+import { ViewBar } from "./ViewBar";
 import { dayHeading, filterTasks, groupTasks, isManual, sortTasks, useViewOptions, type ViewOptions } from "./viewOptions";
 
 function PageTitle({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
   return (
-    <Stack direction="row" sx={{ alignItems: "flex-start", justifyContent: "space-between", mb: 2 }}>
+    <Stack direction="row" sx={{ alignItems: "flex-start", justifyContent: "space-between", mb: 1 }}>
       <Typography variant="h5" component="h1" sx={{ fontWeight: 600 }}>
         {children}
       </Typography>
@@ -101,15 +102,15 @@ function CompletedTasks({ tasks, today, projects }: { tasks: Task[]; today: stri
 
 const isBoard = (project?: Project) => project?.view_style === "board";
 
-/** "View options" of the Inbox or a project; a board has its own columns, so no grouping. */
-function ProjectViewMenu({ project, options, onChange }: { project?: Project; options: ViewOptions; onChange: (change: Partial<ViewOptions>) => void }) {
+/** The view bar of the Inbox or a project; a board has its own columns, so no grouping. */
+function ProjectViewBar({ project, options, onChange }: { project?: Project; options: ViewOptions; onChange: (change: Partial<ViewOptions>) => void }) {
   const setViewStyle = useSetViewStyle();
   const board = isBoard(project);
   return (
-    <ViewMenu
+    <ViewBar
       options={options}
       onChange={onChange}
-      fields={board ? ["sort", "filter", "completed"] : undefined}
+      fields={board ? ["sort", "completed", "filter"] : undefined}
       layout={board ? "board" : "list"}
       onLayout={(viewStyle) => project && setViewStyle.mutate({ project, viewStyle })}
     />
@@ -120,12 +121,12 @@ function ProjectViewMenu({ project, options, onChange }: { project?: Project; op
  * Inbox or project tasks: a board, or a list with sections and drag and drop in manual
  * order, or grouped lists.
  */
-function ProjectView({ project, label, tasks, options, today, empty }: { project: Project; label: string; tasks: Task[]; options: ViewOptions; today: string; empty: string }) {
+function ProjectView({ project, label, tasks, options, onChange, today, empty }: { project: Project; label: string; tasks: Task[]; options: ViewOptions; onChange: (change: Partial<ViewOptions>) => void; today: string; empty: string }) {
   const projects = useProjectMap();
   const open = tasks.filter((t) => !t.is_completed);
   const done = tasks.filter((t) => t.is_completed);
   if (isBoard(project)) {
-    return <ProjectBoard projectId={project.id} label={label} tasks={tasks} options={options} today={today} projects={projects} />;
+    return <ProjectBoard projectId={project.id} label={label} tasks={tasks} options={options} onChange={onChange} today={today} projects={projects} />;
   }
   if (isManual(options)) {
     return (
@@ -145,10 +146,11 @@ export function InboxPage() {
   const query = useQuery({ queryKey: taskKeys.inbox(options.showCompleted), queryFn: () => fetchInbox(options.showCompleted) });
   return (
     <>
-      <PageTitle actions={<ProjectViewMenu project={inbox} options={options} onChange={setOptions} />}>Inbox</PageTitle>
+      <PageTitle>Inbox</PageTitle>
+      <ProjectViewBar project={inbox} options={options} onChange={setOptions} />
       <Loaded query={query}>
         {(tasks) =>
-          inbox ? <ProjectView project={inbox} label="Inbox tasks" tasks={tasks} options={options} today={today} empty="Your Inbox is empty." /> : null
+          inbox ? <ProjectView project={inbox} label="Inbox tasks" tasks={tasks} options={options} onChange={setOptions} today={today} empty="Your Inbox is empty." /> : null
         }
       </Loaded>
     </>
@@ -193,16 +195,35 @@ function OverdueSection({ tasks, today, projects }: { tasks: Task[]; today: stri
 
 export function TodayPage() {
   const [options, setOptions] = useViewOptions("today");
+  const board = options.board ?? "priority";
   const query = useQuery({ queryKey: taskKeys.today(options.showCompleted), queryFn: () => fetchToday(options.showCompleted) });
   const byId = useProjectMap();
   return (
     <>
-      <PageTitle actions={<ViewMenu options={options} onChange={setOptions} />}>
-        Today
-      </PageTitle>
+      <PageTitle>Today</PageTitle>
+      <ViewBar
+        options={options}
+        onChange={setOptions}
+        fields={options.layout === "board" ? ["sort", "completed", "filter"] : undefined}
+        layout={options.layout}
+        onLayout={(layout) => setOptions({ layout })}
+        board={board}
+      />
       <Loaded query={query}>
         {({ day, overdue, today, completed }) =>
-          isManual(options) ? (
+          options.layout === "board" ? (
+            // By date, only the days this page holds: a card dropped further would vanish.
+            <GroupBoard
+              label="Tasks due today"
+              tasks={[...overdue, ...today, ...(options.showCompleted ? completed : [])]}
+              by={board}
+              options={options}
+              onChange={setOptions}
+              today={day}
+              days={[day]}
+              projects={byId}
+            />
+          ) : isManual(options) ? (
             <>
               <OverdueSection tasks={overdue} today={day} projects={byId} />
               <section aria-label="Today">
@@ -234,12 +255,14 @@ export function UpcomingPage() {
   const today = useToday();
   const [start, setStart] = useState(today);
   const [options, setOptions] = useViewOptions("upcoming");
+  const board = options.board ?? "date";
   const query = useQuery({ queryKey: taskKeys.upcoming(start, UPCOMING_DAYS), queryFn: () => fetchUpcoming(start, UPCOMING_DAYS) });
   const byId = useProjectMap();
   const filter = (tasks: Task[]) => filterTasks(tasks, options);
   return (
     <>
-      <PageTitle actions={<ViewMenu options={options} onChange={setOptions} fields={["filter"]} />}>Upcoming</PageTitle>
+      <PageTitle>Upcoming</PageTitle>
+      <ViewBar options={options} onChange={setOptions} fields={["filter"]} layout={options.layout} onLayout={(layout) => setOptions({ layout })} board={board} />
       <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
         <Button size="small" disabled={start <= today} onClick={() => setStart(addDays(start, -UPCOMING_DAYS) < today ? today : addDays(start, -UPCOMING_DAYS))}>
           Previous
@@ -252,7 +275,20 @@ export function UpcomingPage() {
         </Button>
       </Stack>
       <Loaded query={query}>
-        {({ overdue, days }) => (
+        {({ overdue, days }) =>
+          options.layout === "board" ? (
+            <GroupBoard
+              label="Upcoming tasks"
+              tasks={[...overdue, ...days.flatMap((d) => d.tasks)]}
+              by={board}
+              options={options}
+              onChange={setOptions}
+              today={today}
+              days={days.map((d) => d.day)}
+              projects={byId}
+              above={40}
+            />
+          ) : (
           <>
             <OverdueSection tasks={filter(overdue)} today={today} projects={byId} />
             {days.map(({ day, tasks }) => (
@@ -268,7 +304,8 @@ export function UpcomingPage() {
               </section>
             ))}
           </>
-        )}
+          )
+        }
       </Loaded>
     </>
   );
@@ -289,19 +326,11 @@ export function ProjectPage() {
   if (!project) return null;
   return (
     <>
-      <PageTitle
-        actions={
-          <>
-            <ProjectViewMenu project={project} options={options} onChange={setOptions} />
-            <ProjectMenu project={project} />
-          </>
-        }
-      >
-        {project.name}
-      </PageTitle>
+      <PageTitle actions={<ProjectMenu project={project} />}>{project.name}</PageTitle>
+      <ProjectViewBar project={project} options={options} onChange={setOptions} />
       <Loaded query={query}>
         {(tasks) => (
-          <ProjectView project={project} label={`${project.name} tasks`} tasks={tasks} options={options} today={today} empty="No open tasks in this project." />
+          <ProjectView project={project} label={`${project.name} tasks`} tasks={tasks} options={options} onChange={setOptions} today={today} empty="No open tasks in this project." />
         )}
       </Loaded>
     </>

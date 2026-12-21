@@ -15,12 +15,14 @@ import {
   type DragOverEvent,
   type UniqueIdentifier,
 } from "@dnd-kit/core";
-import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { SortableContext, useSortable, verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
-import { Box, List, Paper, Stack, Typography } from "@mui/material";
+import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
+import { Box, Button, IconButton, List, Menu, MenuItem, Paper, Stack, Typography } from "@mui/material";
 import { useState, type ReactNode, type SyntheticEvent } from "react";
-import type { Task } from "../api/client";
+import type { Project, Task } from "../api/client";
 import { ROW_ACTIONS, TaskRowContent } from "../tasks/TaskList";
 import { boardKeyboardCoordinates, COLUMN } from "./keyboard";
 import { columnOf, moveCard, type BoardOrder } from "./order";
@@ -28,15 +30,27 @@ import { columnOf, moveCard, type BoardOrder } from "./order";
 export type BoardColumn = {
   id: string;
   title: string;
-  /** Replaces the plain title. */
+  /** Before the title. */
+  icon?: ReactNode;
+  /** Replaces the title and its menu; hiding the column is then up to it. */
   header?: ReactNode;
   footer?: ReactNode;
   cards: Task[];
+  /** Cards leave it but none can be dropped in it. */
+  noDrop?: boolean;
+  /** The column's menu can hide it. */
+  canHide?: boolean;
 };
 
-/** A card dropped in a new place; `column` lists the cards of the `to` column, it included. */
+/** Ids of the hidden columns, and how to change them. */
+export type HiddenColumns = { ids: string[]; onChange: (ids: string[]) => void };
+
+/** A card dropped in a new place; `column` lists the tasks of the `to` column, it included. */
 export type Drop = { task: Task; from: string; to: string; column: string[] };
 
+/** A task can be in several columns (labels): a card is a task in a column. */
+const cardId = (column: string, task: Task) => `${task.id}@${column}`;
+const taskId = (card: UniqueIdentifier) => String(card).split("@")[0];
 const isColumn = (id: UniqueIdentifier) => String(id).startsWith(COLUMN);
 
 /** Under the pointer, the card rather than its column; else (keyboard, gaps) the closest. */
@@ -46,18 +60,20 @@ const collisions: CollisionDetection = (args) => {
   return [under.find((hit) => !isColumn(hit.id)) ?? under[0]];
 };
 
-function CardContent({ task, today, handle }: { task: Task; today: string; handle?: ReactNode }) {
+type CardProps = { task: Task; today: string; project?: Project };
+
+function CardContent({ task, today, project, handle }: CardProps & { handle?: ReactNode }) {
   return (
     <Box sx={{ display: "flex", alignItems: "flex-start", pl: 1.5, pr: 0.5, py: 0.5 }}>
-      <TaskRowContent task={task} today={today} />
+      <TaskRowContent task={task} today={today} project={project} />
       {handle}
     </Box>
   );
 }
 
-function Card({ task, today, fixed }: { task: Task; today: string; fixed: boolean }) {
+function Card({ id, task, today, project, fixed }: CardProps & { id: string; fixed: boolean }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
-    id: task.id,
+    id,
     disabled: { draggable: fixed },
   });
   // The whole card drags with a mouse or a long press. Events of the card's menus also
@@ -91,6 +107,7 @@ function Card({ task, today, fixed }: { task: Task; today: string; fixed: boolea
       <CardContent
         task={task}
         today={today}
+        project={project}
         handle={
           !fixed && (
             // For the keyboard: Space picks the card up, the arrows move it.
@@ -110,7 +127,54 @@ function Card({ task, today, fixed }: { task: Task; today: string; fixed: boolea
   );
 }
 
-function Column({ column, cards, today, fixed }: { column: BoardColumn; cards: Task[]; today: string; fixed: (task: Task) => boolean }) {
+function ColumnHeader({ column, onHide }: { column: BoardColumn; onHide?: () => void }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  return (
+    <Stack direction="row" sx={{ alignItems: "center", gap: 1, pl: 0.5, minHeight: 30 }}>
+      {column.icon}
+      <Typography variant="subtitle1" component="h2" noWrap sx={{ fontWeight: 700, flexGrow: 1 }}>
+        {column.title}
+      </Typography>
+      {onHide && column.canHide && (
+        <>
+          <IconButton size="small" aria-label={`Actions for column ${column.title}`} onClick={(e) => setAnchor(e.currentTarget)}>
+            <MoreHorizIcon fontSize="small" />
+          </IconButton>
+          <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
+            <MenuItem
+              onClick={() => {
+                setAnchor(null);
+                onHide();
+              }}
+            >
+              Hide column
+            </MenuItem>
+          </Menu>
+        </>
+      )}
+    </Stack>
+  );
+}
+
+const noShift: SortingStrategy = () => null;
+
+function Column({
+  column,
+  cards,
+  today,
+  projects,
+  fixed,
+  ordered,
+  onHide,
+}: {
+  column: BoardColumn;
+  cards: { id: string; task: Task }[];
+  today: string;
+  projects?: Map<string, Project>;
+  fixed: (task: Task) => boolean;
+  ordered: boolean;
+  onHide?: () => void;
+}) {
   const { setNodeRef, isOver } = useDroppable({ id: COLUMN + column.id });
   return (
     <Box
@@ -125,23 +189,19 @@ function Column({ column, cards, today, fixed }: { column: BoardColumn; cards: T
         flexDirection: "column",
         maxHeight: "100%",
         borderRadius: 2,
-        bgcolor: isOver ? "action.selected" : "action.hover",
+        bgcolor: isOver && !column.noDrop ? "action.selected" : "action.hover",
         p: 1,
       }}
     >
-      {column.header ?? (
-        <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700, px: 0.5, py: 0.25 }}>
-          {column.title}
-        </Typography>
-      )}
-      <SortableContext items={cards.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+      {column.header ?? <ColumnHeader column={column} onHide={onHide} />}
+      <SortableContext items={cards.map((c) => c.id)} strategy={ordered ? verticalListSortingStrategy : noShift}>
         <List
           aria-label={`${column.title} tasks`}
           disablePadding
           sx={{ display: "flex", flexDirection: "column", gap: 1, overflowY: "auto", minHeight: 48, flexShrink: 1, py: 1 }}
         >
-          {cards.map((task) => (
-            <Card key={task.id} task={task} today={today} fixed={fixed(task)} />
+          {cards.map(({ id, task }) => (
+            <Card key={id} id={id} task={task} today={today} project={projects?.get(task.project_id)} fixed={fixed(task)} />
           ))}
         </List>
       </SortableContext>
@@ -157,21 +217,35 @@ function Column({ column, cards, today, fixed }: { column: BoardColumn; cards: T
  */
 export function Board({
   label,
-  columns,
+  columns: all,
   today,
+  projects,
   fixed = () => false,
+  ordered = false,
+  hidden,
   onDrop,
   end,
+  above = 0,
 }: {
   label: string;
   columns: BoardColumn[];
   today: string;
+  /** Shown on the cards when the board mixes projects. */
+  projects?: Map<string, Project>;
   /** Cards that cannot be dragged. */
   fixed?: (task: Task) => boolean;
+  /** Cards can be put in order within a column. */
+  ordered?: boolean;
+  /** Without it, every column shows. */
+  hidden?: HiddenColumns;
   onDrop: (drop: Drop) => Promise<unknown>;
   /** After the last column. */
   end?: ReactNode;
+  /** Height in pixels of what the page shows between its view bar and the board. */
+  above?: number;
 }) {
+  const columns = all.filter((c) => !hidden?.ids.includes(c.id));
+  const away = all.filter((c) => hidden?.ids.includes(c.id));
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
@@ -180,9 +254,9 @@ export function Board({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [moved, setMoved] = useState<BoardOrder | null>(null);
 
-  const saved: BoardOrder = Object.fromEntries(columns.map((c) => [c.id, c.cards.map((t) => t.id)]));
+  const saved: BoardOrder = Object.fromEntries(columns.map((c) => [c.id, c.cards.map((t) => cardId(c.id, t))]));
   const order = moved ?? saved;
-  const tasks = new Map(columns.flatMap((c) => c.cards.map((t) => [t.id, t] as const)));
+  const tasks = new Map(columns.flatMap((c) => c.cards.map((t) => [cardId(c.id, t), t] as const)));
   const active = activeId ? tasks.get(activeId) : undefined;
 
   const target = (id: UniqueIdentifier) => {
@@ -190,6 +264,7 @@ export function Board({
     const column = columnOf(order, String(id));
     return column === undefined ? null : { column, card: String(id) };
   };
+  const refuses = (column: string) => columns.some((c) => c.id === column && c.noDrop);
   const reset = () => {
     setActiveId(null);
     setMoved(null);
@@ -197,21 +272,24 @@ export function Board({
   // Between columns the card moves while it is dragged, to show where it would land.
   const onDragOver = ({ active: card, over }: DragOverEvent) => {
     const to = over && target(over.id);
-    if (to && to.column !== columnOf(order, String(card.id))) setMoved(moveCard(order, String(card.id), to));
+    if (!to || to.column === columnOf(order, String(card.id))) return;
+    // Over a column that takes no card, it goes back to where it was.
+    setMoved(refuses(to.column) ? null : moveCard(order, String(card.id), to));
   };
   const onDragEnd = ({ active: card, over }: DragEndEvent) => {
     const id = String(card.id);
     const task = tasks.get(id);
     const from = columnOf(saved, id);
     const to = over && target(over.id);
-    const final = to ? moveCard(order, id, to) : order;
+    if (!to || refuses(to.column)) return reset();
+    const final = ordered || to.column !== columnOf(order, id) ? moveCard(order, id, to) : order;
     const column = columnOf(final, id);
-    if (!task || !to || from === undefined || column === undefined || (from === column && final[column].join() === saved[column].join())) {
+    if (!task || from === undefined || column === undefined || (from === column && final[column].join() === saved[column].join())) {
       return reset();
     }
     setActiveId(null);
     setMoved(final);
-    void onDrop({ task, from, to: column, column: final[column] }).finally(() => setMoved(null));
+    void onDrop({ task, from, to: column, column: final[column].map(taskId) }).finally(() => setMoved(null));
   };
 
   const name = (id: UniqueIdentifier) => tasks.get(String(id))?.content ?? "";
@@ -243,7 +321,7 @@ export function Board({
           gap: 2,
           alignItems: "flex-start",
           overflowX: "auto",
-          height: { xs: "calc(100dvh - 150px)", sm: "calc(100dvh - 170px)" },
+          height: { xs: `calc(100dvh - ${194 + above}px)`, sm: `calc(100dvh - ${214 + above}px)` },
           pb: 1,
           // Up to the edge of the window, through the padding of the page.
           mr: { xs: -2, sm: -3 },
@@ -256,17 +334,38 @@ export function Board({
           <Column
             key={column.id}
             column={column}
-            cards={(order[column.id] ?? []).flatMap((id) => tasks.get(id) ?? [])}
+            cards={(order[column.id] ?? []).flatMap((id) => {
+              const task = tasks.get(id);
+              return task ? [{ id, task }] : [];
+            })}
             today={today}
+            projects={projects}
             fixed={fixed}
+            ordered={ordered}
+            onHide={hidden && (() => hidden.onChange([...hidden.ids, column.id]))}
           />
         ))}
-        {end}
+        {(end || away.length > 0) && (
+          <Stack sx={{ width: { xs: "82vw", sm: 260 }, flexShrink: 0, scrollSnapAlign: "start", alignItems: "flex-start" }}>
+            {end}
+            {away.map((column) => (
+              <Button
+                key={column.id}
+                size="small"
+                startIcon={<VisibilityOutlinedIcon />}
+                onClick={() => hidden?.onChange(hidden.ids.filter((id) => id !== column.id))}
+                sx={{ color: "text.secondary", textAlign: "left" }}
+              >
+                Show {column.title} ({column.cards.length})
+              </Button>
+            ))}
+          </Stack>
+        )}
       </Stack>
       <DragOverlay>
         {active && (
           <Paper elevation={6} aria-hidden sx={{ cursor: "grabbing" }}>
-            <CardContent task={active} today={today} />
+            <CardContent task={active} today={today} project={projects?.get(active.project_id)} />
           </Paper>
         )}
       </DragOverlay>

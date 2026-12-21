@@ -1,9 +1,13 @@
 import { useState } from "react";
 import type { Project, Task } from "../api/client";
+import type { ViewStyle } from "../app/projects";
 import { dayLabel, shortDay } from "../tasks/format";
 
 export type SortKey = "manual" | "date" | "deadline" | "priority" | "name" | "created" | "project";
 export type GroupKey = "none" | "date" | "deadline" | "priority" | "project" | "label";
+
+/** What the columns of a board stand for; a project board has its sections. */
+export type BoardKey = "priority" | "date" | "label";
 
 /** Display settings of one view (VUE-06, VUE-07), kept in this browser. */
 export type ViewOptions = {
@@ -12,9 +16,15 @@ export type ViewOptions = {
   priority: number | null;
   label: string | null;
   showCompleted: boolean;
+  /** List or board; projects and the Inbox keep it on the server instead. */
+  layout: ViewStyle;
+  /** Null: the view's own default. */
+  board: BoardKey | null;
+  /** Ids of the hidden columns of the board. */
+  hidden: string[];
 };
 
-export const DEFAULT_OPTIONS: ViewOptions = { sort: "manual", group: "none", priority: null, label: null, showCompleted: false };
+export const DEFAULT_OPTIONS: ViewOptions = { sort: "manual", group: "none", priority: null, label: null, showCompleted: false, layout: "list", board: null, hidden: [] };
 
 export const SORT_LABELS: Record<SortKey, string> = {
   manual: "Manual",
@@ -34,6 +44,8 @@ export const GROUP_LABELS: Record<GroupKey, string> = {
   project: "Project",
   label: "Label",
 };
+
+export const BOARD_LABELS: Record<BoardKey, string> = { priority: "Priority", date: "Date", label: "Label" };
 
 const STORAGE_PREFIX = "praxis.view.";
 

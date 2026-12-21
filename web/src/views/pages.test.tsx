@@ -246,7 +246,6 @@ describe("task views", () => {
     await vi.waitFor(() => expect(calls.filter((c) => c.url.includes("/views/upcoming"))).toHaveLength(2));
     await userEvent.click(screen.getByRole("button", { name: "Today" }));
     // Filters apply to every day.
-    await userEvent.click(screen.getByRole("button", { name: "View options" }));
     await userEvent.click(screen.getByRole("combobox", { name: "Priority" }));
     await userEvent.click(await screen.findByRole("option", { name: "P2" }));
     await vi.waitFor(() => expect(screen.queryByText("Dentist")).toBeNull());
@@ -270,18 +269,25 @@ describe("task views", () => {
     });
     const view = renderAt("/projects/HOME");
     expect(await screen.findByRole("list", { name: "Home tasks" })).toHaveTextContent(/Zebra.*Apple/);
-    await userEvent.click(screen.getByRole("button", { name: "View options" }));
     await userEvent.click(screen.getByRole("combobox", { name: "Sort by" }));
     await userEvent.click(await screen.findByRole("option", { name: "Name" }));
     await userEvent.click(screen.getByRole("combobox", { name: "Group by" }));
     await userEvent.click(await screen.findByRole("option", { name: "Priority" }));
     await userEvent.click(screen.getByRole("switch", { name: "Show completed tasks" }));
-    await userEvent.keyboard("{Escape}");
     expect(await screen.findByRole("heading", { name: "Priority 1" })).toBeVisible();
     expect(await screen.findByText("Done one")).toBeVisible();
     await userEvent.click(screen.getByRole("checkbox", { name: "Reopen Done one" }));
     expect(await screen.findByText("Task reopened")).toBeVisible();
     view.unmount();
     expect(JSON.parse(localStorage.getItem("praxis.view.project:HOME") ?? "{}")).toMatchObject({ sort: "name", group: "priority", showCompleted: true });
+  });
+
+  it("resets the options of the view bar, but not the layout", async () => {
+    localStorage.setItem("praxis.view.today", JSON.stringify({ layout: "board", board: "label", sort: "name", priority: 1 }));
+    fakeApi({ ...base, "GET /api/v1/labels": [], "GET /api/v1/views/today": { day: "2026-12-21", overdue: [], today: [], completed: [] } });
+    renderAt("/today");
+    await userEvent.click(await screen.findByRole("button", { name: "Reset" }));
+    expect(screen.queryByRole("button", { name: "Reset" })).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("praxis.view.today") ?? "{}")).toMatchObject({ layout: "board", board: "label", sort: "manual", priority: null });
   });
 });

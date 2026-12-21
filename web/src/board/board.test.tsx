@@ -94,10 +94,8 @@ describe("project board", () => {
     });
     renderAt("/projects/HOME");
     await screen.findByRole("list", { name: "Home tasks" });
-    await userEvent.click(screen.getByRole("button", { name: "View options" }));
     await userEvent.click(screen.getByRole("button", { name: "Board" }));
     await waitFor(() => expect(screen.queryByRole("combobox", { name: "Group by" })).not.toBeInTheDocument());
-    await userEvent.keyboard("{Escape}");
     expect(await screen.findByRole("group", { name: "Home tasks" })).toBeInTheDocument();
     expect(await calls.find((c) => c.method === "PATCH")?.clone().json()).toEqual({ view_style: "board" });
   });
@@ -173,5 +171,73 @@ describe("project board", () => {
     const card = await screen.findByLabelText("Sub-task of Pay rent");
     expect(card).toBeInTheDocument();
     expect(screen.queryByLabelText("Move Find the bill")).not.toBeInTheDocument();
+  });
+});
+
+describe("board by priority, date or label", () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const day = "2026-12-21";
+  const call = task({ id: "C", content: "Call the bank", project_id: "HOME", due_date: day });
+  const routes = {
+    ...base,
+    "GET /api/v1/views/today": { day, overdue: [], today: [call], completed: [] },
+    "PATCH /api/v1/tasks/C": call,
+  };
+
+  it("shows Today as a board by priority, and a drop changes the priority", async () => {
+    const { calls } = fakeApi(routes);
+    renderAt("/today");
+    await userEvent.click(await screen.findByRole("button", { name: "Board" }));
+    expect(screen.getByRole("combobox", { name: "Columns" })).toHaveTextContent("Priority");
+    await screen.findByRole("region", { name: "Priority 1" });
+    expect(cards("Priority 4 (none)")[0]).toHaveTextContent("Call the bank");
+    fakeLayout();
+    await drag(cards("Priority 4 (none)")[0], { x: 100, y: 300 });
+    expect(await screen.findByText("Task moved")).toBeInTheDocument();
+    const patches = () => Promise.all(calls.filter((c) => c.method === "PATCH").map((c) => c.clone().json()));
+    expect(await patches()).toEqual([{ priority: 1 }]);
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(async () => expect(await patches()).toEqual([{ priority: 1 }, { priority: 4 }]));
+  });
+
+  it("hides a column and shows it again, remembered by the view", async () => {
+    localStorage.setItem("praxis.view.today", JSON.stringify({ layout: "board" }));
+    fakeApi(routes);
+    renderAt("/today");
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for column Priority 4 (none)" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Hide column" }));
+    expect(screen.queryByRole("region", { name: "Priority 4 (none)" })).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("praxis.view.today") ?? "{}")).toMatchObject({ hidden: ["none"] });
+    await userEvent.click(await screen.findByRole("button", { name: "Show Priority 4 (none) (1)" }));
+    expect(await screen.findByRole("region", { name: "Priority 4 (none)" })).toBeInTheDocument();
+  });
+
+  it("refuses a drop on Overdue", async () => {
+    localStorage.setItem("praxis.view.today", JSON.stringify({ layout: "board", board: "date" }));
+    const late = task({ id: "L", content: "Send the form", project_id: "HOME", due_date: "2026-12-01" });
+    const { calls } = fakeApi({ ...routes, "GET /api/v1/views/today": { day, overdue: [late], today: [call], completed: [] } });
+    renderAt("/today");
+    await screen.findByRole("region", { name: "Overdue" });
+    fakeLayout();
+    const list = screen.getAllByRole("listitem").find((li) => li.textContent?.includes("Call the bank"))!;
+    await drag(list, { x: 100, y: 300 });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(writes(calls)).toEqual([]);
+    expect(cards("Overdue")).toHaveLength(1);
+  });
+
+  it("shows the tasks of a label as a board by label", async () => {
+    localStorage.setItem("praxis.view.label:phone", JSON.stringify({ layout: "board", board: "label" }));
+    const tagged = task({ id: "C", content: "Call the bank", project_id: "HOME", labels: ["home", "phone"] });
+    fakeApi({ ...routes, "GET /api/v1/views/filter": [{ query: "@phone", tasks: [tagged] }] });
+    renderAt("/labels/phone");
+    await screen.findByRole("region", { name: "@phone" });
+    expect(cards("@phone")).toHaveLength(1);
+    expect(cards("@home")).toHaveLength(1);
+    expect(cards("No label")).toHaveLength(0);
   });
 });
