@@ -45,6 +45,7 @@ Protocol.
   drag and drop, columns can be hidden.
 - A calendar by day, week or month: drag tasks to plan them, stretch them to set their duration,
   next to the appointments of your other agendas (iCal links, Exchange).
+- iCal feeds, to see the tasks of a project or a filter in any calendar app.
 - Comments in Markdown on tasks and projects, with attached files.
 - A short reference on each task (`T-42`), to find it or name it to Claude.
 - Bulk actions on several tasks at once, with undo.

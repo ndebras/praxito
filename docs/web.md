@@ -104,6 +104,21 @@ its last copy shows with a warning; a refused Exchange password is tried again a
 hour only, so that the account is not locked. In an ICS link, tasks coming back through a
 subscription to Praxito's own feed are left out.
 
+### iCal feeds: tasks in another calendar app
+
+**Settings**, **iCal feeds** (PLA-08) creates a secret link for a project, a saved filter or every
+task; subscribe to it in Outlook, Google Calendar or a phone. Each feed chooses whether the
+tasks without a time are in it, as whole days.
+
+- The feed (`GET /ical/<token>.ics`, `src/praxis/ical.py`) holds the open tasks with a date,
+  overdue ones included, up to a year ahead, and the later dates of recurring tasks. A task
+  without a duration lasts 30 minutes. Each event links to its task.
+- Whoever has the link reads these tasks without signing in, and nothing else. Deleting the
+  feed cuts the link at once. The database keeps the hash of its token and the token
+  encrypted. The web server's access log contains the links: keep it private.
+- The calendar app decides how often it reads the feed: often every few hours. **Last
+  read** shows when it did.
+
 ## Filters, labels and search
 
 The sidebar lists saved filters (with "Add filter") and labels. A filter page

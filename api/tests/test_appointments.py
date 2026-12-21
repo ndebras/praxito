@@ -237,7 +237,7 @@ def test_an_api_token_cannot_see_nor_change_the_agendas(client: TestClient, serv
 
 def test_an_agenda_sealed_with_another_secret_is_locked(client: TestClient, server: Server) -> None:
     client.post("/api/v1/settings/agendas", json=ICS)
-    client.app.state.agendas = Agendas("another secret")  # type: ignore[attr-defined]
+    client.app.state.agendas = Agendas(Vault("another secret"))  # type: ignore[attr-defined]
     assert client.get("/api/v1/settings/agendas").json()[0]["status"] == "locked"
     body = client.get("/api/v1/appointments", params=WEEK).json()
     assert body == {"configured": True, "failed": ["mail.example.com"], "appointments": []}
