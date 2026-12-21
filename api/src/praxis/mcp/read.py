@@ -132,7 +132,9 @@ def find_tasks(
     return answer(f"{len(found)} task(s) found, {len(page)} shown.{more}", data)
 
 
-def get_task(task_id: Annotated[str, Field(description="Task id")]) -> CallToolResult:
+def get_task(
+    task_id: Annotated[str, Field(description="Task id or short reference (T-42)")],
+) -> CallToolResult:
     """One task with all its fields, its direct sub-tasks and its comments."""
     with transaction(oauth.SCOPE_READ) as (session, actor):
         zone = views.user_zone(session, actor)
@@ -357,11 +359,12 @@ def get_activity(
     with transaction(oauth.SCOPE_READ) as (session, actor):
         zone = views.user_zone(session, actor)
         since = _start_of(views.today(session, actor) - timedelta(days=days - 1), zone)
+        named = tasks.find_task(session, actor, task) if task else None
         found = activity.list_events(
             session,
             actor,
             object_type=type,
-            object_id=task,
+            object_id=named.id if named else task,
             origin=origin,
             since=since,
             limit=10_000,

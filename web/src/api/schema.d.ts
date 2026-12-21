@@ -1780,6 +1780,11 @@ export interface components {
         TaskOut: {
             /** Id */
             id: string;
+            /**
+             * Ref
+             * @description Short reference (T-42), accepted wherever a task id is
+             */
+            ref: string;
             /** Content */
             content: string;
             /** Description */

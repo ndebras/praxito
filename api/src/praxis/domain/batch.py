@@ -27,9 +27,9 @@ def _state(task: Task) -> dict[str, Any]:
     return {**fields, "labels": [label.name for label in task.labels]}
 
 
-def _depth(session: Session, operation: Operation) -> int:
+def _depth(session: Session, actor: Actor, operation: Operation) -> int:
     depth = 0
-    task = session.get(Task, operation.task_id)
+    task = tasks.find_task(session, actor, operation.task_id)
     while task is not None and task.parent_id is not None:
         depth += 1
         task = session.get(Task, task.parent_id)
@@ -69,8 +69,9 @@ def run(session: Session, actor: Actor, operations: Iterable[Operation]) -> list
     """
     undo: list[Operation] = []
     deleted: set[str] = set()
-    for operation in sorted(operations, key=lambda o: _depth(session, o)):
-        task_id = operation.task_id
+    for operation in sorted(operations, key=lambda o: _depth(session, actor, o)):
+        found = tasks.find_task(session, actor, operation.task_id)
+        task_id = found.id if found else operation.task_id
         if operation.action == "update":
             undo += _update(session, actor, operation)
         elif operation.action == "complete":

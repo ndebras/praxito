@@ -19,7 +19,7 @@ test("moves cards between the columns of a board, and completes one", async ({ p
   await page.getByRole("switch", { name: "Show completed tasks" }).click();
 
   const cards = (column: string) => page.getByRole("list", { name: `${column} tasks`, exact: true }).getByRole("listitem");
-  await expect(cards("To do")).toHaveText(["Write", "Review"]);
+  await expect(cards("To do")).toHaveText([/^WriteT-\d+$/, /^ReviewT-\d+$/]);
   const drag = async (card: string, column: string) => {
     const from = (await page.getByRole("listitem").filter({ hasText: card }).boundingBox())!;
     const to = (await page.getByRole("region", { name: column, exact: true }).boundingBox())!;
@@ -32,14 +32,14 @@ test("moves cards between the columns of a board, and completes one", async ({ p
 
   await drag("Write", "Doing");
   await expect(page.getByText("Task moved")).toBeVisible();
-  await expect(cards("Doing")).toHaveText(["Write"]);
+  await expect(cards("Doing")).toHaveText([/^WriteT-\d+$/]);
   await drag("Review", "Completed");
   await expect(page.getByText("Task completed")).toBeVisible();
-  await expect(cards("Completed")).toHaveText(["Review"]);
+  await expect(cards("Completed")).toHaveText([/^ReviewT-\d+$/]);
 
   // Saved: the board and the columns are the same after a reload.
   await page.reload();
-  await expect(cards("Doing")).toHaveText(["Write"]);
+  await expect(cards("Doing")).toHaveText([/^WriteT-\d+$/]);
   await expect(cards("To do")).toHaveCount(0);
 
   // With the keyboard: Space, arrow, Space.
@@ -49,7 +49,7 @@ test("moves cards between the columns of a board, and completes one", async ({ p
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByText("Write is over To do.")).toBeAttached();
   await page.keyboard.press("Space");
-  await expect(cards("To do")).toHaveText(["Write"]);
+  await expect(cards("To do")).toHaveText([/^WriteT-\d+$/]);
   await expect(cards("Doing")).toHaveCount(0);
 });
 

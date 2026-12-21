@@ -40,15 +40,15 @@ def _snapshot(comment: Comment) -> activity.Snapshot:
 
 def _check_target(
     session: Session, actor: Actor, task_id: str | None, project_id: str | None
-) -> None:
+) -> tuple[str | None, str | None]:
+    """The ids of the target: a task may be given by its short reference."""
     if (task_id is None) == (project_id is None):
         raise InvalidError(
             "a comment is on a task or on a project", field="task_id", expected="one of the two"
         )
     if task_id is not None:
-        tasks.get_task(session, actor, task_id)
-    if project_id is not None:
-        projects.get_project(session, actor, project_id)
+        return tasks.get_task(session, actor, task_id).id, None
+    return None, projects.get_project(session, actor, project_id or "").id
 
 
 def get_comment(
@@ -68,7 +68,7 @@ def list_comments(
     session: Session, actor: Actor, *, task_id: str | None = None, project_id: str | None = None
 ) -> list[Comment]:
     """Comments of a task, or of a project itself (not of its tasks)."""
-    _check_target(session, actor, task_id, project_id)
+    task_id, project_id = _check_target(session, actor, task_id, project_id)
     query = select(Comment).where(
         Comment.owner_id == actor.user_id,
         Comment.deleted_at.is_(None),
@@ -97,7 +97,7 @@ def add_comment(
     attachment_ids: Sequence[str] = (),
 ) -> Comment:
     """The text may be empty when the comment carries files."""
-    _check_target(session, actor, task_id, project_id)
+    task_id, project_id = _check_target(session, actor, task_id, project_id)
     files = attachments.take(session, actor, attachment_ids)
     now = utcnow()
     comment = Comment(

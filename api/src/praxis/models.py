@@ -13,6 +13,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Connection,
     Date,
     ForeignKey,
     Index,
@@ -22,7 +23,9 @@ from sqlalchemy import (
     Text,
     Time,
     UniqueConstraint,
+    event,
     text,
+    update,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -45,6 +48,8 @@ class User(IdMixin, TimestampMixin, Base):
 
     github_id: Mapped[int] = mapped_column(Integer, unique=True)
     github_login: Mapped[str] = mapped_column(String(100))
+    # Number of the user's latest task; only grows, so that no number is given twice.
+    last_task_number: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     settings: Mapped["UserSettings"] = relationship(
         back_populates="user", cascade="all, delete-orphan"
@@ -163,9 +168,12 @@ class Task(IdMixin, TimestampMixin, Base):
             "recurrence_rule IS NULL OR due_date IS NOT NULL", name="recurrence_needs_date"
         ),
         Index("ix_tasks_owner_due_date", "owner_id", "due_date"),
+        Index("ix_tasks_owner_number", "owner_id", "number", unique=True),
     )
 
     owner_id: Mapped[str] = owner_fk()
+    # The user's short name for the task, shown as T-42; given by `_number_task`.
+    number: Mapped[int] = mapped_column(Integer, server_default="0")
     project_id: Mapped[str] = mapped_column(
         String(ID_LENGTH), ForeignKey("projects.id", ondelete="CASCADE"), index=True
     )
@@ -203,6 +211,20 @@ class Task(IdMixin, TimestampMixin, Base):
     deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
     labels: Mapped[list[Label]] = relationship(secondary=task_labels, lazy="selectin")
+
+    @property
+    def ref(self) -> str:
+        return f"T-{self.number}"
+
+
+@event.listens_for(Task, "before_insert")
+def _number_task(_mapper: Any, connection: Connection, task: Task) -> None:
+    task.number = connection.execute(
+        update(User)
+        .where(User.id == task.owner_id)
+        .values(last_task_number=User.last_task_number + 1, updated_at=User.updated_at)
+        .returning(User.last_task_number)
+    ).scalar_one()
 
 
 class Comment(IdMixin, TimestampMixin, Base):

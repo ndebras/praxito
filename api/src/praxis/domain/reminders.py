@@ -44,8 +44,8 @@ def fire_moment(reminder: Reminder, task: Task, zone: ZoneInfo) -> datetime | No
 
 
 def list_reminders(session: Session, actor: Actor, task_id: str) -> list[Reminder]:
-    tasks.get_task(session, actor, task_id)
-    query = select(Reminder).where(Reminder.owner_id == actor.user_id, Reminder.task_id == task_id)
+    task = tasks.get_task(session, actor, task_id)
+    query = select(Reminder).where(Reminder.owner_id == actor.user_id, Reminder.task_id == task.id)
     return list(session.scalars(query.order_by(Reminder.created_at, Reminder.id)))
 
 

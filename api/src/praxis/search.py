@@ -78,11 +78,28 @@ def match_query(words: str) -> str | None:
     return " ".join(f'"{word}"*' for word in found) or None
 
 
+_REF = re.compile(r"\s*t-?(\d{1,9})\s*", re.IGNORECASE)
+
+
+def _numbered(words: str) -> ColumnElement[bool] | None:
+    """The task a short reference (T-42) names, when the search is nothing else."""
+    found = _REF.fullmatch(words)
+    return Task.number == int(found[1]) if found else None
+
+
 def matches(session: Session, words: str) -> ColumnElement[bool]:
-    """A condition on Task: the title and description, or one comment, hold every word."""
+    """A condition on Task: the title and description, or one comment, hold every word; or
+    the words are its short reference."""
     query = match_query(words)
+    numbered = _numbered(words)
+    if numbered is not None:
+        return numbered | _holds(session, words, query or "")
     if query is None:
         return literal_column("1") == literal_column("1")
+    return _holds(session, words, query)
+
+
+def _holds(session: Session, words: str, query: str) -> ColumnElement[bool]:
     if session.get_bind().dialect.name != "sqlite":  # pragma: no cover
         pattern = f"%{words.strip().lower()}%"
         return func.lower(Task.content).like(pattern) | func.lower(Task.description).like(pattern)
@@ -100,8 +117,8 @@ def matches(session: Session, words: str) -> ColumnElement[bool]:
 
 
 def search_tasks(session: Session, owner_id: str, words: str, *, limit: int = 50) -> list[Task]:
-    """Tasks (open or completed, not deleted) holding every word, best match first,
-    then those with a comment that holds them."""
+    """Tasks (open or completed, not deleted): the one whose short reference it is, then
+    those holding every word, best match first, then those with a comment that does."""
     query = match_query(words)
     if query is None:
         return []
@@ -116,6 +133,13 @@ def search_tasks(session: Session, owner_id: str, words: str, *, limit: int = 50
     ids = [
         row[0] for row in session.execute(ranked, {"q": query, "owner": owner_id, "limit": limit})
     ]
+    numbered = _numbered(words)
+    if numbered is not None:
+        named = select(Task.id).where(
+            Task.owner_id == owner_id, Task.deleted_at.is_(None), numbered
+        )
+        first = list(session.scalars(named))
+        ids = (first + [i for i in ids if i not in first])[:limit]
     if len(ids) < limit:
         others = (
             select(Task.id)

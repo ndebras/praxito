@@ -4,6 +4,7 @@ import {
   Alert,
   Autocomplete,
   Box,
+  Button,
   CircularProgress,
   Drawer,
   IconButton,
@@ -44,6 +45,21 @@ export function useOpenTask(): [string | null, (id: string | null) => void] {
       return next;
     });
   return [params.get("task"), open];
+}
+
+/** The short reference of the task (T-42); a click copies it. */
+function CopyRef({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    await navigator.clipboard.writeText(value);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+  return (
+    <Button size="small" color="inherit" onClick={() => void copy()} title="Copy the reference" sx={{ ml: 0.5, minWidth: 0, typography: "caption", color: "text.secondary" }}>
+      {copied ? "Copied" : value}
+    </Button>
+  );
 }
 
 /** A text field saved when it loses focus, if it changed. */
@@ -215,9 +231,11 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
   return (
     <Stack spacing={2.5} sx={{ p: 2 }}>
       <Stack direction="row" sx={{ alignItems: "center" }}>
-        <Typography variant="h6" component="h2" sx={{ flexGrow: 1 }}>
+        <Typography variant="h6" component="h2">
           Task
         </Typography>
+        <CopyRef value={task.ref} />
+        <Box sx={{ flexGrow: 1 }} />
         {update.isPending && <CircularProgress size={18} aria-label="Saving" sx={{ mr: 1 }} />}
         <IconButton aria-label="Delete task" onClick={() => remove(task, onClose)}>
           <DeleteOutlineIcon />

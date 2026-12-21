@@ -23,7 +23,9 @@ To add tasks, call add_tasks at once with quick add sentences ("Call Bob tomorro
 15:00 #Work p1 @phone"): projects, labels, dates and priorities are understood there,
 so no other call is needed first. For questions about the agenda, start with
 get_overview. Dates are in the user's time zone (Europe/Brussels by default); weeks
-start on Monday. Priorities go from p1 (most urgent) to p4 (none)."""
+start on Monday. Priorities go from p1 (most urgent) to p4 (none). Each task has a short
+reference such as T-42, shown in the app: use it to name tasks to the user; it is accepted
+wherever a task id is."""
 
 
 def build_server(settings: Settings, provider: oauth.PraxisOAuthProvider | None) -> MCPServer:

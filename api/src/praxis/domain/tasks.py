@@ -4,6 +4,7 @@ Completing a recurring task moves it to its next date instead of closing it (PLA
 see `praxis.recurrence` for how that date is found.
 """
 
+import re
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
@@ -41,9 +42,28 @@ FIELDS = {
 }
 
 
-def get_task(session: Session, actor: Actor, task_id: str) -> Task:
+REF = re.compile(r"T-?(\d{1,9})", re.IGNORECASE)
+
+
+def ref_number(text: str) -> int | None:
+    """The number of a short reference (T-42, t42), None for anything else."""
+    found = REF.fullmatch(text.strip())
+    return int(found[1]) if found else None
+
+
+def find_task(session: Session, actor: Actor, task_id: str) -> Task | None:
+    """The user's task with this id or short reference, in the trash or not."""
+    number = ref_number(task_id)
+    if number is not None:
+        query = select(Task).where(Task.owner_id == actor.user_id, Task.number == number)
+        return session.scalars(query).one_or_none()
     task = session.get(Task, task_id)
-    if task is None or task.owner_id != actor.user_id or task.deleted_at is not None:
+    return task if task is not None and task.owner_id == actor.user_id else None
+
+
+def get_task(session: Session, actor: Actor, task_id: str) -> Task:
+    task = find_task(session, actor, task_id)
+    if task is None or task.deleted_at is not None:
         raise NotFoundError(f"task {task_id} not found", field="task_id")
     return task
 
@@ -175,6 +195,7 @@ def _apply(session: Session, actor: Actor, task: Task, fields: dict[str, Any]) -
         fields["section_id"] = None
     if fields.get("parent_id") is not None:
         parent = _check_parent(session, actor, task if task.id else None, fields["parent_id"])
+        fields["parent_id"] = parent.id  # maybe given as a short reference
         fields["project_id"] = parent.project_id
         fields["section_id"] = parent.section_id
     if fields.get("recurrence_rule") is not None:
@@ -334,8 +355,8 @@ def restore_task(session: Session, actor: Actor, task_id: str) -> Task:
 
     A task whose parent is still in the trash comes back at the top of its project.
     """
-    task = session.get(Task, task_id)
-    if task is None or task.owner_id != actor.user_id or task.deleted_at is None:
+    task = find_task(session, actor, task_id)
+    if task is None or task.deleted_at is None:
         raise NotFoundError(f"task {task_id} not found in the trash", field="task_id")
     batch = task.deleted_at
     restored = [task]

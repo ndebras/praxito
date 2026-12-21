@@ -24,12 +24,12 @@ test("reorders and nests tasks by drag and drop", async ({ page, isMobile }) => 
 
   await page.goto(`/projects/${project.id}`);
   const list = page.getByRole("list", { name: `${project.name} tasks` });
-  await expect(list.getByRole("listitem")).toHaveText(["First", "Second"]);
+  await expect(list.getByRole("listitem")).toHaveText([/^FirstT-\d+$/, /^SecondT-\d+$/]);
   const rowHeight = (await list.getByRole("listitem").first().boundingBox())!.height;
 
   // Second above First.
   await drag(page, list.getByLabel("Move Second"), 0, -rowHeight);
-  await expect(list.getByRole("listitem")).toHaveText(["Second", "First"]);
+  await expect(list.getByRole("listitem")).toHaveText([/^SecondT-\d+$/, /^FirstT-\d+$/]);
 
   // First to the right: a sub-task of Second.
   await drag(page, list.getByLabel("Move First"), 40, 0);

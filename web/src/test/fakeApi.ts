@@ -50,6 +50,7 @@ export function project(fields: Record<string, unknown>) {
 export function task(fields: Record<string, unknown>) {
   return {
     id: "T",
+    ref: "T-1",
     content: "Task",
     description: "",
     project_id: "INBOX",

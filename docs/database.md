@@ -40,6 +40,10 @@ that old migrations never import application code. The test suite checks that th
 migrations match the models and that they downgrade cleanly; `praxis-deploy` applies them
 on the VPS after backing up the database, and rolls back on failure.
 
+`tasks.number` is the number of the short reference (`T-42`), unique for a user. It comes
+from `users.last_task_number`, which only grows, so that a deleted task's number is not
+given again.
+
 Files attached to comments are not in the database: `attachments` holds their name, type and
 size, and their content is in the `attachments` folder next to the database file, under
 the attachment's id. A file never changes once written. The worker deletes, every 6 hours,
