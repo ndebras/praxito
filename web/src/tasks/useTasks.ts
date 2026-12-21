@@ -1,12 +1,17 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap, type Task } from "../api/client";
 
+/** What a calendar shows: every task, one project or the tasks a filter finds. */
+export type CalendarSource = { projectId?: string; query?: string };
+type CalendarRequest = CalendarSource & { start: string; days: number; completed: boolean };
+
 /** Every query showing tasks starts with "tasks", so one invalidation refreshes them all. */
 export const taskKeys = {
   all: ["tasks"] as const,
   inbox: (completed = false) => ["tasks", "inbox", completed] as const,
   today: (completed = false) => ["tasks", "today", completed] as const,
   upcoming: (start: string, days: number) => ["tasks", "upcoming", start, days] as const,
+  calendar: (request: CalendarRequest) => ["tasks", "calendar", request] as const,
   project: (id: string, completed = false) => ["tasks", "project", id, completed] as const,
   detail: (id: string) => ["tasks", "detail", id] as const,
   trash: ["tasks", "trash"] as const,
@@ -18,6 +23,8 @@ export const fetchToday = (completed = false) =>
   unwrap(api.GET("/api/v1/views/today", { params: { query: { include_completed: completed } } }));
 export const fetchUpcoming = (start: string, days: number) =>
   unwrap(api.GET("/api/v1/views/upcoming", { params: { query: { start, days } } }));
+export const fetchCalendar = ({ start, days, projectId, query, completed }: CalendarRequest) =>
+  unwrap(api.GET("/api/v1/views/calendar", { params: { query: { start, days, project_id: projectId, query, include_completed: completed } } }));
 export const fetchProjectTasks = (id: string, completed = false) =>
   unwrap(api.GET("/api/v1/projects/{project_id}/tasks", { params: { path: { project_id: id }, query: { include_completed: completed } } }));
 

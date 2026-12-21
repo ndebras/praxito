@@ -57,8 +57,23 @@ requests, and `unwrap()` turns an error answer into an `ApiError` carrying the A
   layout. The choice is kept per view in `localStorage` (`praxis.view.<view>`); Upcoming offers the
   layout and the filters, saved filters and labels the layout only. In manual order without filters, sections and drag and drop stay; any
   other choice shows flat grouped lists (`src/views/viewOptions.ts`).
-- Shortcuts (VUE-10, `src/app/Shortcuts.tsx`): **Q** quick add, **G** then **I**, **T**
-  or **U** to go to the Inbox, Today or Upcoming, **Ctrl+Z** undo, **?** lists them all.
+- Shortcuts (VUE-10, `src/app/Shortcuts.tsx`): **Q** quick add, **G** then **I**, **T**,
+  **U** or **C** to go to the Inbox, Today, Upcoming or the Calendar, **Ctrl+Z** undo, **?** lists them all.
+
+## Calendar
+
+- **Calendar** (`/calendar`, shortcut **G** then **C**, VUE-02) shows every task with a date;
+  the **Calendar** layout of the view bar does the same for a project, the Inbox (kept on
+  the server, as the board is), a saved filter or a label (kept in the browser).
+- **Day**, **Week** (three days on phones) and **Month**, in the user's time zone, weeks from
+  Monday. A click on a day's name opens that day; a click on a task opens its panel.
+- A task without a time is at the top of its day; one without a duration takes 30 minutes.
+- A recurring task shows on its due date; its next dates are faded, with a repeat icon.
+- **Color** (VUE-06): by priority, project or first label. The filters and **Show completed**
+  work as in the other views.
+
+Code: `src/calendar/`, with FullCalendar 7 (MIT). It loads only when a calendar is shown
+(`LazyCalendar`), in a file of its own. The API places the tasks (`GET /api/v1/views/calendar`).
 
 ## Filters, labels and search
 

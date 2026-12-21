@@ -9,6 +9,10 @@ export type GroupKey = "none" | "date" | "deadline" | "priority" | "project" | "
 /** What the columns of a board stand for; a project board has its sections. */
 export type BoardKey = "priority" | "date" | "label";
 
+/** What the color of a calendar block stands for, and the period it shows. */
+export type ColorKey = "priority" | "project" | "label";
+export type CalendarSpan = "day" | "week" | "month";
+
 /** Display settings of one view (VUE-06, VUE-07), kept in this browser. */
 export type ViewOptions = {
   sort: SortKey;
@@ -16,15 +20,17 @@ export type ViewOptions = {
   priority: number | null;
   label: string | null;
   showCompleted: boolean;
-  /** List or board; projects and the Inbox keep it on the server instead. */
+  /** List, board or calendar; projects and the Inbox keep it on the server instead. */
   layout: ViewStyle;
   /** Null: the view's own default. */
   board: BoardKey | null;
   /** Ids of the hidden columns of the board. */
   hidden: string[];
+  color: ColorKey;
+  span: CalendarSpan;
 };
 
-export const DEFAULT_OPTIONS: ViewOptions = { sort: "manual", group: "none", priority: null, label: null, showCompleted: false, layout: "list", board: null, hidden: [] };
+export const DEFAULT_OPTIONS: ViewOptions = { sort: "manual", group: "none", priority: null, label: null, showCompleted: false, layout: "list", board: null, hidden: [], color: "priority", span: "week" };
 
 export const SORT_LABELS: Record<SortKey, string> = {
   manual: "Manual",
@@ -46,6 +52,8 @@ export const GROUP_LABELS: Record<GroupKey, string> = {
 };
 
 export const BOARD_LABELS: Record<BoardKey, string> = { priority: "Priority", date: "Date", label: "Label" };
+
+export const COLOR_LABELS: Record<ColorKey, string> = { priority: "Priority", project: "Project", label: "Label" };
 
 const STORAGE_PREFIX = "praxis.view.";
 

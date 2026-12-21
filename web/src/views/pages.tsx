@@ -5,6 +5,7 @@ import { useParams } from "react-router";
 import { api, unwrap, type Project, type Task } from "../api/client";
 import { useProjects, useSetViewStyle } from "../app/projects";
 import { useMe } from "../app/session";
+import { LazyCalendar } from "../calendar/LazyCalendar";
 import { GroupBoard } from "../board/GroupBoard";
 import { ProjectBoard } from "../board/ProjectBoard";
 import { ProjectComments } from "../comments/ProjectComments";
@@ -102,17 +103,20 @@ function CompletedTasks({ tasks, today, projects }: { tasks: Task[]; today: stri
 }
 
 const isBoard = (project?: Project) => project?.view_style === "board";
+const isCalendar = (project?: Project) => project?.view_style === "calendar";
 
 /** The view bar of the Inbox or a project; a board has its own columns, so no grouping. */
 function ProjectViewBar({ project, options, onChange }: { project?: Project; options: ViewOptions; onChange: (change: Partial<ViewOptions>) => void }) {
   const setViewStyle = useSetViewStyle();
   const board = isBoard(project);
+  const calendar = isCalendar(project);
   return (
     <ViewBar
       options={options}
       onChange={onChange}
-      fields={board ? ["sort", "completed", "filter"] : undefined}
-      layout={board ? "board" : "list"}
+      fields={calendar ? ["completed", "filter", "color"] : board ? ["sort", "completed", "filter"] : undefined}
+      calendar
+      layout={calendar ? "calendar" : board ? "board" : "list"}
       onLayout={(viewStyle) => project && setViewStyle.mutate({ project, viewStyle })}
     />
   );
@@ -144,16 +148,20 @@ export function InboxPage() {
   const today = useToday();
   const inbox = useProjects().data?.find((p) => p.is_inbox);
   const [options, setOptions] = useViewOptions("inbox");
-  const query = useQuery({ queryKey: taskKeys.inbox(options.showCompleted), queryFn: () => fetchInbox(options.showCompleted) });
+  const query = useQuery({ queryKey: taskKeys.inbox(options.showCompleted), queryFn: () => fetchInbox(options.showCompleted), enabled: !isCalendar(inbox) });
   return (
     <>
       <PageTitle>Inbox</PageTitle>
       <ProjectViewBar project={inbox} options={options} onChange={setOptions} />
+      {inbox && isCalendar(inbox) ? (
+        <LazyCalendar key={inbox.id} label="Inbox calendar" source={{ projectId: inbox.id }} options={options} onChange={setOptions} />
+      ) : (
       <Loaded query={query}>
         {(tasks) =>
           inbox ? <ProjectView project={inbox} label="Inbox tasks" tasks={tasks} options={options} onChange={setOptions} today={today} empty="Your Inbox is empty." /> : null
         }
       </Loaded>
+      )}
     </>
   );
 }
@@ -321,7 +329,7 @@ export function ProjectPage() {
   const query = useQuery({
     queryKey: taskKeys.project(projectId, options.showCompleted),
     queryFn: () => fetchProjectTasks(projectId, options.showCompleted),
-    enabled: project !== undefined,
+    enabled: project !== undefined && !isCalendar(project),
   });
   if (projects.isSuccess && !project) return <PageTitle>Project not found</PageTitle>;
   if (!project) return null;
@@ -336,11 +344,27 @@ export function ProjectPage() {
         }
       >{project.name}</PageTitle>
       <ProjectViewBar project={project} options={options} onChange={setOptions} />
+      {isCalendar(project) ? (
+        <LazyCalendar key={project.id} label={`${project.name} calendar`} source={{ projectId: project.id }} options={options} onChange={setOptions} />
+      ) : (
       <Loaded query={query}>
         {(tasks) => (
           <ProjectView project={project} label={`${project.name} tasks`} tasks={tasks} options={options} onChange={setOptions} today={today} empty="No open tasks in this project." />
         )}
       </Loaded>
+      )}
+    </>
+  );
+}
+
+/** Every task with a date on one calendar (VUE-02). */
+export function CalendarPage() {
+  const [options, setOptions] = useViewOptions("calendar");
+  return (
+    <>
+      <PageTitle>Calendar</PageTitle>
+      <ViewBar options={options} onChange={setOptions} fields={["completed", "filter", "color"]} />
+      <LazyCalendar label="All tasks" options={options} onChange={setOptions} />
     </>
   );
 }

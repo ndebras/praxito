@@ -1,0 +1,48 @@
+/* FullCalendar in the app's colors: the variables of the MUI theme follow light and dark. */
+.praxis-calendar {
+  --fc-classic-background: var(--mui-palette-background-default);
+  --fc-classic-foreground: var(--mui-palette-text-primary);
+  --fc-classic-muted-foreground: var(--mui-palette-text-secondary);
+  --fc-classic-faint-foreground: var(--mui-palette-text-disabled);
+  --fc-classic-border: var(--mui-palette-divider);
+  --fc-classic-strong-border: var(--mui-palette-divider);
+  --fc-classic-faint: var(--mui-palette-action-hover);
+  --fc-classic-muted: var(--mui-palette-action-hover);
+  --fc-classic-strong: var(--mui-palette-action-selected);
+  --fc-classic-primary: var(--mui-palette-primary-main);
+  --fc-classic-now: var(--mui-palette-error-main);
+  --fc-classic-today: color-mix(in srgb, var(--mui-palette-primary-main) 8%, transparent);
+  --fc-classic-event: color-mix(in srgb, var(--mui-palette-text-primary) 9%, var(--mui-palette-background-default));
+  --fc-classic-event-contrast: var(--mui-palette-text-primary);
+  font-family: inherit;
+}
+
+.praxis-block {
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  padding-left: 4px;
+  border-left: 4px solid;
+  border-radius: 2px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.praxis-block-line {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.praxis-block-time {
+  margin-right: 4px;
+  color: var(--mui-palette-text-secondary);
+}
+
+.praxis-block-done {
+  text-decoration: line-through;
+}
+
+/* A date the task has not reached yet: there, but not a block to act on. */
+.praxis-projected {
+  opacity: 0.55;
+}

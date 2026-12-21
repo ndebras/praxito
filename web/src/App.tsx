@@ -11,7 +11,7 @@ import { bootStep } from "./app/boot";
 import { useMe } from "./app/session";
 import { theme } from "./app/theme";
 import { TaskActionsProvider } from "./tasks/TaskActions";
-import { InboxPage, ProjectPage, TodayPage, UpcomingPage } from "./views/pages";
+import { CalendarPage, InboxPage, ProjectPage, TodayPage, UpcomingPage } from "./views/pages";
 import { SettingsPage } from "./settings/SettingsPage";
 import { TrashPage } from "./views/TrashPage";
 
@@ -61,6 +61,7 @@ export function AppRoutes() {
         <Route path="inbox" element={<InboxPage />} />
         <Route path="today" element={<TodayPage />} />
         <Route path="upcoming" element={<UpcomingPage />} />
+        <Route path="calendar" element={<CalendarPage />} />
         <Route path="projects/:projectId" element={<ProjectPage />} />
         <Route path="filters/:filterId" element={<FilterPage />} />
         <Route path="labels/:labelName" element={<LabelPage />} />

@@ -152,3 +152,30 @@ def next_due_date(
         return next_occurrence(rule, start=done_on, after=done_on, until=until)
     after = max(due, done_on - timedelta(days=1))
     return next_occurrence(rule, start=start, after=after, until=until)
+
+
+def future_dates(
+    rule: str,
+    *,
+    start: date,
+    due: date,
+    today: date,
+    last: date,
+    from_completion: bool,
+    until: date | None = None,
+) -> list[date]:
+    """The dates a task will move to after `due`, up to `last`, if it is done on time.
+
+    An overdue task counts as done today, as `next_due_date` does: missed dates are
+    skipped. From completion, the series restarts on the day the task is done.
+    """
+    if from_completion:
+        start = after = max(due, today)
+    else:
+        after = max(due, today - timedelta(days=1))
+    last = min(last, until) if until is not None else last
+    if last <= after:
+        return []
+    low = datetime.combine(after + timedelta(days=1), time())
+    found = series(rule, start).between(low, datetime.combine(last, time()), inc=True)
+    return [moment.date() for moment in found]

@@ -45,7 +45,7 @@ describe("App", () => {
     const nav = screen.getByRole("navigation", { name: "Main" });
     await within(nav).findByRole("link", { name: "Work" });
     const names = within(nav).getAllByRole("link").map((link) => link.textContent);
-    expect(names).toEqual(["Inbox", "Today", "Upcoming", "Search", "Work", "Home", "Garden", "Activity", "Trash", "Settings"]);
+    expect(names).toEqual(["Inbox", "Today", "Upcoming", "Calendar", "Search", "Work", "Home", "Garden", "Activity", "Trash", "Settings"]);
   });
 
   it("navigates to a project", async () => {
