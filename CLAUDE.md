@@ -1,7 +1,7 @@
 # Praxito
 
 Self-hosted personal task manager (Todoist Pro scope) driven from Claude through an
-MCP server. Specification: Nicolas's vault, `01_Projects/Praxito/Cahier des charges - Praxis`.
+MCP server.
 The app was renamed Praxito (displayed name); technical names still say `praxis`, see
 `README.md`. UI text, notifications and docs use Praxito.
 
@@ -14,8 +14,7 @@ The app was renamed Praxito (displayed name); technical names still say `praxis`
 - `docs/`: one document per subsystem, indexed in `README.md`. Update the matching document
   in the same pull request as the code it describes.
 
-Milestones of V1.0 and their state: `README.md`. Progress is also tracked in Nicolas's vault
-(`01_Projects/Praxito/_index.md` and `Plan de développement - Praxis`).
+Versions and their content: `README.md`.
 
 ## Conventions
 
@@ -36,10 +35,10 @@ End-to-end tests (Playwright): see the `e2e` job in `.github/workflows/ci.yml`; 
 ## Rules for Claude
 
 - Work only on branches and through pull requests. Never push to `main`, never create
-  or push tags: a `vX.Y.Z` tag deploys to production and is reserved to Nicolas.
+  or push tags: a `vX.Y.Z` tag deploys to production and is reserved to the owner.
 - Never read, print or decrypt secrets: `.env` files, keys, `deploy/secrets.*.env`
   in clear, `/etc/praxis/`, `~/.ssh/`, `~/.config/sops/`. `.claude/settings.json` enforces this.
-- A new runtime secret is added as a name in `deploy/secrets.example.env`; Nicolas sets
+- A new runtime secret is added as a name in `deploy/secrets.example.env`; the owner sets
   its value with `sops`.
 - Do not change `deploy/vps/` scripts without saying so in the PR description: they run
   as root on the VPS and are installed by hand.
@@ -48,4 +47,4 @@ End-to-end tests (Playwright): see the `e2e` job in `.github/workflows/ci.yml`; 
   parent). Rebase on `main` before adding one.
 - A REST API change also regenerates `web/src/api/schema.d.ts` (`npm run gen:api`).
 - Cloud sessions cannot reach the deployed dev app nor re-run GitHub Actions workflows:
-  checks against the deployed app are done by Nicolas.
+  checks against the deployed app are done by the owner.

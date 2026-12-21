@@ -1,6 +1,6 @@
 """Minimal Google Drive v3 client: just what the backups need, over httpx.
 
-Authentication is an OAuth refresh token of Nicolas's Google account with the
+Authentication is an OAuth refresh token of the owner's Google account with the
 `drive.file` scope, so the client only sees the folders and files it created.
 """
 

@@ -23,7 +23,6 @@ jobs:
     runs-on: ubuntu-24.04
     environment:
       name: production
-      url: ${{ vars.PROD_URL }}
     permissions:
       contents: read
       actions: read
@@ -58,8 +57,8 @@ jobs:
       - uses: ./.github/actions/deploy
         with:
           ssh-key: ${{ secrets.DEPLOY_SSH_KEY_PROD }}
-          host: ${{ vars.VPS_HOST }}
+          host: ${{ secrets.VPS_HOST }}
           port: ${{ vars.VPS_SSH_PORT || '22' }}
-          known-hosts: ${{ vars.VPS_KNOWN_HOSTS }}
+          known-hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
           sha: ${{ steps.commit.outputs.sha }}
           archive: dist/praxis-${{ steps.commit.outputs.sha }}.tar.gz

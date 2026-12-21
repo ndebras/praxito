@@ -20,7 +20,7 @@ from praxis.settings import Settings
 
 @pytest.fixture
 def actor(session: Session) -> Actor:
-    user = ensure_user(session, github_id=1036666, github_login="nicolas")
+    user = ensure_user(session, github_id=4242, github_login="octocat")
     return Actor(user_id=user.id, origin="web")
 
 

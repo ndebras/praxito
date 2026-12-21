@@ -40,7 +40,7 @@ Keys are generated once per environment:
 cd api && uv run praxis-vapid
 ```
 
-It prints `PRAXIS_VAPID_PUBLIC_KEY` and `PRAXIS_VAPID_PRIVATE_KEY`; Nicolas puts both in
+It prints `PRAXIS_VAPID_PUBLIC_KEY` and `PRAXIS_VAPID_PRIVATE_KEY`; put both in
 `deploy/secrets.<env>.env` with `sops`. Changing them later makes every device subscribe
 again. `PRAXIS_VAPID_SUBJECT` (a `mailto:` address or an `https:` URL, `PRAXIS_BASE_URL` by
 default) is sent to push services. Without the

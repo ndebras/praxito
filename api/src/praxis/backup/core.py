@@ -2,8 +2,8 @@
 
 `run_backup` takes a consistent online copy of the database (SQLite backup API,
 safe with WAL and a running app), checks it, compresses it with gzip and uploads
-it to `<backup_drive_folder>/<environment>/`. Backups are not encrypted (decided by
-Nicolas). Then backups older than the retention period are deleted from Drive; the
+it to `<backup_drive_folder>/<environment>/`. Backups are not encrypted.
+Then backups older than the retention period are deleted from Drive; the
 newest one is always kept, so a long outage never leaves the folder empty.
 """
 

@@ -55,7 +55,7 @@ def test_api_tokens(client: TestClient) -> None:
 
 
 def test_expired_tokens_stop_working(session: Session) -> None:
-    user = ensure_user(session, github_id=1036666, github_login="nicolas")
+    user = ensure_user(session, github_id=4242, github_login="octocat")
     actor = Actor(user_id=user.id, origin="web")
     token, secret = tokens.create_token(session, actor, "Short", days=1)
     assert tokens.authenticate(session, secret) is token
@@ -91,7 +91,7 @@ def test_sync(client: TestClient) -> None:
 
 
 def test_sync_ignores_events_of_unknown_kinds(session: Session) -> None:
-    user = ensure_user(session, github_id=1036666, github_login="nicolas")
+    user = ensure_user(session, github_id=4242, github_login="octocat")
     actor = Actor(user_id=user.id, origin="web")
     found = sync.changes(session, actor, (utcnow() - timedelta(days=1)).isoformat())
     assert found.tasks == [] and found.deleted == []

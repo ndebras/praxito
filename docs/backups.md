@@ -1,7 +1,8 @@
 # Backups
 
 Each environment's SQLite database is copied every night to the owner's Google Drive.
-Decided by Nicolas (2026-12-21): no rclone, **no encryption**, **10 days** of retention.
+No rclone and **10 days** of retention. Backups are not encrypted by Praxito: anyone with
+access to the Drive folder can read them.
 
 | | |
 | --- | --- |
@@ -21,7 +22,7 @@ on the VPS before each migration (kept 30 days): see [ci-cd.md](ci-cd.md).
 
 ## Google access
 
-- Google Cloud project **Praxis** (`praxis-518413`), Google Drive API enabled.
+- Your own Google Cloud project, with the Google Drive API enabled.
 - OAuth consent screen: external, **in production** (in "Testing", Google revokes refresh
   tokens after 7 days), one non-sensitive scope, `drive.file`, so no Google verification.
   Praxito only sees the folders and files it created. Home, privacy and terms pages:
@@ -36,7 +37,7 @@ On a computer with a browser (Python 3.10+, no dependency), with the client's JS
 downloaded from the Google Cloud console:
 
 ```sh
-python3 deploy/google-drive-authorize.py ~/Téléchargements/client_secret_XXXX.json
+python3 deploy/google-drive-authorize.py ~/Downloads/client_secret_XXXX.json
 ```
 
 Sign in with the Google account that receives the backups and allow access (Google may warn that the app is not

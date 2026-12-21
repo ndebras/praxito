@@ -97,7 +97,8 @@ for env in dev prod; do
   rm -rf "$tmp"
 done
 
-echo "== GitHub variables (Settings > Secrets and variables > Actions > Variables)"
+echo "== GitHub (Settings > Secrets and variables > Actions): VPS_HOST and VPS_KNOWN_HOSTS"
+echo "   are secrets, so that public logs mask them; VPS_SSH_PORT is a variable, only if not 22"
 port="$( (sshd -T 2>/dev/null || true) | awk '/^port /{print $2; exit}')"
 port="${port:-22}"
 host="${PRAXIS_VPS_HOST:-$(curl -4 -fsS --max-time 5 https://ifconfig.me 2>/dev/null || hostname -f)}"

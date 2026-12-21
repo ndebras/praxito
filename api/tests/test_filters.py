@@ -25,7 +25,7 @@ TODAY = date(2027, 1, 6)
 def actor(session: Session, monkeypatch: pytest.MonkeyPatch) -> Actor:
     monkeypatch.setattr(compiler, "utcnow", lambda: NOW)
     monkeypatch.setattr(views, "utcnow", lambda: NOW)
-    user = ensure_user(session, github_id=1036666, github_login="nicolas")
+    user = ensure_user(session, github_id=4242, github_login="octocat")
     return Actor(user_id=user.id, origin="web")
 
 

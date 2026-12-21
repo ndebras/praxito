@@ -1,8 +1,7 @@
 # SOPS encryption rules for the runtime secrets (see docs/secrets.md).
 # Each file is encrypted for two age recipients:
 #   - the environment key, kept only on the VPS (/etc/praxis/age-<env>.key);
-#   - Nicolas's admin key, kept on his workstations (~/.config/sops/age/keys.txt)
-#     and in his password manager, used to edit the files.
+#   - the owner's admin key (~/.config/sops/age/keys.txt), used to edit the files.
 # Public keys (age1...) printed by
 # deploy/vps/bootstrap.sh and by `age-keygen -y ~/.config/sops/age/keys.txt`.
 creation_rules:
