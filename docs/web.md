@@ -137,6 +137,14 @@ Delete in its menu; a label page (`/labels/:name`) runs the filter `@name`. `/se
 can then be saved. A query the API refuses is shown with the faulty part underlined in
 red and the cause below it (`QueryProblemText`). Code: `src/filters/`.
 
+## Productivity
+
+`/productivity` (sidebar, SUI-04) shows the tasks completed today, this week and over the last
+four weeks, by day (as a chart or a table), by week and by project. The API counts them in
+the activity log (`api/src/praxis/domain/productivity.py`): each completion of a recurring
+task counts, one that was undone does not, and a deleted task was still done. Code:
+`src/productivity/`; its charts are plain HTML in the colors of the theme.
+
 ## Activity
 
 `/activity` (sidebar, above Trash) has three tabs: Changes (the activity log by day,

@@ -5,6 +5,7 @@ import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
 import CircleIcon from "@mui/icons-material/Circle";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import FilterListIcon from "@mui/icons-material/FilterList";
+import InsightsIcon from "@mui/icons-material/Insights";
 import HistoryIcon from "@mui/icons-material/History";
 import InboxIcon from "@mui/icons-material/Inbox";
 import LabelOutlinedIcon from "@mui/icons-material/LabelOutlined";
@@ -153,6 +154,7 @@ function Sidebar() {
             No project yet.
           </Typography>
         )}
+        <NavItem to="/productivity" icon={<InsightsIcon fontSize="small" />} label="Productivity" />
         <NavItem to="/activity" icon={<HistoryIcon fontSize="small" />} label="Activity" />
         <NavItem to="/trash" icon={<DeleteOutlinedIcon fontSize="small" />} label="Trash" />
         <NavItem to="/settings" icon={<SettingsOutlinedIcon fontSize="small" />} label="Settings" />

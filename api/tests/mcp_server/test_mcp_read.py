@@ -78,7 +78,7 @@ def test_tools_are_listed_read_only(mcp: McpClient) -> None:
     assert {"find_tasks", "get_task", "find_projects", "find_labels"} <= names
     assert {"parse_quick_add", "get_completed", "get_overview"} <= names
     read = {"find_tasks", "get_task", "find_projects", "find_labels", "parse_quick_add"}
-    read |= {"get_completed", "get_overview"}
+    read |= {"get_completed", "get_overview", "get_productivity"}
     assert all(tool["annotations"]["readOnlyHint"] for tool in tools if tool["name"] in read)
     find = next(tool for tool in tools if tool["name"] == "find_tasks")
     assert "ctx" not in find["inputSchema"]["properties"]
@@ -187,6 +187,12 @@ def test_parse_quick_add(mcp: McpClient, data: dict[str, Any]) -> None:
     assert result["summary"] == "Understood as 'payer la facture OVH'."
     # Nothing is created.
     assert "payer la facture OVH" not in titles(mcp.call("find_tasks"))
+
+
+def test_get_productivity(mcp: McpClient, data: dict[str, Any]) -> None:
+    result = mcp.call("get_productivity", weeks=1)["data"]
+    assert len(result["weeks"]) == 1
+    assert sum(result["days"].values()) == result["weeks"][0]["count"]
 
 
 def test_get_completed(mcp: McpClient, data: dict[str, Any], session: Session) -> None:

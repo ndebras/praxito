@@ -284,7 +284,8 @@ def _advance(session: Session, actor: Actor, task: Task, reset_subtasks: bool) -
             if child.is_completed:
                 child.is_completed = False
                 child.completed_at = None
-                activity.record(actor, child, "reopened")
+                # Done all the same, unlike a sub-task the user reopens.
+                activity.record(actor, child, "reopened", after={"reset_by": task.id})
     return True
 
 

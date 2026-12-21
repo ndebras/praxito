@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider, useIsFetching } from "@tanstack/react
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { ActivityPage } from "./activity/ActivityPage";
+import { ProductivityPage } from "./productivity/ProductivityPage";
 import { Layout } from "./app/Layout";
 import { FilterPage, LabelPage, SearchPage } from "./filters/FilterPages";
 import { SignIn } from "./app/SignIn";
@@ -66,6 +67,7 @@ export function AppRoutes() {
         <Route path="filters/:filterId" element={<FilterPage />} />
         <Route path="labels/:labelName" element={<LabelPage />} />
         <Route path="search" element={<SearchPage />} />
+        <Route path="productivity" element={<ProductivityPage />} />
         <Route path="activity" element={<ActivityPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="trash" element={<TrashPage />} />
