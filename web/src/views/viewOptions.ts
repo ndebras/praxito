@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Project, Task } from "../api/client";
 import type { ViewStyle } from "../app/projects";
+import type { TableSort } from "../table/columns";
 import { dayLabel, shortDay } from "../tasks/format";
 
 export type SortKey = "manual" | "date" | "deadline" | "priority" | "name" | "created" | "project";
@@ -20,7 +21,7 @@ export type ViewOptions = {
   priority: number | null;
   label: string | null;
   showCompleted: boolean;
-  /** List, board or calendar; projects and the Inbox keep it on the server instead. */
+  /** List, board, table or calendar; projects and the Inbox keep it on the server instead. */
   layout: ViewStyle;
   /** Null: the view's own default. */
   board: BoardKey | null;
@@ -32,9 +33,11 @@ export type ViewOptions = {
   planning: boolean;
   /** The appointments of the external agenda. */
   appointments: boolean;
+  /** The column a table is sorted by; null: the order of the view. */
+  tableSort: TableSort | null;
 };
 
-export const DEFAULT_OPTIONS: ViewOptions = { sort: "manual", group: "none", priority: null, label: null, showCompleted: false, layout: "list", board: null, hidden: [], color: "priority", span: "week", planning: false, appointments: true };
+export const DEFAULT_OPTIONS: ViewOptions = { sort: "manual", group: "none", priority: null, label: null, showCompleted: false, layout: "list", board: null, hidden: [], color: "priority", span: "week", planning: false, appointments: true, tableSort: null };
 
 export const SORT_LABELS: Record<SortKey, string> = {
   manual: "Manual",

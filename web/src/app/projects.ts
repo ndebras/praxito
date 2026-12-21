@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap, type Project } from "../api/client";
 
-export type ViewStyle = "list" | "board" | "calendar";
+export type ViewStyle = "list" | "board" | "table" | "calendar";
 
 export function useProjects() {
   return useQuery({
@@ -10,7 +10,7 @@ export function useProjects() {
   });
 }
 
-/** Shows a project (or the Inbox) as a list, a board or a calendar, on every device. */
+/** Shows a project (or the Inbox) as a list, a board, a table or a calendar, on every device. */
 export function useSetViewStyle() {
   const client = useQueryClient();
   return useMutation({
