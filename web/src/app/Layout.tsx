@@ -37,6 +37,8 @@ import { projectColor } from "../projects/colors";
 import { ProjectDialog } from "../projects/ProjectDialog";
 import { isoToday } from "../tasks/format";
 import { QuickAdd, type QuickAddDefaults } from "../tasks/QuickAdd";
+import { BULK_BAR_HEIGHT, BulkBar } from "../selection/BulkBar";
+import { SelectionProvider, useSelection } from "../selection/selection";
 import { TaskDetail } from "../tasks/TaskDetail";
 import { projectTree, useProjects } from "./projects";
 import { signOut } from "./session";
@@ -166,6 +168,11 @@ function Sidebar() {
   );
 }
 
+/** Lets the page scroll past the bar of bulk actions. */
+function BulkBarSpace() {
+  return useSelection().active ? <Box sx={{ height: BULK_BAR_HEIGHT }} /> : null;
+}
+
 export function Layout({ me }: { me: Me }) {
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up("md"));
@@ -222,7 +229,11 @@ export function Layout({ me }: { me: Me }) {
       </Drawer>
       <Box component="main" sx={{ flexGrow: 1, minWidth: 0, p: { xs: 2, sm: 3 } }}>
         <Toolbar />
-        <Outlet />
+        <SelectionProvider>
+          <Outlet />
+          <BulkBarSpace />
+          <BulkBar today={isoToday(me.timezone)} />
+        </SelectionProvider>
         <TaskDetail />
       </Box>
       <Shortcuts />

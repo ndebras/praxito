@@ -4,6 +4,7 @@ import { Button, FormControlLabel, MenuItem, Select, Stack, Switch, ToggleButton
 import type { ReactNode } from "react";
 import type { ViewStyle } from "../app/projects";
 import { useLabels } from "../filters/filters";
+import { SelectButton } from "../selection/selection";
 import { BOARD_LABELS, DEFAULT_OPTIONS, GROUP_LABELS, SORT_LABELS, type BoardKey, type GroupKey, type SortKey, type ViewOptions } from "./viewOptions";
 
 type Field = "sort" | "group" | "filter" | "completed";
@@ -134,6 +135,7 @@ export function ViewBar({
           </Choice>
         </>
       )}
+      <SelectButton />
       {changed.length > 0 && (
         <Button size="small" sx={{ flexShrink: 0 }} onClick={() => onChange(Object.fromEntries(changed.map((key) => [key, DEFAULT_OPTIONS[key]])))}>
           Reset

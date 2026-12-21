@@ -358,6 +358,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Tasks
+         * @description Changes, completes, deletes… many tasks at once: all of them, or none on an error.
+         */
+        post: operations["change_tasks_api_v1_tasks_batch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{task_id}": {
         parameters: {
             query?: never;
@@ -1450,6 +1470,19 @@ export interface components {
              */
             deleted: components["schemas"]["Deleted"][];
         };
+        /** TaskBatch */
+        TaskBatch: {
+            /** Operations */
+            operations: components["schemas"]["TaskOperation"][];
+        };
+        /** TaskBatchOut */
+        TaskBatchOut: {
+            /**
+             * Undo
+             * @description Send them as `operations` to undo the batch
+             */
+            undo: components["schemas"]["TaskOperation"][];
+        };
         /** TaskIn */
         TaskIn: {
             /** Description */
@@ -1518,6 +1551,29 @@ export interface components {
              * @description Section for a top-level task; null takes it out of its section
              */
             section_id?: string | null;
+        };
+        /** TaskOperation */
+        TaskOperation: {
+            /** Task Id */
+            task_id: string;
+            /**
+             * Action
+             * @default update
+             * @enum {string}
+             */
+            action: "update" | "complete" | "reopen" | "delete" | "restore";
+            /** @description For `update`, as in PATCH /tasks/{task_id} */
+            changes?: components["schemas"]["TaskPatch"] | null;
+            /**
+             * Add Labels
+             * @description For `update`
+             */
+            add_labels?: string[];
+            /**
+             * Remove Labels
+             * @description For `update`
+             */
+            remove_labels?: string[];
         };
         /** TaskOut */
         TaskOut: {
@@ -2580,6 +2636,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_tasks_api_v1_tasks_batch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskBatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskBatchOut"];
                 };
             };
             /** @description Validation Error */

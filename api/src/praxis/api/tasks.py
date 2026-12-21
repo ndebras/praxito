@@ -3,7 +3,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from praxis.api.deps import CurrentActor, Db
 from praxis.api.schemas import TaskIn, TaskOut, TaskPatch, patch_fields
-from praxis.domain import tasks
+from praxis.domain import batch, tasks
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
@@ -29,6 +29,51 @@ def create_task(body: TaskIn, actor: CurrentActor, db: Db) -> TaskOut:
     task = tasks.create_task(db, actor, fields.pop("content"), **fields)
     db.commit()
     return TaskOut.of(task)
+
+
+class TaskOperation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    task_id: str
+    action: batch.Action = "update"
+    changes: TaskPatch | None = Field(
+        None, description="For `update`, as in PATCH /tasks/{task_id}"
+    )
+    add_labels: list[str] = Field(default_factory=list, description="For `update`")
+    remove_labels: list[str] = Field(default_factory=list, description="For `update`")
+
+
+class TaskBatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    operations: list[TaskOperation] = Field(min_length=1, max_length=1000)
+
+
+class TaskBatchOut(BaseModel):
+    undo: list[TaskOperation] = Field(description="Send them as `operations` to undo the batch")
+
+
+@router.post("/batch", response_model_exclude_unset=True)
+def change_tasks(body: TaskBatch, actor: CurrentActor, db: Db) -> TaskBatchOut:
+    """Changes, completes, deletes… many tasks at once: all of them, or none on an error."""
+    operations = [
+        batch.Operation(
+            task_id=o.task_id,
+            action=o.action,
+            changes=patch_fields(o.changes, nullable=NULLABLE) if o.changes else {},
+            add_labels=o.add_labels,
+            remove_labels=o.remove_labels,
+        )
+        for o in body.operations
+    ]
+    undo = batch.run(db, actor, operations)
+    db.commit()
+    # Only what each operation needs: a null in `changes` clears a field.
+    undone = [
+        {"task_id": o.task_id, "action": o.action, **({"changes": o.changes} if o.changes else {})}
+        for o in undo
+    ]
+    return TaskBatchOut.model_validate({"undo": undone})
 
 
 @router.get("/{task_id}")

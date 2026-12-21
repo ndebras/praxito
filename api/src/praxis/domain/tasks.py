@@ -68,6 +68,10 @@ def _descendants(session: Session, task: Task) -> list[Task]:
     return found
 
 
+def with_descendants(session: Session, task: Task) -> list[Task]:
+    return [task, *_descendants(session, task)]
+
+
 def _ancestors(session: Session, task: Task) -> list[Task]:
     found: list[Task] = []
     while task.parent_id is not None:

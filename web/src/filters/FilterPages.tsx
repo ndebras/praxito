@@ -25,6 +25,7 @@ import { api, unwrap } from "../api/client";
 import { useProjects } from "../app/projects";
 import { useMe } from "../app/session";
 import { isoToday } from "../tasks/format";
+import { SelectButton } from "../selection/selection";
 import { TaskList } from "../tasks/TaskList";
 import { FilterDialog, QUERY_HELP } from "./FilterDialog";
 import { FilterResults, FilterViewBar, useFilterOptions } from "./FilterResults";
@@ -134,7 +135,12 @@ function SearchResults({ words }: { words: string }) {
       </Typography>
     );
   }
-  return <TaskList label="Search results" tasks={found.data} today={today} projects={projects} />;
+  return (
+    <>
+      <SelectButton />
+      <TaskList label="Search results" tasks={found.data} today={today} projects={projects} />
+    </>
+  );
 }
 
 /** Full-text search (FIL-04) or a filter query typed on the spot (FIL-01). */
@@ -190,9 +196,12 @@ export function SearchPage() {
       {current && mode === "words" && <SearchResults words={current} />}
       {current && mode === "filter" && (
         <>
-          <Button size="small" onClick={() => setSaving(true)} sx={{ mb: 1 }}>
-            Save as a filter
-          </Button>
+          <Stack direction="row" spacing={1} sx={{ mb: 1 }}>
+            <Button size="small" onClick={() => setSaving(true)}>
+              Save as a filter
+            </Button>
+            <SelectButton />
+          </Stack>
           <FilterResults query={current} label="Filter results" />
           <FilterDialog open={saving} initialQuery={current} onClose={() => setSaving(false)} onSaved={(f) => navigate(`/filters/${f.id}`)} />
         </>

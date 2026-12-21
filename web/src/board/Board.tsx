@@ -23,6 +23,8 @@ import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import { Box, Button, IconButton, List, Menu, MenuItem, Paper, Stack, Typography } from "@mui/material";
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 import type { Project, Task } from "../api/client";
+import { BULK_BAR_HEIGHT } from "../selection/BulkBar";
+import { useSelection } from "../selection/selection";
 import { ROW_ACTIONS, TaskRowContent } from "../tasks/TaskList";
 import { boardKeyboardCoordinates, COLUMN } from "./keyboard";
 import { columnOf, moveCard, type BoardOrder } from "./order";
@@ -244,6 +246,8 @@ export function Board({
   /** Height in pixels of what the page shows between its view bar and the board. */
   above?: number;
 }) {
+  const selecting = useSelection().active;
+  const covered = above + (selecting ? BULK_BAR_HEIGHT : 0);
   const columns = all.filter((c) => !hidden?.ids.includes(c.id));
   const away = all.filter((c) => hidden?.ids.includes(c.id));
   const sensors = useSensors(
@@ -321,7 +325,7 @@ export function Board({
           gap: 2,
           alignItems: "flex-start",
           overflowX: "auto",
-          height: { xs: `calc(100dvh - ${194 + above}px)`, sm: `calc(100dvh - ${214 + above}px)` },
+          height: { xs: `calc(100dvh - ${194 + covered}px)`, sm: `calc(100dvh - ${214 + covered}px)` },
           pb: 1,
           // Up to the edge of the window, through the padding of the page.
           mr: { xs: -2, sm: -3 },
@@ -340,7 +344,7 @@ export function Board({
             })}
             today={today}
             projects={projects}
-            fixed={fixed}
+            fixed={(task) => selecting || fixed(task)}
             ordered={ordered}
             onHide={hidden && (() => hidden.onChange([...hidden.ids, column.id]))}
           />

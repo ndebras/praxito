@@ -18,6 +18,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../api/client";
 import { INDENT_PX, project, withDescendants, type Projection } from "./projection";
+import { useSelection } from "../selection/selection";
 import { useTaskActions } from "./TaskActions";
 import { ROW_ACTIONS, TaskRowContent } from "./TaskList";
 import { taskKeys, type TaskNode } from "./useTasks";
@@ -32,7 +33,8 @@ type Props = {
 };
 
 function SortableRow({ task, today, depth, dragging }: { task: TaskNode; today: string; depth: number; dragging: boolean }) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition } = useSortable({ id: task.id });
+  const selecting = useSelection().active;
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition } = useSortable({ id: task.id, disabled: selecting });
   return (
     <ListItem
       ref={setNodeRef}
@@ -53,6 +55,7 @@ function SortableRow({ task, today, depth, dragging }: { task: TaskNode; today: 
         ...ROW_ACTIONS,
       }}
     >
+      {!selecting && (
       <Box
         ref={setActivatorNodeRef}
         className="drag-handle"
@@ -63,6 +66,7 @@ function SortableRow({ task, today, depth, dragging }: { task: TaskNode; today: 
       >
         <DragIndicatorIcon fontSize="small" />
       </Box>
+      )}
       <TaskRowContent task={task} today={today} nested={task.parent_id !== null} />
     </ListItem>
   );

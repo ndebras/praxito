@@ -150,6 +150,18 @@ are view options, remembered by the browser for each view.
 of the board, with the number of tasks, brings it back. Hidden columns are remembered by the
 browser; changing **Columns** shows them all again.
 
+## Bulk actions
+
+**Select**, in the view bar and on search results, turns the round boxes of a list or a board
+into boxes that select tasks (ORG-10, `src/selection/`). Ctrl+click (Cmd on a Mac) on a task
+starts a selection too, Shift+click extends it. A bar at the bottom of the window then sets
+the date, deadline, priority, project or labels of the selected tasks, completes them or
+moves them to the trash. Esc, the cross, or another page ends the selection.
+
+Each action is one `POST /api/v1/tasks/batch`: every task changes, or none. The answer holds
+the operations that undo it, which **Undo** and Ctrl+Z send back. While tasks are being
+selected, rows and cards cannot be dragged; completed tasks cannot be selected.
+
 ## Trash
 
 The bin icon in the task panel moves the task (and its sub-tasks) to the trash, with Undo.
