@@ -386,6 +386,22 @@ class Feed(IdMixin, TimestampMixin, Base):
     last_read_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
+class Goals(Base):
+    """The Karma goals (SUI-03) from `since` on, until the next row."""
+
+    __tablename__ = "goals"
+
+    owner_id: Mapped[str] = mapped_column(
+        String(ID_LENGTH), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    since: Mapped[date] = mapped_column(Date, primary_key=True)
+    # Tasks to complete per day and per week; 0: no goal.
+    daily: Mapped[int] = mapped_column(Integer)
+    weekly: Mapped[int] = mapped_column(Integer)
+    # ISO weekdays (1 is Monday) that do not break a streak.
+    days_off: Mapped[list[int]] = mapped_column(JSON)
+
+
 class McpCall(IdMixin, Base):
     """Journal of every MCP tool call (MCP-13): who, which tool, how it went."""
 

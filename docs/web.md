@@ -145,6 +145,29 @@ the activity log (`api/src/praxis/domain/productivity.py`): each completion of a
 task counts, one that was undone does not, and a deleted task was still done. Code:
 `src/productivity/`; its charts are plain HTML in the colors of the theme.
 
+### Karma
+
+The same page shows the Karma (SUI-03): points, level, the goals of the day and of the week,
+and the streaks. **Change goals** sets the tasks per day and per week (0: no goal) and the
+days off. Only the goals are stored (table `goals`, one row per change, so that new goals leave
+the past as it was); the rest is worked out from the activity log, history included
+(`api/src/praxis/domain/karma.py`).
+
+| Event | Points |
+|---|---|
+| Task completed in P1, P2, P3, P4 | +4, +3, +2, +1 |
+| Task more than 4 days late, once for each date it was given | −1 |
+| Goal of the day reached | +5 |
+| Goal of the week reached | +10 |
+
+- Undoing a completion takes its points back.
+- A streak counts the days (or weeks) in a row whose goal was reached. A day off without
+  enough tasks neither extends nor breaks it, nor does the day in progress.
+- Goals by default: 5 tasks a day, 25 a week, Saturday and Sunday off. The first goals set
+  also count for the time before.
+- Levels: Beginner, Novice (100 points), Intermediate (500), Advanced (1,000), Professional
+  (2,500), Expert (5,000), Master (10,000), Enlightened (20,000).
+
 ## Activity
 
 `/activity` (sidebar, above Trash) has three tabs: Changes (the activity log by day,

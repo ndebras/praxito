@@ -13,6 +13,7 @@ from praxis.domain import (
     activity,
     comments,
     filters,
+    karma,
     labels,
     productivity,
     projects,
@@ -346,21 +347,33 @@ def get_productivity(
     weeks: Annotated[int, Field(ge=1, le=52, description="How many weeks, this one included")] = 4,
 ) -> CallToolResult:
     """How many tasks were completed by day, by week (from Monday) and by project. Each
-    completion of a recurring task counts. Use it for "how was my week?"; get_completed
+    completion of a recurring task counts. Also gives the Karma: points, level, goals and
+    streaks. Use it for "how was my week?"; get_completed
     gives the tasks themselves.
     """
     with transaction(oauth.SCOPE_READ) as (session, actor):
         found = productivity.productivity(session, actor, weeks)
+        score = karma.karma(session, actor)
     this_week = found.weeks[productivity.monday(found.today)]
     data = {
         "today": found.today.isoformat(),
         "days": {day.isoformat(): count for day, count in found.days.items() if count},
         "weeks": [{"start": day.isoformat(), "count": n} for day, n in found.weeks.items()],
         "projects": [{"name": p.name, "count": p.count} for p in found.projects],
+        "karma": {
+            "points": score.points,
+            "level": karma.LEVELS[score.level][1],
+            "daily_goal": score.goal.daily,
+            "weekly_goal": score.goal.weekly,
+            "streak_days": score.daily_streak.current,
+            "best_streak_days": score.daily_streak.best,
+            "streak_weeks": score.weekly_streak.current,
+        },
     }
     return answer(
         f"{found.days[found.today]} task(s) completed today, {this_week} this week, "
-        f"{sum(found.weeks.values())} in {weeks} week(s).",
+        f"{sum(found.weeks.values())} in {weeks} week(s). "
+        f"Karma: {score.points} points, {score.daily_streak.current} day(s) in a row.",
         data,
     )
 
