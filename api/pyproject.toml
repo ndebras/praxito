@@ -15,6 +15,10 @@ dependencies = [
     "python-dateutil>=4.0.0",
     "mcp>=2.4.0",
     "pywebpush>=2.5.0",
+    "icalendar>=7.3.3",
+    "recurring-ical-events>=3.10.3",
+    "cryptography>=51.0.1",
+    "exchangelib>=5.6.1",
 ]
 
 [project.scripts]
@@ -66,5 +70,5 @@ testpaths = ["tests"]
 addopts = "--cov=praxis --cov-report=term-missing --cov-report=xml --cov-fail-under=90"
 
 [[tool.mypy.overrides]]
-module = ["pywebpush", "py_vapid", "py_vapid.*"]
+module = ["pywebpush", "py_vapid", "py_vapid.*", "exchangelib", "exchangelib.*", "requests"]
 ignore_missing_imports = true

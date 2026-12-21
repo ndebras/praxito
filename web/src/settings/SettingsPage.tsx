@@ -27,6 +27,7 @@ import type { components } from "../api/schema";
 import { useMe } from "../app/session";
 import { localMoment } from "../activity/ActivityPage";
 import { dayLabel, isoToday } from "../tasks/format";
+import { AgendaSettings } from "./AgendaSettings";
 import { Notifications } from "./Notifications";
 
 type Token = components["schemas"]["ApiTokenOut"];
@@ -107,7 +108,7 @@ function Tokens() {
   });
   return (
     <section aria-labelledby="tokens-title">
-      <Typography id="tokens-title" variant="h6" component="h2" sx={{ mt: 2 }}>
+      <Typography id="tokens-title" variant="h6" component="h2" sx={{ mt: 4 }}>
         API tokens
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
@@ -196,7 +197,7 @@ function Export() {
   );
 }
 
-/** Account settings: notifications, API tokens (API-02) and export (API-07). */
+/** Account settings: notifications, appointments, API tokens (API-02) and export (API-07). */
 export function SettingsPage() {
   return (
     <>
@@ -204,6 +205,7 @@ export function SettingsPage() {
         Settings
       </Typography>
       <Notifications />
+      <AgendaSettings />
       <Tokens />
       <Export />
     </>

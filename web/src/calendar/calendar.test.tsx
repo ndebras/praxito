@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, Providers } from "../App";
 import type { Project, Task } from "../api/client";
 import { fakeApi, me, project, task } from "../test/fakeApi";
-import { addMinutes, taskColor, toEvents, type CalendarData } from "./entries";
+import { addMinutes, taskColor, toAppointmentEvents, toEvents, type CalendarData } from "./entries";
 import { planPatch, withPlan } from "./usePlan";
 
 const call = task({ id: "A", content: "Call the bank", priority: 1, project_id: "HOME", labels: ["Phone"], duration_minutes: 45 }) as Task;
@@ -46,6 +46,14 @@ describe("calendar entries", () => {
     expect(taskColor(call, "label", sources)).toBe("#884dff");
     expect(taskColor(pay, "label", sources)).toBe(taskColor(pay, "priority", sources));
   });
+});
+
+const appointment = { id: "x:2027", agenda: "Home", title: "Dentist", location: "Main street 1", start: "2027-01-05T10:00:00+01:00", end: "2027-01-05T11:00:00+01:00", all_day: false };
+
+it("shows appointments that cannot be changed", () => {
+  expect(toAppointmentEvents([appointment])).toEqual([
+    expect.objectContaining({ id: "appointment:x:2027", start: appointment.start, startEditable: false, durationEditable: false }),
+  ]);
 });
 
 describe("planning", () => {
@@ -92,6 +100,7 @@ function renderAt(path: string) {
     "GET /api/v1/filters": [{ id: "F", name: "Urgent", query: "p1", color: "red", item_order: 0, is_favorite: false }],
     "GET /api/v1/views/calendar": oneTask,
     "GET /api/v1/views/filter": [],
+    "GET /api/v1/appointments": { configured: true, failed: ["Home"], appointments: [appointment] },
     "GET /api/v1/views/unscheduled": [task({ id: "C", content: "Sort photos" }), task({ id: "D", content: "Paint", project_id: "HOME", labels: ["diy"], due_date: "2020-01-06" })],
     "GET /api/v1/tasks/B": pay,
   });
@@ -128,6 +137,14 @@ describe("calendar views", () => {
     const first = asked()[0].start;
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => expect(Date.parse(asked().at(-1)!.start) - Date.parse(first)).toBe(7 * 86_400_000));
+  });
+
+  it("warns when the agenda does not answer and hides its appointments on request", async () => {
+    renderAt("/calendar");
+    expect(await screen.findByText(/Home does not answer/)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Appointments" }));
+    expect(screen.queryByText(/Home does not answer/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Appointments" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("lists the tasks to plan, by project or label", async () => {

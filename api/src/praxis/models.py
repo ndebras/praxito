@@ -353,6 +353,19 @@ class ApiToken(IdMixin, TimestampMixin, Base):
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
+class Agenda(IdMixin, TimestampMixin, Base):
+    """An external agenda whose appointments show on the calendar (PLA-09)."""
+
+    __tablename__ = "agendas"
+
+    owner_id: Mapped[str] = owner_fk()
+    # "ics" or "exchange".
+    kind: Mapped[str] = mapped_column(String(16))
+    name: Mapped[str] = mapped_column(String(320))
+    # How to reach it, as JSON encrypted by praxis.vault.
+    access: Mapped[str] = mapped_column(Text)
+
+
 class McpCall(IdMixin, Base):
     """Journal of every MCP tool call (MCP-13): who, which tool, how it went."""
 

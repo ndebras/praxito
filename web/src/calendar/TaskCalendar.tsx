@@ -1,7 +1,8 @@
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import EventIcon from "@mui/icons-material/EventOutlined";
 import RepeatIcon from "@mui/icons-material/Repeat";
-import { Alert, Box, Button, IconButton, LinearProgress, Stack, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from "@mui/material";
+import { Alert, Box, Button, IconButton, LinearProgress, Popover, Stack, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import FullCalendar, { useCalendarController, type EventApi, type EventDisplayInfo } from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
@@ -20,13 +21,15 @@ import { useOpenTask } from "../tasks/TaskDetail";
 import { fetchCalendar, taskKeys, type CalendarSource } from "../tasks/useTasks";
 import { filterTasks, type CalendarSpan, type ViewOptions } from "../views/viewOptions";
 import { isoToday } from "../tasks/format";
-import { toEvents, type CalendarEvent } from "./entries";
+import { fetchAppointments } from "./appointments";
+import { toAppointmentEvents, toEvents, type Appointment, type CalendarEvent } from "./entries";
 import { PlanningPanel } from "./PlanningPanel";
 import { usePlan, type Plan } from "./usePlan";
 import "./calendar.css";
 
 const plugins = [dayGridPlugin, timeGridPlugin, interactionPlugin, classicTheme];
 const HOURS = { hour: "2-digit", minute: "2-digit", hour12: false } as const;
+const DAY = { weekday: "short", day: "numeric", month: "short" } as const;
 
 function viewName(span: CalendarSpan, phone: boolean): string {
   if (span === "month") return "dayGridMonth";
@@ -34,6 +37,8 @@ function viewName(span: CalendarSpan, phone: boolean): string {
   return phone ? "timeGridThreeDays" : "timeGridWeek";
 }
 
+const appointmentOf = (event: EventApi) => (event.extendedProps as { appointment?: Appointment }).appointment;
+/** Of a task; appointments are told apart first. */
 const propsOf = (event: EventApi) => event.extendedProps as CalendarEvent["extendedProps"];
 
 /** Where a block is now, in the calendar's zone: its strings hold local times. */
@@ -45,9 +50,18 @@ const minutesOf = (event: EventApi) => (event.start && event.end ? Math.round((e
 
 /** The inside of a block: a bar in the task's color, its time and its title. */
 function Block({ info }: { info: EventDisplayInfo }) {
-  const { task, projected, barColor } = propsOf(info.event);
   // A short block has room for one line only.
   const line = info.view.type.startsWith("dayGrid") || info.event.allDay || minutesOf(info.event) <= 45;
+  if (appointmentOf(info.event)) {
+    return (
+      <span className={line ? "praxis-block praxis-block-line" : "praxis-block"} style={{ borderColor: "transparent" }}>
+        <EventIcon titleAccess="Appointment" sx={{ fontSize: 12, mr: 0.5, verticalAlign: "middle" }} />
+        {info.timeText && <span className="praxis-block-time">{info.timeText}</span>}
+        {info.event.title}
+      </span>
+    );
+  }
+  const { task, projected, barColor } = propsOf(info.event);
   return (
     <span className={line ? "praxis-block praxis-block-line" : "praxis-block"} style={{ borderColor: barColor }}>
       {info.timeText && <span className="praxis-block-time">{info.timeText}</span>}
@@ -81,6 +95,16 @@ export default function TaskCalendar({ label, source = {}, options, onChange }: 
   });
   const events = query.data ? toEvents(query.data, filterTasks(query.data.tasks, options), options.color, { projects, labels }) : [];
 
+  const agenda = useQuery({
+    queryKey: ["appointments", range],
+    queryFn: () => fetchAppointments(range!.start, range!.days),
+    enabled: range !== null && options.appointments,
+    placeholderData: keepPreviousData,
+    refetchInterval: 5 * 60_000,
+  });
+  const appointments = options.appointments ? toAppointmentEvents(agenda.data?.appointments ?? []) : [];
+  const [details, setDetails] = useState<{ appointment: Appointment; when: string; anchor: HTMLElement } | null>(null);
+
   const plan = usePlan(timeZone);
   const today = isoToday(timeZone);
 
@@ -108,6 +132,11 @@ export default function TaskCalendar({ label, source = {}, options, onChange }: 
         <ToggleButton value="planning" size="small" selected={options.planning} onChange={() => onChange({ planning: !options.planning })} sx={{ py: 0.5, textTransform: "none" }}>
           To plan
         </ToggleButton>
+        {(agenda.data?.configured || !options.appointments) && (
+          <ToggleButton value="appointments" size="small" selected={options.appointments} onChange={() => onChange({ appointments: !options.appointments })} sx={{ py: 0.5, textTransform: "none" }}>
+            Appointments
+          </ToggleButton>
+        )}
         <ToggleButtonGroup exclusive size="small" aria-label="Period" value={options.span} onChange={(_, span: CalendarSpan | null) => span && show(span)} sx={{ "& .MuiToggleButton-root": { py: 0.5, textTransform: "none" } }}>
           <ToggleButton value="day">Day</ToggleButton>
           <ToggleButton value="week">{phone ? "3 days" : "Week"}</ToggleButton>
@@ -117,6 +146,11 @@ export default function TaskCalendar({ label, source = {}, options, onChange }: 
       {query.isError && (
         <Alert severity="error" sx={{ mb: 1 }} action={<Button color="inherit" size="small" onClick={() => query.refetch()}>Retry</Button>}>
           Could not load tasks: {query.error.message}
+        </Alert>
+      )}
+      {options.appointments && (agenda.isError || Boolean(agenda.data?.failed.length)) && (
+        <Alert severity="warning" sx={{ mb: 1 }}>
+          {agenda.data?.failed.join(", ") || "Your agenda"} does not answer: appointments may be missing or out of date.
         </Alert>
       )}
       {plan.isError && (
@@ -151,11 +185,16 @@ export default function TaskCalendar({ label, source = {}, options, onChange }: 
           slotHeaderFormat={HOURS}
           displayEventEnd={false}
           scopeClass="praxis-calendar"
-          eventClass={(info) => (propsOf(info.event).projected ? "praxis-projected" : "")}
+          eventClass={(info) => (appointmentOf(info.event) ? "praxis-appointment" : propsOf(info.event).projected ? "praxis-projected" : "")}
           eventContent={(info) => <Block info={info} />}
-          events={events}
+          events={[...events, ...appointments]}
           eventClick={(info) => {
             info.jsEvent.preventDefault();
+            const appointment = appointmentOf(info.event);
+            if (appointment) {
+              setDetails({ appointment, when: info.event.formatRange(appointment.all_day ? DAY : { ...DAY, ...HOURS }), anchor: info.el });
+              return;
+            }
             openTask(propsOf(info.event).task.id);
           }}
           editable
@@ -183,6 +222,14 @@ export default function TaskCalendar({ label, source = {}, options, onChange }: 
         </Box>
         {options.planning && <PlanningPanel source={source} projects={projects} today={today} onOpen={openTask} />}
       </Box>
+      <Popover open={details !== null} anchorEl={details?.anchor} onClose={() => setDetails(null)} anchorOrigin={{ vertical: "bottom", horizontal: "left" }} slotProps={{ paper: { role: "dialog", "aria-label": "Appointment", sx: { p: 2, maxWidth: 320 } } }}>
+        <Typography sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>{details?.appointment.title}</Typography>
+        <Typography variant="body2">{details?.when}</Typography>
+        {details?.appointment.location && <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>{details.appointment.location}</Typography>}
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          From {details?.appointment.agenda}. Change it there.
+        </Typography>
+      </Popover>
     </section>
   );
 }

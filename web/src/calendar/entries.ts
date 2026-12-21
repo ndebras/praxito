@@ -3,6 +3,7 @@ import type { components } from "../api/schema";
 import { projectColor } from "../projects/colors";
 import type { ColorKey } from "../views/viewOptions";
 
+export type Appointment = components["schemas"]["AppointmentOut"];
 export type CalendarData = components["schemas"]["CalendarOut"];
 
 /** How long a task without a duration shows in the hours of a day. */
@@ -43,6 +44,23 @@ export type CalendarEvent = {
   durationEditable: boolean;
   extendedProps: { task: Task; projected: boolean; barColor: string };
 };
+
+export type AppointmentEvent = Omit<CalendarEvent, "extendedProps"> & { extendedProps: { appointment: Appointment } };
+
+/** The appointments of the external agenda (PLA-09): there to plan around, never to change. */
+export function toAppointmentEvents(appointments: Appointment[]): AppointmentEvent[] {
+  return appointments.map((appointment) => ({
+    id: `appointment:${appointment.id}`,
+    title: appointment.title,
+    start: appointment.start,
+    end: appointment.end,
+    allDay: appointment.all_day,
+    color: "var(--mui-palette-background-default)",
+    startEditable: false,
+    durationEditable: false,
+    extendedProps: { appointment },
+  }));
+}
 
 /** The blocks of a calendar; `tasks` are the ones left by the view's filters. */
 export function toEvents(data: CalendarData, tasks: Task[], by: ColorKey, sources: ColorSources): CalendarEvent[] {
