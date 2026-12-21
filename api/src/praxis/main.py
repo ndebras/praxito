@@ -9,9 +9,11 @@ from starlette.middleware.base import RequestResponseEndpoint
 from praxis.api import install_api
 from praxis.appointments import install_appointments
 from praxis.auth import install_auth
+from praxis.ical import install_ical
 from praxis.legal import install_legal
 from praxis.mcp.server import install_mcp
 from praxis.settings import get_settings
+from praxis.vault import Vault
 from praxis.worker import install_worker
 
 SECURITY_HEADERS = {
@@ -44,7 +46,9 @@ def create_app() -> FastAPI:
 
     signing_key = install_auth(app, settings)
     install_api(app)
-    install_appointments(app, signing_key)
+    app.state.vault = Vault(signing_key)
+    install_appointments(app, app.state.vault)
+    install_ical(app, settings)
     install_mcp(app, settings, signing_key)
     install_legal(app)
     install_worker(app, settings)

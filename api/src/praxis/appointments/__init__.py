@@ -46,8 +46,8 @@ class OpenAgenda:
 class Agendas:
     """The readers of the agendas, kept between requests with what they read."""
 
-    def __init__(self, secret: str):
-        self._vault = Vault(secret)
+    def __init__(self, vault: Vault):
+        self._vault = vault
         self._readers: dict[str, AgendaReader] = {}
 
     def of(self, session: Session, user_id: str) -> list[OpenAgenda]:
@@ -92,5 +92,5 @@ def read(
         return list(pool.map(lambda reader: reader.between(first, last, zone), readers))
 
 
-def install_appointments(app: FastAPI, signing_key: str) -> None:
-    app.state.agendas = Agendas(signing_key)
+def install_appointments(app: FastAPI, vault: Vault) -> None:
+    app.state.agendas = Agendas(vault)

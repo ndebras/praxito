@@ -28,6 +28,7 @@ import { useMe } from "../app/session";
 import { localMoment } from "../activity/ActivityPage";
 import { dayLabel, isoToday } from "../tasks/format";
 import { AgendaSettings } from "./AgendaSettings";
+import { FeedSettings } from "./FeedSettings";
 import { Notifications } from "./Notifications";
 
 type Token = components["schemas"]["ApiTokenOut"];
@@ -197,7 +198,7 @@ function Export() {
   );
 }
 
-/** Account settings: notifications, appointments, API tokens (API-02) and export (API-07). */
+/** Account settings: notifications, appointments, iCal feeds, API tokens (API-02) and export (API-07). */
 export function SettingsPage() {
   return (
     <>
@@ -206,6 +207,7 @@ export function SettingsPage() {
       </Typography>
       <Notifications />
       <AgendaSettings />
+      <FeedSettings />
       <Tokens />
       <Export />
     </>

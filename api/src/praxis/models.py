@@ -366,6 +366,26 @@ class Agenda(IdMixin, TimestampMixin, Base):
     access: Mapped[str] = mapped_column(Text)
 
 
+class Feed(IdMixin, TimestampMixin, Base):
+    """An iCal feed (PLA-08) of a project, a saved filter or, without either, every task."""
+
+    __tablename__ = "feeds"
+
+    owner_id: Mapped[str] = owner_fk()
+    project_id: Mapped[str | None] = mapped_column(
+        String(ID_LENGTH), ForeignKey("projects.id", ondelete="CASCADE")
+    )
+    filter_id: Mapped[str | None] = mapped_column(
+        String(ID_LENGTH), ForeignKey("filters.id", ondelete="CASCADE")
+    )
+    # Whether the tasks without a time are in it, as whole days.
+    whole_days: Mapped[bool] = mapped_column(Boolean, default=True)
+    # The SHA-256 of the link's token, and the token itself encrypted by praxis.vault.
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    sealed_token: Mapped[str] = mapped_column(Text)
+    last_read_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
 class McpCall(IdMixin, Base):
     """Journal of every MCP tool call (MCP-13): who, which tool, how it went."""
 

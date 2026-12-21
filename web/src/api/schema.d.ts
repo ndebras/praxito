@@ -789,6 +789,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/feeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Feeds */
+        get: operations["list_feeds_api_v1_settings_feeds_get"];
+        put?: never;
+        /**
+         * Create Feed
+         * @description Creates an iCal feed (PLA-08) of a project, of a saved filter or of every task.
+         *     Whoever has its link reads these tasks.
+         */
+        post: operations["create_feed_api_v1_settings_feeds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/feeds/{feed_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Feed
+         * @description Revokes the link at once.
+         */
+        delete: operations["delete_feed_api_v1_settings_feeds__feed_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Feed */
+        patch: operations["change_feed_api_v1_settings_feeds__feed_id__patch"];
+        trace?: never;
+    };
     "/api/v1/activity": {
         parameters: {
             query?: never;
@@ -1454,6 +1497,50 @@ export interface components {
              * Format: password
              */
             password: string;
+        };
+        /** FeedChange */
+        FeedChange: {
+            /** Whole Days */
+            whole_days: boolean;
+        };
+        /**
+         * FeedIn
+         * @description Without project_id nor filter_id, the feed holds every task.
+         */
+        FeedIn: {
+            /** Project Id */
+            project_id?: string | null;
+            /** Filter Id */
+            filter_id?: string | null;
+            /**
+             * Whole Days
+             * @description Also the tasks without a time, on whole days
+             * @default true
+             */
+            whole_days: boolean;
+        };
+        /** FeedOut */
+        FeedOut: {
+            /** Id */
+            id: string;
+            /**
+             * Name
+             * @description Of its project or filter
+             */
+            name: string;
+            /** Project Id */
+            project_id: string | null;
+            /** Filter Id */
+            filter_id: string | null;
+            /** Whole Days */
+            whole_days: boolean;
+            /**
+             * Url
+             * @description The secret link; null when it can no longer be decrypted (it still works)
+             */
+            url: string | null;
+            /** Last Read At */
+            last_read_at: string | null;
         };
         /** FilterGroup */
         FilterGroup: {
@@ -3891,6 +3978,123 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_feeds_api_v1_settings_feeds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedOut"][];
+                };
+            };
+        };
+    };
+    create_feed_api_v1_settings_feeds_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_feed_api_v1_settings_feeds__feed_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feed_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_feed_api_v1_settings_feeds__feed_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feed_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedOut"];
+                };
             };
             /** @description Validation Error */
             422: {

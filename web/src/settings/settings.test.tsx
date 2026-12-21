@@ -153,6 +153,59 @@ describe("settings", () => {
     ]);
   });
 
+  it("creates an iCal feed, copies its link, changes it and deletes it", async () => {
+    type Fake = { id: string; name: string; project_id: string | null; filter_id: string | null; whole_days: boolean; url: string | null; last_read_at: string | null };
+    let feeds: Fake[] = [{ id: "F0", name: "All tasks", project_id: null, filter_id: null, whole_days: true, url: null, last_read_at: new Date().toISOString() }];
+    const sent: unknown[] = [];
+    fakeApi({
+      "GET /api/v1/me": me,
+      "GET /api/v1/projects": [],
+      "GET /api/v1/labels": [],
+      "GET /api/v1/filters": [{ id: "P1", name: "Urgent", query: "p1", color: "grey", item_order: 0, is_favorite: false }],
+      "GET /api/v1/tokens": [],
+      "GET /api/v1/settings/feeds": () => feeds,
+      "POST /api/v1/settings/feeds": async (request: Request) => {
+        const body = (await request.json()) as { whole_days: boolean; filter_id: string };
+        sent.push(body);
+        const feed = { ...feeds[0], ...body, id: "F1", name: "Urgent", url: "https://tasks.example.com/ical/x.ics", last_read_at: null };
+        feeds = [...feeds, feed];
+        return Response.json(feed, { status: 201 });
+      },
+      "PATCH /api/v1/settings/feeds/F1": async (request: Request) => {
+        sent.push(await request.json());
+        feeds = [feeds[0], { ...feeds[1], whole_days: true }];
+        return feeds[1];
+      },
+      "DELETE /api/v1/settings/feeds/F0": () => {
+        feeds = feeds.slice(1);
+        return new Response(null, { status: 204 });
+      },
+    });
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    renderAt("/settings");
+    const section = within(await screen.findByRole("region", { name: "iCal feeds" }));
+    expect(await section.findByText(/can no longer be shown/)).toBeVisible();
+    expect(section.getByText("Last read Today")).toBeVisible();
+    const form = within(section.getByRole("form", { name: "New iCal feed" }));
+    await userEvent.click(form.getByRole("combobox", { name: "Tasks of" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Urgent" }));
+    await userEvent.click(form.getByRole("checkbox"));
+    await userEvent.click(form.getByRole("button", { name: "Create feed" }));
+    const card = within(await section.findByRole("listitem", { name: "Urgent" }));
+    await userEvent.click(card.getByRole("button", { name: "Copy the link of Urgent" }));
+    expect(writeText).toHaveBeenCalledWith("https://tasks.example.com/ical/x.ics");
+    expect(card.getByRole("status")).toHaveTextContent("Copied.");
+    await userEvent.click(card.getByRole("checkbox"));
+    await vi.waitFor(() => expect(card.getByRole("checkbox")).toBeChecked());
+    expect(sent).toEqual([{ whole_days: false, filter_id: "P1" }, { whole_days: true }]);
+
+    await userEvent.click(section.getByRole("button", { name: "Delete the feed All tasks" }));
+    const confirm = within(await screen.findByRole("dialog", { name: "Delete the feed “All tasks”?" }));
+    await userEvent.click(confirm.getByRole("button", { name: "Delete" }));
+    await vi.waitFor(() => expect(section.queryByRole("listitem", { name: "All tasks" })).toBeNull());
+  });
+
   it("changes the automatic reminder and the emails", async () => {
     let shown = { ...me, auto_reminder_minutes: 45 as number | null };
     const sent: unknown[] = [];
