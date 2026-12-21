@@ -11,8 +11,9 @@ export const UNDO_MS = 10_000;
 type Undoable = { message: string; undo: () => Promise<unknown> };
 
 type TaskActions = {
-  complete: (task: Task) => void;
-  reopen: (task: Task) => void;
+  /** Both resolve once the task lists are up to date, even on an error (shown). */
+  complete: (task: Task) => Promise<void>;
+  reopen: (task: Task) => Promise<void>;
   /** Moves the task to the trash, with Undo. */
   remove: (task: Task, onDone?: () => void) => void;
   /** Shows `message` with an Undo button (and Ctrl+Z) that runs `undo`. */
@@ -73,36 +74,34 @@ export function TaskActionsProvider({ children }: { children: ReactNode }) {
 
   const offerUndo = useCallback((message: string, action: () => Promise<unknown>) => setLast({ message, undo: action }), [setLast]);
 
-  const complete = (task: Task) =>
-    setCompleted.mutate(
-      { task, completed: true },
-      {
-        onSuccess: () => {
-          if (task.recurrence_rule) {
-            // A recurring task moved to its next date: undo puts the date back.
-            offerUndo("Task moved to its next date", () =>
-              unwrap(
-                api.PATCH("/api/v1/tasks/{task_id}", {
-                  params: { path: { task_id: task.id } },
-                  body: { due_date: task.due_date },
-                }),
-              ),
-            );
-          } else {
-            offerUndo("Task completed", () => setCompleted.mutateAsync({ task, completed: false }));
-          }
-        },
-        onError: (e) => setError(e.message),
-      },
-    );
-  const reopen = (task: Task) =>
-    setCompleted.mutate(
-      { task, completed: false },
-      {
-        onSuccess: () => offerUndo("Task reopened", () => setCompleted.mutateAsync({ task, completed: true })),
-        onError: (e) => setError(e.message),
-      },
-    );
+  const complete = async (task: Task) => {
+    try {
+      await setCompleted.mutateAsync({ task, completed: true });
+    } catch (e) {
+      return setError(e instanceof Error ? e.message : String(e));
+    }
+    if (task.recurrence_rule) {
+      // A recurring task moved to its next date: undo puts the date back.
+      offerUndo("Task moved to its next date", () =>
+        unwrap(
+          api.PATCH("/api/v1/tasks/{task_id}", {
+            params: { path: { task_id: task.id } },
+            body: { due_date: task.due_date },
+          }),
+        ),
+      );
+    } else {
+      offerUndo("Task completed", () => setCompleted.mutateAsync({ task, completed: false }));
+    }
+  };
+  const reopen = async (task: Task) => {
+    try {
+      await setCompleted.mutateAsync({ task, completed: false });
+    } catch (e) {
+      return setError(e instanceof Error ? e.message : String(e));
+    }
+    offerUndo("Task reopened", () => setCompleted.mutateAsync({ task, completed: true }));
+  };
   const remove = (task: Task, onDone?: () => void) =>
     setDeleted.mutate(
       { task, deleted: true },

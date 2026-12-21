@@ -1,8 +1,11 @@
+import ViewKanbanOutlinedIcon from "@mui/icons-material/ViewKanbanOutlined";
+import ViewListIcon from "@mui/icons-material/ViewList";
 import TuneIcon from "@mui/icons-material/Tune";
-import { Button, FormControlLabel, IconButton, MenuItem, Popover, Stack, Switch, TextField, Tooltip } from "@mui/material";
+import { Button, FormControlLabel, IconButton, MenuItem, Popover, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Tooltip } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../api/client";
+import type { ViewStyle } from "../app/projects";
 import { DEFAULT_OPTIONS, GROUP_LABELS, SORT_LABELS, type GroupKey, type SortKey, type ViewOptions } from "./viewOptions";
 
 type Field = "sort" | "group" | "filter" | "completed";
@@ -13,11 +16,16 @@ export function ViewMenu({
   onChange,
   fields = ["sort", "group", "filter", "completed"],
   sorts = Object.keys(SORT_LABELS) as SortKey[],
+  layout,
+  onLayout,
 }: {
   options: ViewOptions;
   onChange: (change: Partial<ViewOptions>) => void;
   fields?: Field[];
   sorts?: SortKey[];
+  /** List or board, for the views that offer both. */
+  layout?: ViewStyle;
+  onLayout?: (layout: ViewStyle) => void;
 }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const labels = useQuery({ queryKey: ["labels"], queryFn: () => unwrap(api.GET("/api/v1/labels")), enabled: anchor !== null });
@@ -31,6 +39,18 @@ export function ViewMenu({
       </Tooltip>
       <Popover open={anchor !== null} anchorEl={anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: "bottom", horizontal: "right" }} transformOrigin={{ vertical: "top", horizontal: "right" }}>
         <Stack spacing={2} sx={{ p: 2, width: 260 }} role="group" aria-label="View options">
+          {layout && (
+            <ToggleButtonGroup exclusive fullWidth size="small" aria-label="Layout" value={layout} onChange={(_, value: ViewStyle | null) => value && onLayout?.(value)}>
+              <ToggleButton value="list">
+                <ViewListIcon fontSize="small" sx={{ mr: 0.5 }} />
+                List
+              </ToggleButton>
+              <ToggleButton value="board">
+                <ViewKanbanOutlinedIcon fontSize="small" sx={{ mr: 0.5 }} />
+                Board
+              </ToggleButton>
+            </ToggleButtonGroup>
+          )}
           {fields.includes("sort") && (
             <TextField select size="small" label="Sort by" value={options.sort} onChange={(e) => onChange({ sort: e.target.value as SortKey })}>
               {sorts.map((key) => (

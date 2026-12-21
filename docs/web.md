@@ -108,6 +108,28 @@ the arrows and press Space again. The pure logic is in `src/tasks/projection.ts`
 drop calls `POST /api/v1/tasks/{id}/move`. The **Parent task** field of the task panel does
 the same without dragging. Today is sorted by date and has no manual order.
 
+## Board
+
+**View options › Layout** shows a project or the Inbox as a list or as a board (VUE-02,
+`src/board/`). The choice is the project's `view_style` (`list` or `board`), so it is the
+same on every device.
+
+- One column for the tasks outside any section, one per section, then **Completed** when
+  *Show completed tasks* is on. The columns are the project's sections: add, rename, move
+  left or right, archive or delete them from the board.
+- A card is a top-level task; its sub-tasks stay in it, as a counter. A sub-task that
+  passes the view's filter when its parent does not gets its own card, which cannot be
+  dragged.
+- Dragging a card changes its section and its place (`POST /api/v1/tasks/{id}/move`).
+  Dropping it in Completed completes the task (a recurring one moves to its next date and
+  stays), taking it out reopens it. Each can be undone. When the view is sorted, a card
+  goes to the end of its new section and cannot be reordered.
+- Cards drag with the mouse, with a long press on touch screens, or with the keyboard:
+  focus the card's handle, Space, arrows, Space. On phones a swipe goes from column to
+  column.
+- `Board.tsx` knows nothing about sections: it shows columns and reports each `Drop`.
+  `ProjectBoard.tsx` turns them into API calls; the pure ordering logic is in `order.ts`.
+
 ## Trash
 
 The bin icon in the task panel moves the task (and its sub-tasks) to the trash, with Undo.

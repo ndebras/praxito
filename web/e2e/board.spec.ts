@@ -1,0 +1,73 @@
+import { expect, test, type Page } from "@playwright/test";
+import { signIn, unique } from "./helpers";
+
+async function boardProject(page: Page) {
+  const headers = { "X-CSRF-Token": await signIn(page) };
+  const post = async (path: string, data: object) => (await page.request.post(`/api/v1/${path}`, { data, headers })).json();
+  const project = await post("projects", { name: unique("E2E board") });
+  const todo = await post("sections", { project_id: project.id, name: "To do" });
+  await post("sections", { project_id: project.id, name: "Doing" });
+  for (const content of ["Write", "Review"]) await post("tasks", { content, project_id: project.id, section_id: todo.id });
+  return project;
+}
+
+async function closeOptions(page: Page) {
+  await page.keyboard.press("Escape");
+  // Its backdrop catches the mouse until it is gone.
+  await expect(page.locator(".MuiPopover-root")).toHaveCount(0);
+}
+
+test("moves cards between the columns of a board, and completes one", async ({ page, isMobile }) => {
+  test.skip(isMobile, "drag with a mouse; touch drag uses a long press");
+  const project = await boardProject(page);
+  await page.goto(`/projects/${project.id}`);
+  await page.getByRole("button", { name: "View options" }).click();
+  await page.getByRole("button", { name: "Board" }).click();
+  await page.getByRole("switch", { name: "Show completed tasks" }).click();
+  await closeOptions(page);
+
+  const cards = (column: string) => page.getByRole("list", { name: `${column} tasks`, exact: true }).getByRole("listitem");
+  await expect(cards("To do")).toHaveText(["Write", "Review"]);
+  const drag = async (card: string, column: string) => {
+    const from = (await page.getByRole("listitem").filter({ hasText: card }).boundingBox())!;
+    const to = (await page.getByRole("region", { name: column, exact: true }).boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + 80, { steps: 12 });
+    await expect(page.getByText(`${card} is over ${column}.`)).toBeAttached();
+    await page.mouse.up();
+  };
+
+  await drag("Write", "Doing");
+  await expect(page.getByText("Task moved")).toBeVisible();
+  await expect(cards("Doing")).toHaveText(["Write"]);
+  await drag("Review", "Completed");
+  await expect(page.getByText("Task completed")).toBeVisible();
+  await expect(cards("Completed")).toHaveText(["Review"]);
+
+  // Saved: the board and the columns are the same after a reload.
+  await page.reload();
+  await expect(cards("Doing")).toHaveText(["Write"]);
+  await expect(cards("To do")).toHaveCount(0);
+
+  // With the keyboard: Space, arrow, Space.
+  await page.getByLabel("Move Write").focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByText("Write is over Doing.")).toBeAttached();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByText("Write is over To do.")).toBeAttached();
+  await page.keyboard.press("Space");
+  await expect(cards("To do")).toHaveText(["Write"]);
+  await expect(cards("Doing")).toHaveCount(0);
+});
+
+test("a board scrolls column by column without widening the page", async ({ page }) => {
+  const project = await boardProject(page);
+  await page.goto(`/projects/${project.id}`);
+  await page.getByRole("button", { name: "View options" }).click();
+  await page.getByRole("button", { name: "Board" }).click();
+  await closeOptions(page);
+  await expect(page.getByRole("region", { name: "Doing" })).toBeAttached();
+  const width = page.viewportSize()!.width;
+  expect(await page.locator("html").evaluate((html) => html.scrollWidth)).toBeLessThanOrEqual(width);
+});
