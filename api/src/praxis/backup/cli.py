@@ -13,6 +13,8 @@ import logging
 import sys
 from pathlib import Path
 
+import httpx
+
 from praxis.backup.core import BackupError, fetch_backup, fetch_files, list_backups, run_backup
 from praxis.backup.drive import DriveClient, DriveError
 from praxis.settings import Settings, get_settings
@@ -35,6 +37,16 @@ def drive_client(settings: Settings) -> DriveClient:
     )
 
 
+def ping(settings: Settings) -> None:
+    """Tells the supervision that the backup went well; its failure is not the backup's."""
+    if settings.backup_ping_url is None:
+        return
+    try:
+        httpx.get(settings.backup_ping_url.get_secret_value(), timeout=10).raise_for_status()
+    except httpx.HTTPError as error:  # the URL is a secret: only the kind of error is shown
+        print(f"praxis-backup: supervision not told ({type(error).__name__})", file=sys.stderr)
+
+
 def main(argv: list[str] | None = None, settings: Settings | None = None) -> int:
     parser = argparse.ArgumentParser(prog="praxis-backup", description=__doc__.split("\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -52,6 +64,7 @@ def main(argv: list[str] | None = None, settings: Settings | None = None) -> int
         drive = drive_client(settings)
         if args.command == "run":
             result = run_backup(settings, drive)
+            ping(settings)
             names = " and ".join(f.name for f in (result.uploaded, result.files) if f)
             print(f"{names} uploaded, {len(result.deleted)} expired backup(s) deleted")
         elif args.command == "list":

@@ -862,6 +862,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Reminder Settings */
+        patch: operations["change_reminder_settings_api_v1_settings_reminders_patch"];
+        trace?: never;
+    };
     "/api/v1/push/config": {
         parameters: {
             query?: never;
@@ -1334,6 +1351,16 @@ export interface components {
             csrf_token: string;
             /** Attachment Max Mb */
             attachment_max_mb: number;
+            /**
+             * Auto Reminder Minutes
+             * @description Automatic reminder before every task with a time; null: none
+             */
+            auto_reminder_minutes: number | null;
+            /**
+             * Reminder Email
+             * @description never, fallback or always
+             */
+            reminder_email: string;
         };
         /** NewApiTokenOut */
         NewApiTokenOut: {
@@ -1431,7 +1458,7 @@ export interface components {
             public_key: string | null;
             /**
              * Email
-             * @description Whether reminders also go out by email
+             * @description Whether the server can send emails
              */
             email: boolean;
         };
@@ -1572,6 +1599,24 @@ export interface components {
              * @description The moment it last went off for
              */
             sent_for: string | null;
+        };
+        /**
+         * ReminderSettings
+         * @description The user's choices; a field left out is not changed.
+         */
+        ReminderSettings: {
+            /**
+             * Auto Reminder Minutes
+             * @description Automatic reminder before every task with a time; null: none
+             */
+            auto_reminder_minutes?: number | null;
+            /**
+             * Reminder Email
+             * @description Reminders by email: never, only when no notification went out, or always
+             * @default fallback
+             * @enum {string}
+             */
+            reminder_email: "never" | "fallback" | "always";
         };
         /** SectionIn */
         SectionIn: {
@@ -1721,6 +1766,11 @@ export interface components {
             /** Duration Minutes */
             duration_minutes?: number | null;
             /**
+             * Auto Reminder
+             * @description False: no automatic reminder for this task
+             */
+            auto_reminder?: boolean | null;
+            /**
              * Labels
              * @description Label names, created when missing
              */
@@ -1762,7 +1812,7 @@ export interface components {
              * @default update
              * @enum {string}
              */
-            action: "update" | "complete" | "reopen" | "delete" | "restore";
+            action: "update" | "complete" | "complete_and_reset" | "reopen" | "delete" | "restore";
             /** @description For `update`, as in PATCH /tasks/{task_id} */
             changes?: components["schemas"]["TaskPatch"] | null;
             /**
@@ -1819,6 +1869,11 @@ export interface components {
             deadline_date: string | null;
             /** Duration Minutes */
             duration_minutes: number | null;
+            /**
+             * Auto Reminder
+             * @description Whether the automatic reminder of the settings applies, if the task has a time
+             */
+            auto_reminder: boolean;
             /** Labels */
             labels: string[];
             /** Is Completed */
@@ -1890,6 +1945,11 @@ export interface components {
             deadline_date?: string | null;
             /** Duration Minutes */
             duration_minutes?: number | null;
+            /**
+             * Auto Reminder
+             * @description False: no automatic reminder for this task
+             */
+            auto_reminder?: boolean | null;
             /**
              * Labels
              * @description Label names, created when missing
@@ -3751,6 +3811,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_reminder_settings_api_v1_settings_reminders_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderSettings"];
+                };
             };
             /** @description Validation Error */
             422: {

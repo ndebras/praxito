@@ -65,6 +65,14 @@ class UserSettings(Base):
     timezone: Mapped[str] = mapped_column(String(64), default=DEFAULT_TIMEZONE)
     # Interface language; quick add understands French and English whatever it is.
     language: Mapped[str] = mapped_column(String(8), default="en")
+    # Reminder before every task with a time, in minutes; None: no automatic reminder.
+    auto_reminder_minutes: Mapped[int | None] = mapped_column(
+        Integer, default=30, server_default="30"
+    )
+    # When reminders also go by email: never, fallback (no notification went out), always.
+    reminder_email: Mapped[str] = mapped_column(
+        String(16), default="fallback", server_default="fallback"
+    )
 
     user: Mapped[User] = relationship(back_populates="settings")
 
@@ -204,6 +212,11 @@ class Task(IdMixin, TimestampMixin, Base):
 
     deadline_date: Mapped[date | None] = mapped_column(Date)
     duration_minutes: Mapped[int | None] = mapped_column(Integer)
+
+    # Whether the automatic reminder of the settings applies to this task, and the moment
+    # it last went off for.
+    auto_reminder: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    auto_sent_for: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
     is_completed: Mapped[bool] = mapped_column(Boolean, default=False)
     completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)

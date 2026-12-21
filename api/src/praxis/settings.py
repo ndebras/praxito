@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     # Folder at the root of the Drive; each environment writes to a subfolder of it.
     backup_drive_folder: str = "Praxis backups"
     backup_retention_days: int = 10
+    # Called after each successful backup: the push URL of a monitor that raises an alert
+    # when no backup came for a day (docs/supervision.md).
+    backup_ping_url: SecretStr | None = None
 
     # Reminders and notifications (docs/notifications.md). The worker runs inside the
     # app process; it is off in tests.

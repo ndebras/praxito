@@ -30,7 +30,8 @@ The task is not closed: `due_date` moves to the next date and the activity log r
 - **Times**: the time of day and its zone stay as they are. A fixed 09:00 in
   Europe/Brussels stays 09:00 local across daylight saving time changes.
 - **Sub-tasks** stay as they are; `reset_subtasks` (API: `?reset_subtasks=true`) reopens
-  the completed ones ("complete and reset sub-tasks").
+  the completed ones ("complete and reset sub-tasks"). In the web app, the task panel of a
+  recurring task with sub-tasks has a button for it.
 
 ## Month ends
 

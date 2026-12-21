@@ -37,6 +37,7 @@ FIELDS = {
     "recurrence_until",
     "deadline_date",
     "duration_minutes",
+    "auto_reminder",
     "labels",
     "child_order",
 }

@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 import httpx
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -258,6 +258,10 @@ class MeOut(BaseModel):
     language: str
     csrf_token: str
     attachment_max_mb: int
+    auto_reminder_minutes: int | None = Field(
+        description="Automatic reminder before every task with a time; null: none"
+    )
+    reminder_email: str = Field(description="never, fallback or always")
 
 
 @router.get("/api/v1/me")
@@ -270,6 +274,8 @@ def me(request: Request, user: Annotated[User, Depends(current_user)]) -> MeOut:
         language=user.settings.language,
         csrf_token=request.session["csrf"],
         attachment_max_mb=get_settings().attachment_max_mb,
+        auto_reminder_minutes=user.settings.auto_reminder_minutes,
+        reminder_email=user.settings.reminder_email,
     )
 
 

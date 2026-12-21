@@ -28,6 +28,8 @@ export const me = {
   language: "en",
   csrf_token: "csrf-1",
   attachment_max_mb: 5,
+  auto_reminder_minutes: 30,
+  reminder_email: "fallback",
 };
 
 export function project(fields: Record<string, unknown>) {
@@ -68,6 +70,7 @@ export function task(fields: Record<string, unknown>) {
     recurrence_start: null,
     deadline_date: null,
     duration_minutes: null,
+    auto_reminder: true,
     labels: [],
     is_completed: false,
     completed_at: null,

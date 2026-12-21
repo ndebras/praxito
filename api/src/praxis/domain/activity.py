@@ -33,7 +33,7 @@ def snapshot(obj: Base) -> Snapshot:
     return {
         attr.key: _json_safe(getattr(obj, attr.key))
         for attr in inspect(obj).mapper.column_attrs
-        if attr.key not in ("owner_id", "created_at", "updated_at")
+        if attr.key not in ("owner_id", "created_at", "updated_at", "auto_sent_for")
     }
 
 

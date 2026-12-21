@@ -5,14 +5,18 @@ floating time is read in the user's zone). It goes off once for a given moment; 
 reminder before a recurring task goes off again at the next occurrence. A reminder
 whose moment passed more than LATE ago while the worker was stopped is skipped, not
 sent hours late.
+
+Automatic reminders are not rows: every task with a time has one, `auto_reminder_minutes`
+before (user settings), unless the task turns it off. `Task.auto_sent_for` is their memory.
 """
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 
 from praxis.db import utcnow
 from praxis.domain import tasks
@@ -111,7 +115,7 @@ def delete_reminder(session: Session, actor: Actor, reminder_id: str) -> None:
 
 @dataclass
 class Due:
-    reminder: Reminder
+    reminder: Reminder | None  # None: the automatic one
     task: Task
     moment: datetime
 
@@ -126,18 +130,70 @@ def due_reminders(session: Session, now: datetime | None = None) -> list[Due]:
         .join(UserSettings, UserSettings.user_id == Reminder.owner_id)
         .where(Task.is_completed.is_(False), Task.deleted_at.is_(None))
     )
-    due = []
+    due: list[Due] = []
+    chosen = set()  # moments the user asked for
     for reminder, task, timezone in rows:
         moment = fire_moment(reminder, task, ZoneInfo(timezone))
+        if moment is not None:
+            chosen.add((task.id, moment))
         if moment is None or moment > now or reminder.sent_for == moment:
             continue
         if moment < now - LATE:
             reminder.sent_for = moment  # missed while stopped: skip
             continue
         due.append(Due(reminder, task, moment))
+    for item in _automatic(session, now):
+        if (item.task.id, item.moment) in chosen:
+            mark_sent(item)  # one notification is enough
+        else:
+            due.append(item)
     session.flush()
     return due
 
 
-def mark_sent(reminder: Reminder, moment: datetime) -> None:
-    reminder.sent_for = moment
+def automatic_minutes(session: Session, task: Task) -> int | None:
+    """Minutes between the automatic reminder of the task and its time; None without one."""
+    if task.due_time is None or not task.auto_reminder:
+        return None
+    return session.get_one(UserSettings, task.owner_id).auto_reminder_minutes
+
+
+def _automatic(session: Session, now: datetime) -> list[Due]:
+    """The automatic reminders whose moment has come, at most LATE ago. A task changed
+    after that moment (created or moved ten minutes before its time) gets none: the user
+    has just seen it."""
+    day = timedelta(days=1)
+    rows = session.execute(
+        select(Task, UserSettings.timezone, UserSettings.auto_reminder_minutes)
+        .join(UserSettings, UserSettings.user_id == Task.owner_id)
+        .where(
+            Task.is_completed.is_(False),
+            Task.deleted_at.is_(None),
+            Task.auto_reminder.is_(True),
+            Task.due_time.is_not(None),
+            UserSettings.auto_reminder_minutes.is_not(None),
+            # Wide enough for every time zone; the exact moment is checked below.
+            Task.due_date >= (now - 2 * day).date(),
+            Task.due_date <= (now + timedelta(minutes=MAX_MINUTES_BEFORE) + 2 * day).date(),
+        )
+    )
+    due = []
+    for task, timezone, minutes in rows:
+        moment = task_moment(task, ZoneInfo(timezone))
+        if moment is None or minutes is None:  # pragma: no cover - excluded by the query
+            continue
+        moment = (moment - timedelta(minutes=minutes)).astimezone(UTC)
+        if now - LATE <= moment <= now and task.auto_sent_for != moment:
+            if task.updated_at <= moment:
+                due.append(Due(None, task, moment))
+            else:
+                mark_sent(Due(None, task, moment))
+    return due
+
+
+def mark_sent(due: Due) -> None:
+    if due.reminder is not None:
+        due.reminder.sent_for = due.moment
+    else:
+        due.task.auto_sent_for = due.moment
+        flag_modified(due.task, "updated_at")  # not a change of the task: keeps the date

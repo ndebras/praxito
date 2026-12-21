@@ -17,16 +17,20 @@ const BEFORE = [
   { label: "1 day before", minutes: 1440 },
 ];
 
+/** "30 min before", "2 h before", "1 day before"… */
+export function beforeLabel(minutes: number): string {
+  if (minutes === 0) return "At the task's time";
+  if (minutes % 1440 === 0) return `${minutes / 1440} day${minutes > 1440 ? "s" : ""} before`;
+  if (minutes % 60 === 0) return `${minutes / 60} h before`;
+  return `${minutes} min before`;
+}
+
 export function reminderLabel(reminder: Reminder, timezone: string, today: string): string {
   if (reminder.remind_at) {
     const { day, time } = localMoment(reminder.remind_at, timezone);
     return `${dayLabel(day, today)} ${time}`;
   }
-  const minutes = reminder.minutes_before ?? 0;
-  if (minutes === 0) return "At the task's time";
-  if (minutes % 1440 === 0) return `${minutes / 1440} day${minutes > 1440 ? "s" : ""} before`;
-  if (minutes % 60 === 0) return `${minutes / 60} h before`;
-  return `${minutes} min before`;
+  return beforeLabel(reminder.minutes_before ?? 0);
 }
 
 /** A local "YYYY-MM-DDTHH:MM" in a zone, as an ISO instant with its offset. */
@@ -47,7 +51,10 @@ export function zonedInstant(local: string, timezone: string): string {
   return new Date(asUtc.getTime() - offset).toISOString();
 }
 
-/** Reminders of a task (PLA-06): before its time, or at a moment. */
+/**
+ * Reminders of a task (PLA-06): before its time, or at a moment; and the automatic one of
+ * the settings, which a task with a time can turn off.
+ */
 export function Reminders({ task }: { task: Task }) {
   const client = useQueryClient();
   const me = useMe();
@@ -74,8 +81,17 @@ export function Reminders({ task }: { task: Task }) {
     mutationFn: (id: string) => unwrap(api.DELETE("/api/v1/reminders/{reminder_id}", { params: { path: { reminder_id: id } } })),
     onSuccess: () => void refresh(),
   });
+  const automatic = task.due_time ? (me.data?.auto_reminder_minutes ?? null) : null;
+  const setAutomatic = useMutation({
+    mutationFn: (on: boolean) => unwrap(api.PATCH("/api/v1/tasks/{task_id}", { params: { path: { task_id: task.id } }, body: { auto_reminder: on } })),
+    onSuccess: () => {
+      setChoice("");
+      return client.invalidateQueries({ queryKey: ["tasks"] });
+    },
+  });
   const pick = (value: string) => {
     setChoice(value);
+    if (value === "auto") return setAutomatic.mutate(true);
     if (value !== "" && value !== "at") add.mutate({ minutes_before: Number(value) });
   };
   return (
@@ -84,6 +100,7 @@ export function Reminders({ task }: { task: Task }) {
         Reminders
       </Typography>
       <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, mb: 1 }}>
+        {automatic !== null && task.auto_reminder && <Chip variant="outlined" label={`${beforeLabel(automatic)} (automatic)`} onDelete={() => setAutomatic.mutate(false)} />}
         {(list.data ?? []).map((r) => (
           <Chip key={r.id} label={reminderLabel(r, timezone, today)} onDelete={() => remove.mutate(r.id)} />
         ))}
@@ -91,6 +108,7 @@ export function Reminders({ task }: { task: Task }) {
       <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
         <TextField select size="small" label="Add a reminder" value={choice} onChange={(e) => pick(e.target.value)} sx={{ minWidth: 200 }}>
           {task.due_time ? BEFORE.map((b) => <MenuItem key={b.minutes} value={String(b.minutes)}>{b.label}</MenuItem>) : null}
+          {automatic !== null && !task.auto_reminder && <MenuItem value="auto">{beforeLabel(automatic)} (automatic)</MenuItem>}
           <MenuItem value="at">At a moment…</MenuItem>
         </TextField>
         {choice === "at" && (
@@ -102,6 +120,7 @@ export function Reminders({ task }: { task: Task }) {
           </>
         )}
       </Stack>
+      {setAutomatic.isError && <Alert severity="error" sx={{ mt: 1 }}>Not changed: {setAutomatic.error.message}</Alert>}
       {add.isError && <Alert severity="error" sx={{ mt: 1 }}>Not added: {add.error.message}</Alert>}
     </Box>
   );

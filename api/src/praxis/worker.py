@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from praxis import notify
 from praxis.db import get_session_factory, utcnow
 from praxis.domain import attachments, comments, reminders, tasks
+from praxis.models import UserSettings
 from praxis.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -29,22 +30,26 @@ def _message(due: reminders.Due, settings: Settings) -> notify.Message:
         title=task.content,
         body=f"Reminder{at}" + (f": {task.description[:120]}" if task.description else ""),
         url=f"{settings.base_url.rstrip('/')}/today?task={task.id}",
-        tag=f"reminder-{due.reminder.id}",
+        tag=f"reminder-{due.reminder.id if due.reminder else task.id}",
     )
 
 
 def send_reminders(settings: Settings, now: datetime | None = None) -> int:
-    """Sends every due reminder by push and email; returns how many went off."""
+    """Sends every due reminder by push, and by email as the user chose (never, only when
+    no notification went out, or always); returns how many went off."""
     with get_session_factory()() as session:
         due = reminders.due_reminders(session, now)
         for item in due:
             message = _message(item, settings)
-            notify.send_push(session, settings, item.reminder.owner_id, message)
-            try:
-                notify.send_email(settings, message)
-            except OSError as error:  # smtplib errors are OSErrors
-                logger.warning("reminder email failed: %s", error)
-            reminders.mark_sent(item.reminder, item.moment)
+            owner_id = item.task.owner_id
+            pushed = notify.send_push(session, settings, owner_id, message)
+            choice = session.get_one(UserSettings, owner_id).reminder_email
+            if choice == "always" or (choice == "fallback" and pushed == 0):
+                try:
+                    notify.send_email(settings, message)
+                except OSError as error:  # smtplib errors are OSErrors
+                    logger.warning("reminder email failed: %s", error)
+            reminders.mark_sent(item)
         session.commit()
         return len(due)
 

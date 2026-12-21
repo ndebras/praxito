@@ -41,6 +41,36 @@ function setup(fields: Record<string, unknown> = {}, extra: Record<string, unkno
 describe("task details", () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it("turns the automatic reminder off and on again for one task", async () => {
+    const { patches } = setup({ due_date: "2026-12-21", due_time: "15:00:00" }, { "GET /api/v1/tasks/T1/reminders": [] });
+    renderAt("/inbox?task=T1");
+    const chip = (await screen.findByText("30 min before (automatic)")).closest(".MuiChip-root") as HTMLElement;
+    await userEvent.click(within(chip).getByTestId("CancelIcon"));
+    await vi.waitFor(() => expect(screen.queryByText("30 min before (automatic)")).toBeNull());
+    await userEvent.click(screen.getByRole("combobox", { name: "Add a reminder" }));
+    await userEvent.click(await screen.findByRole("option", { name: "30 min before (automatic)" }));
+    expect(await screen.findByText("30 min before (automatic)")).toBeInTheDocument();
+    expect(patches).toEqual([{ auto_reminder: false }, { auto_reminder: true }]);
+  });
+
+  it("completes a recurring task and resets its sub-tasks, with undo", async () => {
+    const sent: unknown[] = [];
+    const undo = [{ task_id: "T1", action: "update", changes: { due_date: "2026-12-21" } }, { task_id: "T2", action: "complete" }];
+    setup(
+      { due_date: "2026-12-21", recurrence_rule: "FREQ=WEEKLY", recurrence_text: "every week", subtasks: { completed: 1, total: 2 } },
+      {
+        "POST /api/v1/tasks/batch": async (request: Request) => {
+          sent.push(((await request.json()) as { operations: unknown }).operations);
+          return { undo };
+        },
+      },
+    );
+    renderAt("/inbox?task=T1");
+    await userEvent.click(await screen.findByRole("button", { name: "Complete and reset sub-tasks" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Undo", hidden: true }));
+    await vi.waitFor(() => expect(sent).toEqual([[{ task_id: "T1", action: "complete_and_reset" }], undo]));
+  });
+
   it("opens from the list and closes", async () => {
     setup();
     renderAt("/inbox");

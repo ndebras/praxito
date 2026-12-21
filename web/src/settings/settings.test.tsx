@@ -92,5 +92,38 @@ describe("settings", () => {
     renderAt("/settings");
     const section = await screen.findByRole("region", { name: "Notifications" });
     expect(await within(section).findByText("Notifications are not set up on this server yet.")).toBeInTheDocument();
+    expect(within(section).getByText("Emails are not set up on this server yet.")).toBeInTheDocument();
+  });
+
+  it("changes the automatic reminder and the emails", async () => {
+    let shown = { ...me, auto_reminder_minutes: 45 as number | null };
+    const sent: unknown[] = [];
+    fakeApi({
+      "GET /api/v1/me": () => shown,
+      "GET /api/v1/projects": [],
+      "GET /api/v1/labels": [],
+      "GET /api/v1/filters": [],
+      "GET /api/v1/tokens": [],
+      "GET /api/v1/push/config": { public_key: null, email: true },
+      "PATCH /api/v1/settings/reminders": async (request: Request) => {
+        const body = (await request.json()) as object;
+        sent.push(body);
+        shown = { ...shown, ...body };
+        return body;
+      },
+    });
+    renderAt("/settings");
+    const delay = await screen.findByRole("combobox", { name: "Automatic reminder" });
+    expect(delay).toHaveTextContent("45 min before");
+    await userEvent.click(delay);
+    await userEvent.click(await screen.findByRole("option", { name: "None" }));
+    await vi.waitFor(() => expect(delay).toHaveTextContent("None"));
+    const email = screen.getByRole("combobox", { name: "Reminders by email" });
+    expect(email).toHaveTextContent("Only when no notification could be sent");
+    await userEvent.click(email);
+    await userEvent.click(await screen.findByRole("option", { name: "Never" }));
+    await vi.waitFor(() => expect(email).toHaveTextContent("Never"));
+    expect(sent).toEqual([{ auto_reminder_minutes: null }, { reminder_email: "never" }]);
+    expect(screen.getByRole("button", { name: "Send a test" })).toBeEnabled(); // by email
   });
 });

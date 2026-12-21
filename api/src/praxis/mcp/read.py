@@ -153,6 +153,9 @@ def get_task(
                 }
                 for r in found
             ]
+        minutes = reminders.automatic_minutes(session, task)
+        if minutes is not None:
+            data["automatic_reminder_minutes_before"] = minutes
         remarks = comments.list_comments(session, actor, task_id=task.id)
         if remarks:
             data["comments"] = [comment_json(c, zone) for c in remarks]

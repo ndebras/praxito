@@ -126,6 +126,9 @@ class TaskFields(BaseModel):
     recurrence_until: date | None = None
     deadline_date: date | None = None
     duration_minutes: int | None = None
+    auto_reminder: bool | None = Field(
+        None, description="False: no automatic reminder for this task"
+    )
     labels: list[str] | None = Field(None, description="Label names, created when missing")
     child_order: int | None = None
 
@@ -163,6 +166,9 @@ class TaskOut(BaseModel):
     recurrence_until: date | None
     deadline_date: date | None
     duration_minutes: int | None
+    auto_reminder: bool = Field(
+        description="Whether the automatic reminder of the settings applies, if the task has a time"
+    )
     labels: list[str]
     is_completed: bool
     completed_at: datetime | None
@@ -205,6 +211,7 @@ class TaskOut(BaseModel):
             recurrence_until=task.recurrence_until,
             deadline_date=task.deadline_date,
             duration_minutes=task.duration_minutes,
+            auto_reminder=task.auto_reminder,
             labels=sorted(label.name for label in task.labels),
             is_completed=task.is_completed,
             completed_at=task.completed_at,

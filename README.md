@@ -51,6 +51,7 @@ Protocol.
 
 **Get reminded**
 - Reminders by Web Push on desktop, Android and iPhone (installable PWA), or by email.
+- An automatic reminder before every task with a time, 30 minutes by default.
 
 **Work with Claude**
 - A built-in MCP server with OAuth 2.1: add it to claude.ai as a custom connector and
@@ -129,6 +130,7 @@ procedure is in [docs/ci-cd.md](docs/ci-cd.md); in short:
 | Web app | [docs/web.md](docs/web.md) |
 | MCP server, OAuth, tools, connecting claude.ai | [docs/mcp.md](docs/mcp.md) |
 | Backups to Google Drive, restore | [docs/backups.md](docs/backups.md) |
+| Supervision: Uptime Kuma, external check | [docs/supervision.md](docs/supervision.md) |
 | Rules for AI assistants working on the code | [CLAUDE.md](CLAUDE.md) |
 
 ## Status
@@ -140,6 +142,7 @@ user per installation, and new features follow the author's needs.
 | --- | --- |
 | 1.0 | Sign-in, data model, REST API, quick add, recurrences, web app and PWA, MCP server, backups |
 | 1.1 | Sections, deadlines and durations, Upcoming, view options, filter language and search, activity log, API tokens, export, reminders and notifications, performance work |
+| 1.2 | Boards, view bar, bulk actions, comments and attached files, short references, automatic reminders, email choice, supervision |
 
 ## Contributing
 

@@ -205,7 +205,13 @@ export function previousValues(task: Task, patch: TaskPatch): TaskPatch {
 
 function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
   const client = useQueryClient();
-  const { remove, offerUndo } = useTaskActions();
+  const { remove, offerUndo, completeAndReset } = useTaskActions();
+  const [resetting, setResetting] = useState(false);
+  const reset = async () => {
+    setResetting(true);
+    await completeAndReset(task);
+    setResetting(false);
+  };
   const [moveError, setMoveError] = useState<string | null>(null);
   const projects = useProjects();
   const labels = useQuery({ queryKey: ["labels"], queryFn: fetchLabels });
@@ -278,6 +284,11 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
         />
       </Stack>
       <RecurrenceField task={task} onSave={save} />
+      {task.recurrence_rule && !task.is_completed && !!task.subtasks?.total && (
+        <Button size="small" variant="outlined" disabled={resetting} onClick={() => void reset()} title="Moves the task to its next date and reopens its done sub-tasks">
+          Complete and reset sub-tasks
+        </Button>
+      )}
       <Stack direction="row" spacing={1.5}>
         <TextField
           label="Deadline"
