@@ -914,6 +914,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/karma": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Karma
+         * @description Points, level, goals and streaks (SUI-03), worked out from the activity log.
+         */
+        get: operations["get_karma_api_v1_karma_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Goals
+         * @description Sets the goals from today on: the points and streaks of the past stay.
+         */
+        put: operations["set_goals_api_v1_settings_goals_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tokens": {
         parameters: {
             query?: never;
@@ -1497,6 +1537,29 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** DayPointsOut */
+        DayPointsOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Completed
+             * @description Points of the tasks completed
+             */
+            completed: number;
+            /**
+             * Bonus
+             * @description Points of the goals reached
+             */
+            bonus: number;
+            /**
+             * Late
+             * @description Points lost for tasks more than 4 days late
+             */
+            late: number;
+        };
         /** Deleted */
         Deleted: {
             /** Type */
@@ -1625,6 +1688,24 @@ export interface components {
             /** Item Order */
             item_order?: number | null;
         };
+        /** GoalsBody */
+        GoalsBody: {
+            /**
+             * Daily
+             * @description Tasks per day; 0: no goal
+             */
+            daily: number;
+            /**
+             * Weekly
+             * @description Tasks per week; 0: no goal
+             */
+            weekly: number;
+            /**
+             * Days Off
+             * @description Days that do not break a streak, 1 (Monday) to 7 (Sunday)
+             */
+            days_off: number[];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1642,6 +1723,39 @@ export interface components {
              * @description The published ICS link of the agenda
              */
             url: string;
+        };
+        /** KarmaOut */
+        KarmaOut: {
+            /** Points */
+            points: number;
+            /** Level */
+            level: string;
+            /**
+             * Level Points
+             * @description Points where this level starts
+             */
+            level_points: number;
+            /**
+             * Next Level
+             * @description Null at the highest one
+             */
+            next_level: string | null;
+            /** Next Level Points */
+            next_level_points: number | null;
+            goals: components["schemas"]["GoalsBody"];
+            /** Today Count */
+            today_count: number;
+            /** Week Count */
+            week_count: number;
+            /** @description In days */
+            daily_streak: components["schemas"]["StreakOut"];
+            /** @description In weeks */
+            weekly_streak: components["schemas"]["StreakOut"];
+            /**
+             * Days
+             * @description The last 7 days, today last
+             */
+            days: components["schemas"]["DayPointsOut"][];
         };
         /** LabelIn */
         LabelIn: {
@@ -2052,6 +2166,13 @@ export interface components {
             name?: string | null;
             /** Description */
             description?: string | null;
+        };
+        /** StreakOut */
+        StreakOut: {
+            /** Current */
+            current: number;
+            /** Best */
+            best: number;
         };
         /**
          * SubscriptionIn
@@ -4307,6 +4428,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductivityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_karma_api_v1_karma_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KarmaOut"];
+                };
+            };
+        };
+    };
+    set_goals_api_v1_settings_goals_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalsBody"];
                 };
             };
             /** @description Validation Error */

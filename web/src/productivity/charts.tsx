@@ -18,51 +18,58 @@ export function Columns({ label, columns, goal }: { label: string; columns: Colu
   const top = ticks.at(-1)!;
   const at = (value: number) => `${(value / top) * 100}%`;
   return (
-    <Box role="group" aria-label={label} sx={{ display: "flex", pt: 1 }}>
-      <Box aria-hidden sx={{ position: "relative", width: 28, height: PLOT, flexShrink: 0 }}>
-        {ticks.map((tick) => (
-          <Typography key={tick} variant="caption" color="text.secondary" sx={{ position: "absolute", right: 8, bottom: at(tick), transform: "translateY(50%)" }}>
-            {tick}
+    <Box role="group" aria-label={label}>
+      {/* Above the plot: on it, the name would hide the top of a column. */}
+      {goal && (
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
+          <Box aria-hidden sx={{ width: 24, borderTop: "1.5px dashed", borderColor: "text.secondary" }} />
+          <Typography variant="caption" color="text.secondary">
+            {goal.name}: {goal.value}
           </Typography>
-        ))}
-      </Box>
-      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-        <Box sx={{ position: "relative", height: PLOT }}>
+        </Box>
+      )}
+      <Box sx={{ display: "flex", pt: 1 }}>
+        <Box aria-hidden sx={{ position: "relative", width: 28, height: PLOT, flexShrink: 0 }}>
           {ticks.map((tick) => (
-            <Box key={tick} aria-hidden sx={{ position: "absolute", left: 0, right: 0, bottom: at(tick), borderTop: 1, borderColor: "divider" }} />
+            <Typography key={tick} variant="caption" color="text.secondary" sx={{ position: "absolute", right: 8, bottom: at(tick), transform: "translateY(50%)" }}>
+              {tick}
+            </Typography>
           ))}
-          <Box sx={{ position: "absolute", inset: 0, display: "flex" }}>
+        </Box>
+        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+          <Box sx={{ position: "relative", height: PLOT }}>
+            {ticks.map((tick) => (
+              <Box key={tick} aria-hidden sx={{ position: "absolute", left: 0, right: 0, bottom: at(tick), borderTop: 1, borderColor: "divider" }} />
+            ))}
+            <Box sx={{ position: "absolute", inset: 0, display: "flex" }}>
+              {columns.map((column) => (
+                <Tooltip key={column.key} title={column.title} placement="top" arrow>
+                  <Box
+                    role="img"
+                    tabIndex={0}
+                    aria-label={column.title}
+                    sx={{ flex: 1, minWidth: 0, display: "flex", alignItems: "flex-end", justifyContent: "center", px: "1px", outlineOffset: -2, "&:hover > div, &:focus-visible > div": { opacity: 0.75 } }}
+                  >
+                    <Box sx={{ width: "100%", maxWidth: 24, height: at(column.value), bgcolor: "primary.main", borderRadius: "4px 4px 0 0" }} />
+                  </Box>
+                </Tooltip>
+              ))}
+            </Box>
+            {goal && (
+              <Box aria-hidden sx={{ position: "absolute", left: 0, right: 0, bottom: at(goal.value), borderTop: "1.5px dashed", borderColor: "text.secondary", pointerEvents: "none" }} />
+            )}
+          </Box>
+          <Box aria-hidden sx={{ display: "flex", height: 20 }}>
             {columns.map((column) => (
-              <Tooltip key={column.key} title={column.title} placement="top" arrow>
-                <Box
-                  role="img"
-                  tabIndex={0}
-                  aria-label={column.title}
-                  sx={{ flex: 1, minWidth: 0, display: "flex", alignItems: "flex-end", justifyContent: "center", px: "1px", outlineOffset: -2, "&:hover > div, &:focus-visible > div": { opacity: 0.75 } }}
-                >
-                  <Box sx={{ width: "100%", maxWidth: 24, height: at(column.value), bgcolor: "primary.main", borderRadius: "4px 4px 0 0" }} />
-                </Box>
-              </Tooltip>
+              <Box key={column.key} sx={{ flex: 1, minWidth: 0, position: "relative" }}>
+                {column.tick && (
+                  <Typography variant="caption" color="text.secondary" sx={{ position: "absolute", left: 0, whiteSpace: "nowrap" }}>
+                    {column.tick}
+                  </Typography>
+                )}
+              </Box>
             ))}
           </Box>
-          {goal && (
-            <Box aria-hidden sx={{ position: "absolute", left: 0, right: 0, bottom: at(goal.value), borderTop: "1.5px dashed", borderColor: "text.secondary", pointerEvents: "none" }}>
-              <Typography variant="caption" color="text.secondary" sx={{ position: "absolute", right: 0, bottom: 0, bgcolor: "background.default", px: 0.5 }}>
-                {goal.name} {goal.value}
-              </Typography>
-            </Box>
-          )}
-        </Box>
-        <Box aria-hidden sx={{ display: "flex", height: 20 }}>
-          {columns.map((column) => (
-            <Box key={column.key} sx={{ flex: 1, minWidth: 0, position: "relative" }}>
-              {column.tick && (
-                <Typography variant="caption" color="text.secondary" sx={{ position: "absolute", left: 0, whiteSpace: "nowrap" }}>
-                  {column.tick}
-                </Typography>
-              )}
-            </Box>
-          ))}
         </Box>
       </Box>
     </Box>

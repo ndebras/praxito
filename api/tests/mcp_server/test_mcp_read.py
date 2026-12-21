@@ -193,6 +193,8 @@ def test_get_productivity(mcp: McpClient, data: dict[str, Any]) -> None:
     result = mcp.call("get_productivity", weeks=1)["data"]
     assert len(result["weeks"]) == 1
     assert sum(result["days"].values()) == result["weeks"][0]["count"]
+    assert result["karma"]["level"] == "Beginner"
+    assert result["karma"]["daily_goal"] == 5
 
 
 def test_get_completed(mcp: McpClient, data: dict[str, Any], session: Session) -> None:
