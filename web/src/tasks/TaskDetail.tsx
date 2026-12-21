@@ -21,6 +21,7 @@ import { api, unwrap, type Task } from "../api/client";
 import { projectTree, useProjects } from "../app/projects";
 import { useSections } from "../sections/sections";
 import { priorityColor } from "./format";
+import { Comments } from "../comments/Comments";
 import { Reminders } from "../reminders/Reminders";
 import { Markdown } from "./Markdown";
 import { useTaskActions } from "./TaskActions";
@@ -328,6 +329,7 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
         renderInput={(params) => <TextField {...params} label="Labels" placeholder="Add a label" />}
       />
       <Reminders task={task} />
+      <Comments on={{ taskId: task.id }} />
     </Stack>
   );
 }

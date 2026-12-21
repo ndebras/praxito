@@ -42,7 +42,9 @@ the faulty part.
 | `GET/POST /api/v1/labels`, `PATCH/DELETE /api/v1/labels/{id}` | Labels |
 | `GET/POST /api/v1/filters`, `GET/PATCH/DELETE /api/v1/filters/{id}` | Saved filters (FIL-02): `name`, `query`, `color`; a query that cannot run is refused |
 | `GET /api/v1/views/filter?query=` | Runs a filter query (see `docs/filters.md`): `[{query, tasks}]`, one group per comma-separated part |
-| `GET /api/v1/search?q=&limit=50` | Full-text search of titles and descriptions, open tasks first (FIL-04) |
+| `GET /api/v1/search?q=&limit=50` | Full-text search of titles and descriptions, open tasks first, then of comments (FIL-04) |
+| `GET/POST /api/v1/tasks/{id}/comments`, `GET/POST /api/v1/projects/{id}/comments` | Comments (ORG-08), oldest first: `{content}` in Markdown, at most 15,000 characters. Those of a project are on the project itself, not on its tasks |
+| `PATCH/DELETE /api/v1/comments/{id}`, `POST /api/v1/comments/{id}/restore` | Edit, delete, and restore within 30 days |
 | `POST /api/v1/tasks`, `GET/PATCH/DELETE /api/v1/tasks/{id}` | Tasks; DELETE moves to the trash |
 | `POST /api/v1/tasks/batch` | Many tasks at once (ORG-10), all or nothing, at most 1000: `{operations: [{task_id, action, changes, add_labels, remove_labels}]}`, `action` being `update` (default), `complete`, `reopen`, `delete` or `restore`. Answers `{undo: [...]}`, the operations that put everything back |
 | `POST /api/v1/tasks/{id}/complete`, `/reopen` | Complete (with sub-tasks), reopen (with parents). A recurring task moves to its next date instead; `?reset_subtasks=true` reopens its done sub-tasks (see `docs/recurrence.md`) |
@@ -69,7 +71,8 @@ A task's `section_id` must be a section of its project: setting it also sets the
 and moving a task to another project takes it out of its section. Sub-tasks always share
 their parent's project and section. Task lists (views, project tasks, `GET /tasks/{id}`)
 give `subtasks: {completed, total}` for tasks with direct sub-tasks (ORG-04). Sub-tasks
-in lists also give `parent_content`, the title of their parent.
+in lists also give `parent_content`, the title of their parent. `comment_count` is the
+number of comments of the task.
 
 PATCH changes only the fields sent; `null` clears a nullable field (date, time,
 recurrence, deadline, duration, parent…). Tasks take label **names**: missing labels are

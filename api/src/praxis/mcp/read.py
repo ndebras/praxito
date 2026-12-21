@@ -11,6 +11,7 @@ from pydantic import Field
 from praxis import filters as language
 from praxis.domain import (
     activity,
+    comments,
     filters,
     labels,
     projects,
@@ -24,6 +25,7 @@ from praxis.mcp import oauth
 from praxis.mcp.common import (
     PAGE_SIZE,
     answer,
+    comment_json,
     filter_json,
     label_json,
     object_names,
@@ -131,7 +133,7 @@ def find_tasks(
 
 
 def get_task(task_id: Annotated[str, Field(description="Task id")]) -> CallToolResult:
-    """One task with all its fields and its direct sub-tasks."""
+    """One task with all its fields, its direct sub-tasks and its comments."""
     with transaction(oauth.SCOPE_READ) as (session, actor):
         zone = views.user_zone(session, actor)
         task = tasks.get_task(session, actor, task_id)
@@ -149,9 +151,28 @@ def get_task(task_id: Annotated[str, Field(description="Task id")]) -> CallToolR
                 }
                 for r in found
             ]
+        remarks = comments.list_comments(session, actor, task_id=task.id)
+        if remarks:
+            data["comments"] = [comment_json(c, zone) for c in remarks]
         children = views.subtasks(session, actor, task.id)
         data["subtasks"] = [task_json(t, names, zone) for t in children]
     return answer(f"Task {task.content!r}, {len(children)} sub-task(s).", data)
+
+
+def find_comments(
+    task_id: Annotated[str | None, Field(description="Task id")] = None,
+    project: ProjectRef = None,
+    cursor: Cursor = None,
+    limit: Limit = PAGE_SIZE,
+) -> CallToolResult:
+    """Comments of a task, or of a project itself (not of its tasks), oldest first."""
+    with transaction(oauth.SCOPE_READ) as (session, actor):
+        project_id = projects.resolve_project(session, actor, project).id if project else None
+        found = comments.list_comments(session, actor, task_id=task_id, project_id=project_id)
+        page, following = paginate(found, cursor, limit)
+        zone = views.user_zone(session, actor)
+        data = {"comments": [comment_json(c, zone) for c in page], "next_cursor": following}
+    return answer(f"{len(found)} comment(s), {len(page)} shown.", data)
 
 
 def find_projects(
@@ -318,7 +339,7 @@ def get_completed(
 def get_activity(
     task: Annotated[str | None, Field(description="Only this task's history (task id)")] = None,
     type: Annotated[
-        Literal["task", "project", "section", "label", "filter"] | None,
+        Literal["task", "project", "section", "label", "filter", "comment"] | None,
         Field(description="Only changes to this kind of object"),
     ] = None,
     origin: Annotated[

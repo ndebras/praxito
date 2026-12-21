@@ -29,7 +29,7 @@ tighter than `|`. Commas separate independent filters, shown as separate lists:
 | `subtask` | Sub-tasks |
 | `created: …`, `created before: …`, `created after: …` | Creation day |
 | `completed`, `completed: …`, `completed before: …`, `completed after: …` | Completed tasks |
-| `search: <words>` | Title or description holds every word (full-text index) |
+| `search: <words>` | Title and description, or one comment, hold every word (full-text index) |
 | `all` | Every task |
 
 Names compare without case, and `*` is a wildcard (`#Client*`, `@home*`). A name that
@@ -53,6 +53,10 @@ Every error names its cause and position: the message ends with `(at character N
 app underlines. An unknown term suggests `search: <term>` and lists the terms.
 
 ## Full-text search (FIL-04)
+
+Comments have an index of their own, `comments_fts`, built the same way (migration 0011).
+A search lists the tasks whose title or description matches, then those with a comment
+that holds every word.
 
 `tasks_fts` is an SQLite FTS5 table over the tasks' title and description, with the
 `unicode61 remove_diacritics 2` tokenizer: case and accents are ignored. Triggers keep it

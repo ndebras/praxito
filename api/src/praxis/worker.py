@@ -15,7 +15,7 @@ from fastapi import FastAPI
 
 from praxis import notify
 from praxis.db import get_session_factory, utcnow
-from praxis.domain import reminders, tasks
+from praxis.domain import comments, reminders, tasks
 from praxis.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -52,6 +52,7 @@ def send_reminders(settings: Settings, now: datetime | None = None) -> int:
 def purge_trash() -> int:
     with get_session_factory()() as session:
         count = tasks.purge_trash(session)
+        comments.purge_deleted(session)
         session.commit()
         return count
 

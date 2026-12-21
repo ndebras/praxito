@@ -113,7 +113,15 @@ def test_export(client: TestClient) -> None:
     as_json = client.get("/api/v1/export")
     assert as_json.headers["content-disposition"].startswith('attachment; filename="praxis-')
     data = as_json.json()
-    assert set(data) == {"exported_at", "projects", "sections", "labels", "filters", "tasks"}
+    assert set(data) == {
+        "exported_at",
+        "projects",
+        "sections",
+        "labels",
+        "filters",
+        "tasks",
+        "comments",
+    }
     assert [t["content"] for t in data["tasks"]] == ['Café, "quoted"']
 
     as_csv = client.get("/api/v1/export", params={"format": "csv"})

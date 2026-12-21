@@ -431,12 +431,13 @@ def reschedule_overdue(session: Session, actor: Actor, day: date | None = None) 
 
 
 TRASH_DAYS = 30
+TRASH = timedelta(days=TRASH_DAYS)
 
 
 def purge_trash(session: Session, now: datetime | None = None) -> int:
     """Deletes for good the tasks in the trash for more than 30 days, every user's
     (run by the worker); each deletion is logged with origin `system`."""
-    limit = (now or utcnow()) - timedelta(days=TRASH_DAYS)
+    limit = (now or utcnow()) - TRASH
     old = list(
         session.scalars(select(Task).where(Task.deleted_at.is_not(None), Task.deleted_at < limit))
     )

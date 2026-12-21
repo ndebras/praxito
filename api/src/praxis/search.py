@@ -1,10 +1,10 @@
 """Full-text search of tasks (FIL-04): the only module that knows SQLite's FTS5.
 
-`tasks_fts` indexes the title and description of every task, kept up to date by
-triggers. It is an external-content table keyed on the tasks' rowid. Migration 0007
-creates it with `install()`; since a later batch migration that rebuilds `tasks` drops
-its triggers and may renumber rowids, `repair()` runs after every migration (see
-migrations/env.py). On another database, search falls back to LIKE.
+`tasks_fts` indexes the title and description of every task, `comments_fts` the text of
+every comment, kept up to date by triggers. They are external-content tables keyed on the
+rowid. Migrations 0007 and 0011 create them; since a later batch migration that rebuilds
+`tasks` or `comments` drops their triggers and may renumber rowids, `repair()` runs after
+every migration (see migrations/env.py). On another database, search falls back to LIKE.
 """
 
 import re
@@ -16,52 +16,56 @@ from sqlalchemy.orm import Session
 from praxis.models import Task
 
 TABLE = "tasks_fts"
+COMMENTS = "comments_fts"
 
-_DDL = [
-    f"""CREATE VIRTUAL TABLE IF NOT EXISTS {TABLE} USING fts5(
-        content, description, content='tasks', content_rowid='rowid',
+
+def _ddl(table: str, columns: list[str]) -> list[str]:
+    """The index of `table`, and the triggers that keep it up to date."""
+    fts = f"{table}_fts"
+    names = ", ".join(columns)
+    old = ", ".join(f"old.{c}" for c in columns)
+    new = ", ".join(f"new.{c}" for c in columns)
+    remove = f"INSERT INTO {fts}({fts}, rowid, {names}) VALUES ('delete', old.rowid, {old});"
+    add = f"INSERT INTO {fts}(rowid, {names}) VALUES (new.rowid, {new});"
+    return [
+        f"""CREATE VIRTUAL TABLE IF NOT EXISTS {fts} USING fts5(
+        {names}, content='{table}', content_rowid='rowid',
         tokenize='unicode61 remove_diacritics 2')""",
-    f"""CREATE TRIGGER IF NOT EXISTS tasks_fts_insert AFTER INSERT ON tasks BEGIN
-        INSERT INTO {TABLE}(rowid, content, description)
-        VALUES (new.rowid, new.content, new.description);
-    END""",
-    f"""CREATE TRIGGER IF NOT EXISTS tasks_fts_delete AFTER DELETE ON tasks BEGIN
-        INSERT INTO {TABLE}({TABLE}, rowid, content, description)
-        VALUES ('delete', old.rowid, old.content, old.description);
-    END""",
-    f"""CREATE TRIGGER IF NOT EXISTS tasks_fts_update AFTER UPDATE OF content, description
-    ON tasks BEGIN
-        INSERT INTO {TABLE}({TABLE}, rowid, content, description)
-        VALUES ('delete', old.rowid, old.content, old.description);
-        INSERT INTO {TABLE}(rowid, content, description)
-        VALUES (new.rowid, new.content, new.description);
-    END""",
-]
+        f"""CREATE TRIGGER IF NOT EXISTS {fts}_insert AFTER INSERT ON {table}
+        BEGIN {add} END""",
+        f"""CREATE TRIGGER IF NOT EXISTS {fts}_delete AFTER DELETE ON {table}
+        BEGIN {remove} END""",
+        f"""CREATE TRIGGER IF NOT EXISTS {fts}_update AFTER UPDATE OF {names} ON {table}
+        BEGIN {remove} {add} END""",
+    ]
 
 
-def install(connection: Connection) -> None:
-    """Creates the index and its triggers when missing, then rebuilds the index."""
-    if connection.dialect.name != "sqlite":  # pragma: no cover - SQLite only for now
-        return
-    for statement in _DDL:
-        connection.execute(text(statement))
-    connection.execute(text(f"INSERT INTO {TABLE}({TABLE}) VALUES ('rebuild')"))
+_DDL = {
+    TABLE: _ddl("tasks", ["content", "description"]),
+    COMMENTS: _ddl("comments", ["content"]),
+}
 
 
 def repair(connection: Connection) -> None:
-    """After a migration: puts back the triggers and rebuilds the index, if installed."""
-    if connection.dialect.name != "sqlite":  # pragma: no cover
+    """After a migration: puts back the triggers and rebuilds the indexes, if installed."""
+    if connection.dialect.name != "sqlite":  # pragma: no cover - SQLite only for now
         return
-    found = connection.execute(text(f"SELECT name FROM sqlite_master WHERE name = '{TABLE}'"))
-    if found.first() is not None:
-        install(connection)
+    for table, statements in _DDL.items():
+        found = connection.execute(
+            text("SELECT name FROM sqlite_master WHERE name = :name"), {"name": table}
+        )
+        if found.first() is None:
+            continue
+        for statement in statements:
+            connection.execute(text(statement))
+        connection.execute(text(f"INSERT INTO {table}({table}) VALUES ('rebuild')"))
 
 
 def include_object(
     obj: Any, name: str | None, type_: str, reflected: bool, compare_to: Any
 ) -> bool:
     """For Alembic: the FTS tables are not models, leave them out of comparisons."""
-    return not (type_ == "table" and name is not None and name.startswith(TABLE))
+    return not (type_ == "table" and name is not None and name.startswith((TABLE, COMMENTS)))
 
 
 _WORD = re.compile(r"\w+", re.UNICODE)
@@ -75,7 +79,7 @@ def match_query(words: str) -> str | None:
 
 
 def matches(session: Session, words: str) -> ColumnElement[bool]:
-    """A condition on Task: the title or the description holds every word."""
+    """A condition on Task: the title and description, or one comment, hold every word."""
     query = match_query(words)
     if query is None:
         return literal_column("1") == literal_column("1")
@@ -85,11 +89,19 @@ def matches(session: Session, words: str) -> ColumnElement[bool]:
     rowids = text(f"SELECT rowid FROM {TABLE} WHERE {TABLE} MATCH :fts_query").bindparams(
         fts_query=query
     )
-    return literal_column("tasks.rowid").in_(rowids.columns(literal_column("rowid")))
+    commented = text(
+        f"SELECT comments.task_id FROM {COMMENTS} JOIN comments "
+        f"ON comments.rowid = {COMMENTS}.rowid WHERE {COMMENTS} MATCH :comment_query "
+        "AND comments.deleted_at IS NULL AND comments.task_id IS NOT NULL"
+    ).bindparams(comment_query=query)
+    return literal_column("tasks.rowid").in_(rowids.columns(literal_column("rowid"))) | Task.id.in_(
+        commented.columns(literal_column("task_id"))
+    )
 
 
 def search_tasks(session: Session, owner_id: str, words: str, *, limit: int = 50) -> list[Task]:
-    """Tasks (open or completed, not deleted) holding every word, best match first."""
+    """Tasks (open or completed, not deleted) holding every word, best match first,
+    then those with a comment that holds them."""
     query = match_query(words)
     if query is None:
         return []
@@ -104,5 +116,13 @@ def search_tasks(session: Session, owner_id: str, words: str, *, limit: int = 50
     ids = [
         row[0] for row in session.execute(ranked, {"q": query, "owner": owner_id, "limit": limit})
     ]
+    if len(ids) < limit:
+        others = (
+            select(Task.id)
+            .where(Task.owner_id == owner_id, Task.deleted_at.is_(None), matches(session, words))
+            .where(Task.id.not_in(ids))
+            .order_by(Task.is_completed, Task.updated_at.desc())
+        )
+        ids += session.scalars(others.limit(limit - len(ids)))
     by_id = {task.id: task for task in session.scalars(select(Task).where(Task.id.in_(ids)))}
     return [by_id[i] for i in ids if i in by_id]

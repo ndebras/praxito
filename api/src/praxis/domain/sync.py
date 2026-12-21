@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from praxis.db import utcnow
 from praxis.domain.actor import Actor
 from praxis.domain.errors import InvalidError
-from praxis.models import ActivityEvent, Filter, Label, Project, Section, Task
+from praxis.models import ActivityEvent, Comment, Filter, Label, Project, Section, Task
 
 OVERLAP = timedelta(seconds=10)
 MODELS: dict[str, Any] = {
@@ -26,7 +26,10 @@ MODELS: dict[str, Any] = {
     "label": Label,
     "filter": Filter,
     "task": Task,
+    "comment": Comment,
 }
+
+TRASHABLE = (Task, Comment)
 
 
 @dataclass
@@ -38,6 +41,7 @@ class Changes:
     labels: list[Label] = field(default_factory=list)
     filters: list[Filter] = field(default_factory=list)
     tasks: list[Task] = field(default_factory=list)
+    comments: list[Comment] = field(default_factory=list)
     deleted: list[tuple[str, str]] = field(default_factory=list)
 
 
@@ -56,8 +60,10 @@ def _parse(cursor: str) -> datetime:
 def _all(session: Session, actor: Actor, kind: str) -> list[Any]:
     model = MODELS[kind]
     query = select(model).where(model.owner_id == actor.user_id)
-    if model is Task:
-        query = query.where(Task.deleted_at.is_(None))
+    if model in TRASHABLE:
+        query = query.where(model.deleted_at.is_(None))
+    if model is Comment:  # those of a task in the trash are gone with it
+        query = query.outerjoin(Task, Task.id == Comment.task_id).where(Task.deleted_at.is_(None))
     return list(session.scalars(query.order_by(model.id)))
 
 
@@ -90,7 +96,7 @@ def changes(session: Session, actor: Actor, since: str | None = None) -> Changes
         }
         for object_id in sorted(wanted):
             obj = found.get(object_id)
-            if obj is None or (isinstance(obj, Task) and obj.deleted_at is not None):
+            if obj is None or (isinstance(obj, TRASHABLE) and obj.deleted_at is not None):
                 result.deleted.append((kind, object_id))
             else:
                 getattr(result, f"{kind}s").append(obj)

@@ -205,6 +205,26 @@ class Task(IdMixin, TimestampMixin, Base):
     labels: Mapped[list[Label]] = relationship(secondary=task_labels, lazy="selectin")
 
 
+class Comment(IdMixin, TimestampMixin, Base):
+    """A comment in Markdown, on a task or on a project (ORG-08)."""
+
+    __tablename__ = "comments"
+    __table_args__ = (
+        CheckConstraint("(task_id IS NULL) != (project_id IS NULL)", name="one_target"),
+    )
+
+    owner_id: Mapped[str] = owner_fk()
+    task_id: Mapped[str | None] = mapped_column(
+        String(ID_LENGTH), ForeignKey("tasks.id", ondelete="CASCADE"), index=True
+    )
+    project_id: Mapped[str | None] = mapped_column(
+        String(ID_LENGTH), ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    content: Mapped[str] = mapped_column(Text)
+    # Kept 30 days after its deletion, as tasks in the trash.
+    deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
 class ActivityEvent(IdMixin, Base):
     """Append-only activity log (SUI-01): every change, with its origin.
 

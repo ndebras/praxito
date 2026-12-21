@@ -162,6 +162,13 @@ Each action is one `POST /api/v1/tasks/batch`: every task changes, or none. The 
 the operations that undo it, which **Undo** and Ctrl+Z send back. While tasks are being
 selected, rows and cards cannot be dragged; completed tasks cannot be selected.
 
+## Comments
+
+The task panel ends with the comments of the task; the bubble next to a project's title
+opens those of the project (ORG-08, `src/comments/`). They use the same Markdown as
+descriptions. Ctrl+Enter sends one; a deleted comment can be brought back with **Undo**.
+Rows and cards show the number of comments of their task.
+
 ## Trash
 
 The bin icon in the task panel moves the task (and its sub-tasks) to the trash, with Undo.

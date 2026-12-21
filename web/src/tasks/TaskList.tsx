@@ -1,6 +1,7 @@
 import FlagOutlinedIcon from "@mui/icons-material/FlagOutlined";
 import TimerOutlinedIcon from "@mui/icons-material/TimerOutlined";
 import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
+import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutlined";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import EventIcon from "@mui/icons-material/Event";
 import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
@@ -74,6 +75,14 @@ function Meta({ task, today, project, nested }: { task: Task; today: string; pro
       <Box component="span" key="subtasks" aria-label={`${task.subtasks.completed} of ${task.subtasks.total} sub-tasks done`} sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
         <AccountTreeOutlinedIcon sx={{ fontSize: 14 }} />
         {task.subtasks.completed}/{task.subtasks.total}
+      </Box>,
+    );
+  }
+  if (task.comment_count) {
+    items.push(
+      <Box component="span" key="comments" aria-label={`${task.comment_count} comment${task.comment_count === 1 ? "" : "s"}`} sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+        <ChatBubbleOutlineIcon sx={{ fontSize: 14 }} />
+        {task.comment_count}
       </Box>,
     );
   }

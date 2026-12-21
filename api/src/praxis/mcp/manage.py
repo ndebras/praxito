@@ -7,7 +7,7 @@ from mcp_types import CallToolResult
 from pydantic import Field
 from sqlalchemy.orm import Session
 
-from praxis.domain import filters, labels, projects, reminders, sections
+from praxis.domain import comments, filters, labels, projects, reminders, sections
 from praxis.domain import tasks as task_service
 from praxis.domain.actor import Actor
 from praxis.mcp import oauth
@@ -228,13 +228,13 @@ def delete_tasks(ids: TaskIds, idempotency_key: IdempotencyKey = None) -> CallTo
 
 
 def delete_object(
-    type: Literal["project", "section", "label", "filter", "reminder"],
+    type: Literal["project", "section", "label", "filter", "reminder", "comment"],
     ref: Annotated[str, Field(description="Id or exact name")],
     idempotency_key: IdempotencyKey = None,
 ) -> CallToolResult:
     """Deletes a project for good, with its sub-projects and all their tasks; a section
-    (its tasks go to the trash); a label (its tasks keep existing without it); or a
-    saved filter; or a reminder (by id).
+    (its tasks go to the trash); a label (its tasks keep existing without it); a
+    saved filter; or a reminder or a comment (by id).
     This cannot be undone: confirm with the user first, and prefer archiving.
     """
 
@@ -253,6 +253,9 @@ def delete_object(
             projects.delete_project(session, actor, project.id)
         elif type == "reminder":
             reminders.delete_reminder(session, actor, ref)
+            name = ref
+        elif type == "comment":
+            comments.delete_comment(session, actor, ref)
             name = ref
         elif type == "filter":
             saved = filters.resolve_filter(session, actor, ref)

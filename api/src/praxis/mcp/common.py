@@ -26,7 +26,7 @@ from praxis.domain import projects, sections, views
 from praxis.domain.actor import Actor
 from praxis.domain.errors import DomainError
 from praxis.mcp import oauth
-from praxis.models import Filter, IdempotencyKey, Label, Project, Section, Task
+from praxis.models import Comment, Filter, IdempotencyKey, Label, Project, Section, Task
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
 # Writes that can be repeated safely (setting a value) and writes that cannot (creating).
@@ -233,3 +233,11 @@ def write(
                 )
             )
     return answer(summary, data)
+
+
+def comment_json(comment: Comment, zone: ZoneInfo) -> dict[str, Any]:
+    return {
+        "id": comment.id,
+        "at": f"{comment.created_at.astimezone(zone):%Y-%m-%d %H:%M}",
+        "text": comment.content,
+    }

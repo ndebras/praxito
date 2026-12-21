@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from praxis.api.comments import CommentOut
 from praxis.api.deps import CurrentActor, Db
 from praxis.api.filters import FilterOut
 from praxis.api.schemas import LabelOut, ProjectOut, SectionOut, TaskOut
@@ -83,6 +84,7 @@ class SyncOut(BaseModel):
     labels: list[LabelOut]
     filters: list[FilterOut]
     tasks: list[TaskOut] = Field(description="Open and completed tasks, not deleted ones")
+    comments: list[CommentOut] = Field(description="Of tasks and projects, not deleted ones")
     deleted: list[Deleted] = Field(description="Objects gone since the cursor (trash included)")
 
 
@@ -95,6 +97,7 @@ def _sync_out(db: Session, found: sync.Changes) -> SyncOut:
         labels=[LabelOut.model_validate(label) for label in found.labels],
         filters=[FilterOut.model_validate(f) for f in found.filters],
         tasks=TaskOut.many(db, found.tasks),
+        comments=[CommentOut.model_validate(c) for c in found.comments],
         deleted=[Deleted(type=kind, id=object_id) for kind, object_id in found.deleted],
     )
 

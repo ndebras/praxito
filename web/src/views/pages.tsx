@@ -7,6 +7,7 @@ import { useProjects, useSetViewStyle } from "../app/projects";
 import { useMe } from "../app/session";
 import { GroupBoard } from "../board/GroupBoard";
 import { ProjectBoard } from "../board/ProjectBoard";
+import { ProjectComments } from "../comments/ProjectComments";
 import { ProjectMenu } from "../projects/ProjectMenu";
 import { ProjectTasks } from "../sections/ProjectTasks";
 import { addDays, isoToday, shortDay } from "../tasks/format";
@@ -326,7 +327,14 @@ export function ProjectPage() {
   if (!project) return null;
   return (
     <>
-      <PageTitle actions={<ProjectMenu project={project} />}>{project.name}</PageTitle>
+      <PageTitle
+        actions={
+          <>
+            <ProjectComments project={project} />
+            <ProjectMenu project={project} />
+          </>
+        }
+      >{project.name}</PageTitle>
       <ProjectViewBar project={project} options={options} onChange={setOptions} />
       <Loaded query={query}>
         {(tasks) => (
