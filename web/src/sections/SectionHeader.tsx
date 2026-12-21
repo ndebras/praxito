@@ -84,7 +84,7 @@ export function InlineAdd({
 }
 
 /** Name of a section, with its actions: rename, move, archive, delete. */
-export function SectionHeader({ section, index, count }: { section: Section; index: number; count: number }) {
+export function SectionHeader({ section, index, count, column = false }: { section: Section; index: number; count: number; /** At the top of a board column. */ column?: boolean }) {
   const change = useSectionChange();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [renaming, setRenaming] = useState(false);
@@ -109,7 +109,7 @@ export function SectionHeader({ section, index, count }: { section: Section; ind
   }
   return (
     <>
-      <Stack direction="row" sx={{ alignItems: "center", borderBottom: 1, borderColor: "divider", mt: 3 }}>
+      <Stack direction="row" sx={{ alignItems: "center", ...(column ? { pl: 0.5 } : { borderBottom: 1, borderColor: "divider", mt: 3 }) }}>
         <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700, flexGrow: 1 }}>
           {section.name}
         </Typography>
@@ -120,10 +120,10 @@ export function SectionHeader({ section, index, count }: { section: Section; ind
       <Menu anchorEl={anchor} open={anchor !== null} onClose={close}>
         <MenuItem onClick={act(() => setRenaming(true))}>Rename</MenuItem>
         <MenuItem disabled={index === 0} onClick={act(() => change.mutate({ kind: "move", section, index: index - 1 }))}>
-          Move up
+          {column ? "Move left" : "Move up"}
         </MenuItem>
         <MenuItem disabled={index === count - 1} onClick={act(() => change.mutate({ kind: "move", section, index: index + 1 }))}>
-          Move down
+          {column ? "Move right" : "Move down"}
         </MenuItem>
         <MenuItem onClick={act(() => change.mutate({ kind: "archive", section }))}>Archive</MenuItem>
         <MenuItem onClick={act(() => setConfirming(true))} sx={{ color: "error.main" }}>

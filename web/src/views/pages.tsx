@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 import { useState, type ReactNode } from "react";
 import { useParams } from "react-router";
 import { api, unwrap, type Project, type Task } from "../api/client";
-import { useProjects } from "../app/projects";
+import { useProjects, useSetViewStyle } from "../app/projects";
 import { useMe } from "../app/session";
+import { ProjectBoard } from "../board/ProjectBoard";
 import { ProjectMenu } from "../projects/ProjectMenu";
 import { ProjectTasks } from "../sections/ProjectTasks";
 import { addDays, isoToday, shortDay } from "../tasks/format";
@@ -98,15 +99,38 @@ function CompletedTasks({ tasks, today, projects }: { tasks: Task[]; today: stri
   );
 }
 
-/** Inbox or project tasks: sections and drag and drop in manual order, else grouped lists. */
-function ListView({ projectId, label, tasks, options, today, empty }: { projectId: string; label: string; tasks: Task[]; options: ViewOptions; today: string; empty: string }) {
+const isBoard = (project?: Project) => project?.view_style === "board";
+
+/** "View options" of the Inbox or a project; a board has its own columns, so no grouping. */
+function ProjectViewMenu({ project, options, onChange }: { project?: Project; options: ViewOptions; onChange: (change: Partial<ViewOptions>) => void }) {
+  const setViewStyle = useSetViewStyle();
+  const board = isBoard(project);
+  return (
+    <ViewMenu
+      options={options}
+      onChange={onChange}
+      fields={board ? ["sort", "filter", "completed"] : undefined}
+      layout={board ? "board" : "list"}
+      onLayout={(viewStyle) => project && setViewStyle.mutate({ project, viewStyle })}
+    />
+  );
+}
+
+/**
+ * Inbox or project tasks: a board, or a list with sections and drag and drop in manual
+ * order, or grouped lists.
+ */
+function ProjectView({ project, label, tasks, options, today, empty }: { project: Project; label: string; tasks: Task[]; options: ViewOptions; today: string; empty: string }) {
   const projects = useProjectMap();
   const open = tasks.filter((t) => !t.is_completed);
   const done = tasks.filter((t) => t.is_completed);
+  if (isBoard(project)) {
+    return <ProjectBoard projectId={project.id} label={label} tasks={tasks} options={options} today={today} projects={projects} />;
+  }
   if (isManual(options)) {
     return (
       <>
-        <ProjectTasks projectId={projectId} label={label} tasks={open} today={today} empty={empty} />
+        <ProjectTasks projectId={project.id} label={label} tasks={open} today={today} empty={empty} />
         {options.showCompleted && <CompletedTasks tasks={done} today={today} />}
       </>
     );
@@ -121,10 +145,10 @@ export function InboxPage() {
   const query = useQuery({ queryKey: taskKeys.inbox(options.showCompleted), queryFn: () => fetchInbox(options.showCompleted) });
   return (
     <>
-      <PageTitle actions={<ViewMenu options={options} onChange={setOptions} />}>Inbox</PageTitle>
+      <PageTitle actions={<ProjectViewMenu project={inbox} options={options} onChange={setOptions} />}>Inbox</PageTitle>
       <Loaded query={query}>
         {(tasks) =>
-          inbox ? <ListView projectId={inbox.id} label="Inbox tasks" tasks={tasks} options={options} today={today} empty="Your Inbox is empty." /> : null
+          inbox ? <ProjectView project={inbox} label="Inbox tasks" tasks={tasks} options={options} today={today} empty="Your Inbox is empty." /> : null
         }
       </Loaded>
     </>
@@ -268,7 +292,7 @@ export function ProjectPage() {
       <PageTitle
         actions={
           <>
-            <ViewMenu options={options} onChange={setOptions} />
+            <ProjectViewMenu project={project} options={options} onChange={setOptions} />
             <ProjectMenu project={project} />
           </>
         }
@@ -277,7 +301,7 @@ export function ProjectPage() {
       </PageTitle>
       <Loaded query={query}>
         {(tasks) => (
-          <ListView projectId={project.id} label={`${project.name} tasks`} tasks={tasks} options={options} today={today} empty="No open tasks in this project." />
+          <ProjectView project={project} label={`${project.name} tasks`} tasks={tasks} options={options} today={today} empty="No open tasks in this project." />
         )}
       </Loaded>
     </>
