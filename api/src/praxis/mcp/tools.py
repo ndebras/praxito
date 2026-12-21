@@ -23,6 +23,7 @@ TOOLS: list[tuple[Callable[..., Any], str, ToolAnnotations]] = [
     (read.parse_quick_add, "Preview a quick add sentence", READ_ONLY),
     (read.get_completed, "Completed tasks", READ_ONLY),
     (read.get_activity, "Activity log", READ_ONLY),
+    (read.get_productivity, "Productivity", READ_ONLY),
     (write.add_tasks, "Add tasks", WRITE),
     (write.update_tasks, "Update tasks", IDEMPOTENT_WRITE),
     (write.complete_tasks, "Complete tasks", WRITE),

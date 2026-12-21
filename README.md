@@ -42,6 +42,7 @@ Protocol.
 - Today, Upcoming (two weeks at a glance, overdue first), deadlines, durations.
 - One-click rescheduling, a bar to sort, group and filter each view.
 - Each view as a list, a table with sortable columns, a board or a calendar.
+- Productivity: what was completed by day, week and project.
 - Kanban boards: by section in projects, by priority, date or label elsewhere; cards move by
   drag and drop, columns can be hidden.
 - A calendar by day, week or month: drag tasks to plan them, stretch them to set their duration,

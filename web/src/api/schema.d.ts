@@ -893,6 +893,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/productivity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Productivity
+         * @description Tasks completed by day, week and project over the last weeks (SUI-04). Each
+         *     completion of a recurring task counts; one that was undone does not.
+         */
+        get: operations["productivity_api_v1_productivity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tokens": {
         parameters: {
             query?: never;
@@ -1466,6 +1487,16 @@ export interface components {
              */
             attachment_ids?: string[] | null;
         };
+        /** DayCount */
+        DayCount: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Count */
+            count: number;
+        };
         /** Deleted */
         Deleted: {
             /** Type */
@@ -1719,6 +1750,41 @@ export interface components {
              * @description The token itself, shown this once only
              */
             token: string;
+        };
+        /** ProductivityOut */
+        ProductivityOut: {
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /**
+             * Days
+             * @description Every day up to today, zeros included
+             */
+            days: components["schemas"]["DayCount"][];
+            /**
+             * Weeks
+             * @description Every week, this one last
+             */
+            weeks: components["schemas"]["WeekCount"][];
+            /**
+             * Projects
+             * @description Most completed first
+             */
+            projects: components["schemas"]["ProjectCount"][];
+        };
+        /** ProjectCount */
+        ProjectCount: {
+            /**
+             * Project Id
+             * @description Null for deleted projects, together
+             */
+            project_id: string | null;
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
         };
         /** ProjectIn */
         ProjectIn: {
@@ -2391,6 +2457,17 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WeekCount */
+        WeekCount: {
+            /**
+             * Start
+             * Format: date
+             * @description Its Monday
+             */
+            start: string;
+            /** Count */
+            count: number;
         };
     };
     responses: never;
@@ -4199,6 +4276,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    productivity_api_v1_productivity_get: {
+        parameters: {
+            query?: {
+                weeks?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductivityOut"];
                 };
             };
             /** @description Validation Error */

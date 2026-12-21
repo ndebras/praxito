@@ -66,6 +66,7 @@ the faulty part.
 | `POST /api/v1/views/today/reschedule-overdue` | Moves every overdue open task to today, keeping its time; a recurring task keeps its series (PLA-05) |
 | `GET /api/v1/views/deadlines?within_days=7` | Open tasks whose deadline is past or within the given days, soonest first (PLA-03) |
 | `GET /api/v1/views/completed?start=&days=7&project_id=` | Tasks completed over `days` days (1 to 366) ending today, or from `start`; latest first (SUI-02) |
+| `GET /api/v1/productivity?weeks=4` | Tasks completed by `days`, `weeks` (from Monday, this one included) and `projects` (SUI-04), from the activity log: each completion of a recurring task counts, one that was undone does not, deleted tasks still do |
 | `GET /api/v1/activity` | Activity log, latest first (SUI-01): `object_type`, `object_id`, `origin`, `since`, `until`, `limit` (≤ 500), `before_id` (last id of the previous page). Each event gives `origin`, `client`, `title` and the changed fields `before` and `after` |
 | `GET/POST /api/v1/tokens`, `DELETE /api/v1/tokens/{id}` | Personal API tokens (web session only): list, create (value shown once), revoke |
 | `GET /api/v1/sync?since=` | Incremental sync (API-03): without `since`, every project, section, label, filter and task (open and completed; `full: true`); with the previous `cursor`, only the objects changed since then and `deleted: [{type, id}]` (trash included). Changes come from the activity log, with a 10-second overlap, so an object may come twice |
