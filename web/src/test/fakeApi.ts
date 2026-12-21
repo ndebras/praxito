@@ -72,6 +72,7 @@ export function task(fields: Record<string, unknown>) {
     created_at: "2026-12-20T10:00:00Z",
     updated_at: "2026-12-20T10:00:00Z",
     subtasks: null,
+    comment_count: 0,
     ...fields,
   };
 }

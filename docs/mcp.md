@@ -55,7 +55,8 @@ and the expected value.
 | --- | --- | --- |
 | `get_overview` | `tasks:read` | Overdue and today's tasks, deadlines past or within 7 days, Inbox count, projects |
 | `find_tasks` | `tasks:read` | Open tasks by text (full-text index: words as prefixes, accents ignored), project (id or name), section, label, priority, `due` (today, overdue, upcoming, no_date) or date bounds; paginated |
-| `get_task` | `tasks:read` | One task with its direct sub-tasks and reminders |
+| `get_task` | `tasks:read` | One task with its direct sub-tasks, reminders and comments |
+| `find_comments` | `tasks:read` | Comments of a task, or of a project itself; paginated |
 | `find_projects` | `tasks:read` | Projects, archived ones on request |
 | `find_sections` | `tasks:read` | Sections of a project or of all projects, archived ones on request |
 | `find_labels` | `tasks:read` | Labels |
@@ -71,12 +72,13 @@ and the expected value.
 | `move_tasks` | `tasks:write` | To a project or section (an empty string leaves the section), under a task, or back to the top level |
 | `reschedule_tasks` | `tasks:write` | New date (today by default); a recurring task keeps its series, and a task keeps its time unless the phrase gives one. `all_overdue` moves every overdue task |
 | `add_reminder` | `tasks:write` | A reminder at a moment (`at`: "tomorrow 9:00") or `minutes_before` the task's time (see `docs/notifications.md`) |
+| `add_comment` | `tasks:write` | A Markdown comment on a task or a project |
 | `manage_project` | `tasks:write` | Create, update, archive or restore a project (3 levels) |
 | `manage_section` | `tasks:write` | Create, rename, move, archive or restore a section |
 | `manage_label` | `tasks:write` | Create or update a label |
 | `manage_filter` | `tasks:write` | Save a filter query under a name, or change one; the query is checked first |
 | `delete_tasks` | `tasks:delete` | Moves tasks to the trash (30 days); destructive |
-| `delete_object` | `tasks:delete` | Deletes a project (with its tasks), a section (its tasks go to the trash), a label, a saved filter or a reminder for good; destructive |
+| `delete_object` | `tasks:delete` | Deletes a project (with its tasks), a section (its tasks go to the trash), a label, a saved filter, a reminder or a comment for good; destructive |
 
 Destructive tools carry `destructiveHint`, so claude.ai asks for confirmation before
 calling them; their descriptions also tell Claude to confirm with the user.

@@ -14,6 +14,7 @@ TOOLS: list[tuple[Callable[..., Any], str, ToolAnnotations]] = [
     (read.get_overview, "Overview of today", READ_ONLY),
     (read.find_tasks, "Find tasks", READ_ONLY),
     (read.get_task, "Get a task", READ_ONLY),
+    (read.find_comments, "Read comments", READ_ONLY),
     (read.find_projects, "Find projects", READ_ONLY),
     (read.find_sections, "Find sections", READ_ONLY),
     (read.find_labels, "Find labels", READ_ONLY),
@@ -29,12 +30,17 @@ TOOLS: list[tuple[Callable[..., Any], str, ToolAnnotations]] = [
     (write.move_tasks, "Move tasks", IDEMPOTENT_WRITE),
     (write.reschedule_tasks, "Reschedule tasks", IDEMPOTENT_WRITE),
     (write.add_reminder, "Add a reminder", WRITE),
+    (write.add_comment, "Add a comment", WRITE),
     (manage.manage_project, "Manage a project", WRITE),
     (manage.manage_section, "Manage a section", WRITE),
     (manage.manage_label, "Manage a label", WRITE),
     (manage.manage_filter, "Manage a saved filter", WRITE),
     (manage.delete_tasks, "Delete tasks", DESTRUCTIVE),
-    (manage.delete_object, "Delete a project, section, label, filter or reminder", DESTRUCTIVE),
+    (
+        manage.delete_object,
+        "Delete a project, section, label, filter, reminder or comment",
+        DESTRUCTIVE,
+    ),
 ]
 
 

@@ -13,12 +13,12 @@ from mcp_types import CallToolResult
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from praxis.domain import projects, quick_add, reminders, sections, views
+from praxis.domain import comments, projects, quick_add, reminders, sections, views
 from praxis.domain import tasks as task_service
 from praxis.domain.actor import Actor
 from praxis.domain.errors import InvalidError
 from praxis.mcp import oauth
-from praxis.mcp.common import MAX_BATCH, each, object_names, task_json, write
+from praxis.mcp.common import MAX_BATCH, comment_json, each, object_names, task_json, write
 from praxis.models import Task
 
 IdempotencyKey = Annotated[
@@ -348,3 +348,30 @@ def add_reminder(
         return f"Reminder set for {task.content!r}: {when}.", data
 
     return write(oauth.SCOPE_WRITE, "add_reminder", idempotency_key, change)
+
+
+def add_comment(
+    text: Annotated[str, Field(max_length=comments.CONTENT_MAX, description="Markdown")],
+    task_id: Annotated[str | None, Field(description="Task id")] = None,
+    project: Annotated[
+        str | None, Field(description="Project id or exact name, instead of a task")
+    ] = None,
+    idempotency_key: IdempotencyKey = None,
+) -> CallToolResult:
+    """Adds a comment to a task, or to a project. Use it to keep notes, decisions or
+    progress next to a task without changing its description.
+    Remove one with delete_object type=comment.
+    """
+
+    def change(session: Session, actor: Actor) -> tuple[str, Any]:
+        project_id = projects.resolve_project(session, actor, project).id if project else None
+        comment = comments.add_comment(session, actor, text, task_id=task_id, project_id=project_id)
+        target = (
+            task_service.get_task(session, actor, task_id).content
+            if task_id
+            else projects.get_project(session, actor, project_id or "").name
+        )
+        data = comment_json(comment, views.user_zone(session, actor)) | {"on": target}
+        return f"Comment added to {target!r}.", data
+
+    return write(oauth.SCOPE_WRITE, "add_comment", idempotency_key, change)

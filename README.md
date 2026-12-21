@@ -43,6 +43,7 @@ Protocol.
 - One-click rescheduling, a bar to sort, group and filter each view.
 - Kanban boards: by section in projects, by priority, date or label elsewhere; cards move by
   drag and drop, columns can be hidden.
+- Comments in Markdown on tasks and projects.
 - Bulk actions on several tasks at once, with undo.
 - A filter language (`today & p1`, `#Work & @calls`, `overdue | no date`), saved
   filters and full-text search.

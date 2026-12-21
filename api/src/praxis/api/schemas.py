@@ -7,7 +7,7 @@ from typing import Annotated, Any
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from praxis.domain import views
+from praxis.domain import comments, views
 from praxis.domain.errors import InvalidError
 from praxis.models import Task
 
@@ -174,6 +174,7 @@ class TaskOut(BaseModel):
     parent_content: str | None = Field(
         None, description="Title of the parent task, given in task lists for sub-tasks"
     )
+    comment_count: int = Field(0, description="Given in task lists and by GET /tasks/{id}")
 
     @classmethod
     def of(
@@ -181,6 +182,7 @@ class TaskOut(BaseModel):
         task: Task,
         subtasks: tuple[int, int] | None = None,
         parent_content: str | None = None,
+        comment_count: int = 0,
     ) -> "TaskOut":
         return cls(
             id=task.id,
@@ -209,17 +211,27 @@ class TaskOut(BaseModel):
             updated_at=task.updated_at,
             subtasks=SubtaskCount(completed=subtasks[0], total=subtasks[1]) if subtasks else None,
             parent_content=parent_content,
+            comment_count=comment_count,
         )
 
     @classmethod
     def many(cls, session: Session, tasks: Sequence[Task]) -> list["TaskOut"]:
-        """Tasks with their sub-task counter (ORG-04) and parent's title, in two queries."""
-        counts = views.subtask_counts(session, [task.id for task in tasks])
+        """Tasks with their sub-task (ORG-04) and comment counters and their parent's
+        title, in three queries."""
+        ids = [task.id for task in tasks]
+        counts = views.subtask_counts(session, ids)
+        commented = comments.comment_counts(session, ids)
         parents = views.parent_contents(
             session, [task.parent_id for task in tasks if task.parent_id]
         )
         return [
-            cls.of(task, counts.get(task.id), parents.get(task.parent_id or "")) for task in tasks
+            cls.of(
+                task,
+                counts.get(task.id),
+                parents.get(task.parent_id or ""),
+                commented.get(task.id, 0),
+            )
+            for task in tasks
         ]
 
 
