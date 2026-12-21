@@ -27,3 +27,49 @@ test("shows a project as a calendar and opens a task from it", async ({ page }) 
   await page.goto(`/projects/${project.id}`);
   await expect(calendar).toBeVisible();
 });
+
+test("plans a task from the panel, moves it and stretches it", async ({ page, isMobile }) => {
+  test.skip(isMobile, "drag with a mouse; touch drag uses a long press");
+  const headers = { "X-CSRF-Token": await signIn(page) };
+  const post = async (path: string, data: object) => (await page.request.post(`/api/v1/${path}`, { data, headers })).json();
+  const project = await post("projects", { name: unique("E2E plan"), view_style: "calendar" });
+  const task = await post("tasks", { content: "Write the report", project_id: project.id });
+  const saved = async () => {
+    const { due_date, due_time, duration_minutes } = await (await page.request.get(`/api/v1/tasks/${task.id}`)).json();
+    return [due_date, due_time, duration_minutes];
+  };
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 10 });
+    await page.mouse.up();
+  };
+  await page.goto(`/projects/${project.id}`);
+  const calendar = page.getByRole("region", { name: `${project.name} calendar` });
+  await calendar.getByRole("button", { name: "Day", exact: true }).click();
+  await calendar.getByRole("button", { name: "To plan" }).click();
+
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(new Date());
+  const hour = async (label: string) => (await calendar.getByText(label, { exact: true }).boundingBox())!;
+  const center = (box: { x: number; y: number; width: number; height: number }) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  const ten = await hour("10:00");
+  await drag(center((await page.getByRole("list", { name: "Tasks to plan" }).getByText("Write the report").boundingBox())!), { x: ten.x + 250, y: ten.y + 5 });
+  await expect(page.getByText("Task rescheduled")).toBeVisible();
+  await expect.poll(saved).toEqual([today, "10:00:00", null]);
+  await expect(page.getByText("Every task has a time.")).toBeVisible();
+
+  const block = calendar.getByText("Write the report").filter({ visible: true });
+  const box = (await block.boundingBox())!;
+  const step = (await hour("11:00")).y - ten.y;
+  await drag(center(box), { x: center(box).x, y: center(box).y + 2 * step });
+  await expect.poll(saved).toEqual([today, "12:00:00", null]);
+
+  // The bottom edge, one hour further: 30 minutes become 90.
+  const event = (await calendar.getByRole("button", { name: /12:00.*Write the report/ }).boundingBox())!;
+  const edge = { x: event.x + event.width / 2, y: event.y + event.height - 1 };
+  await drag(edge, { x: edge.x, y: edge.y + step });
+  await expect.poll(saved).toEqual([today, "12:00:00", 90]);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(saved).toEqual([today, "12:00:00", null]);
+});

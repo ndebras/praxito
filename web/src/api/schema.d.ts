@@ -606,6 +606,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/views/unscheduled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unscheduled
+         * @description Open tasks without a time, to plan on a calendar (VUE-04): dated ones first.
+         */
+        get: operations["unscheduled_api_v1_views_unscheduled_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/views/calendar": {
         parameters: {
             query?: never;
@@ -3429,6 +3449,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpcomingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unscheduled_api_v1_views_unscheduled_get: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+                /** @description A filter query */
+                query?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"][];
                 };
             };
             /** @description Validation Error */
