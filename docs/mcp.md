@@ -56,7 +56,7 @@ and the expected value.
 | `get_overview` | `tasks:read` | Overdue and today's tasks, deadlines past or within 7 days, Inbox count, projects |
 | `find_tasks` | `tasks:read` | Open tasks by text (full-text index: words as prefixes, accents ignored), project (id or name), section, label, priority, `due` (today, overdue, upcoming, no_date) or date bounds; paginated |
 | `get_task` | `tasks:read` | One task with its direct sub-tasks, reminders and comments |
-| `find_comments` | `tasks:read` | Comments of a task, or of a project itself; paginated |
+| `find_comments` | `tasks:read` | Comments of a task, or of a project itself, with the names of their files; paginated |
 | `find_projects` | `tasks:read` | Projects, archived ones on request |
 | `find_sections` | `tasks:read` | Sections of a project or of all projects, archived ones on request |
 | `find_labels` | `tasks:read` | Labels |

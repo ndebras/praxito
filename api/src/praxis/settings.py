@@ -5,6 +5,7 @@ from typing import Self
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 # Placeholder account of local development and tests, where no GitHub sign-in is needed.
 LOCAL_GITHUB_ID = 1
@@ -37,6 +38,9 @@ class Settings(BaseSettings):
     # GitHub user ids (they never change, unlike logins) that may sign in, as a JSON
     # list: PRAXIS_ALLOWED_GITHUB_IDS=[1234567]. Empty in dev and prod: nobody can.
     allowed_github_ids: list[int] = []
+
+    # Largest file that can be attached to a comment.
+    attachment_max_mb: int = 5
 
     # Backups to Google Drive (docs/backups.md). One OAuth client ("Desktop app") of the
     # Google Cloud project "Praxis", with the drive.file scope: Praxito only sees the
@@ -88,6 +92,16 @@ class Settings(BaseSettings):
                 f"PRAXIS_BASE_URL is required in {self.environment} "
                 f"(set it in /etc/praxis/{self.environment}.conf)"
             )
+
+    @property
+    def attachment_max_bytes(self) -> int:
+        return self.attachment_max_mb * 1024 * 1024
+
+    @property
+    def attachments_path(self) -> Path:
+        """Folder of the attached files: always next to the database, with which they are
+        backed up and restored."""
+        return Path(make_url(self.database_url).database or "praxis.db").parent / "attachments"
 
     @property
     def is_local(self) -> bool:

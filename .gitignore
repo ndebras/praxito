@@ -26,6 +26,7 @@ id_ed25519*
 /deploy/secrets.*.dec.env
 
 # Local data
+/api/attachments/
 *.db
 *.sqlite
 *.sqlite-wal

@@ -3,6 +3,7 @@
     praxis-backup run                     back up now, then delete expired backups
     praxis-backup list                    backups in Drive, newest first
     praxis-backup fetch [NAME] DEST       download a backup (default: newest), uncompressed
+    praxis-backup fetch-files NAME        put back the attached files of that backup
 
 Runs with the environment of praxis@<env> (systemd unit praxis-backup@<env>).
 """
@@ -12,7 +13,7 @@ import logging
 import sys
 from pathlib import Path
 
-from praxis.backup.core import BackupError, fetch_backup, list_backups, run_backup
+from praxis.backup.core import BackupError, fetch_backup, fetch_files, list_backups, run_backup
 from praxis.backup.drive import DriveClient, DriveError
 from praxis.settings import Settings, get_settings
 
@@ -41,6 +42,8 @@ def main(argv: list[str] | None = None, settings: Settings | None = None) -> int
     commands.add_parser("list", help="backups in Drive, newest first")
     fetch = commands.add_parser("fetch", help="download a backup, uncompressed and checked")
     fetch.add_argument("names", nargs="+", metavar="[NAME] DEST")
+    files = commands.add_parser("fetch-files", help="put back the attached files of a backup")
+    files.add_argument("name", help="name of the database backup")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="praxis-backup: %(message)s")
@@ -49,12 +52,16 @@ def main(argv: list[str] | None = None, settings: Settings | None = None) -> int
         drive = drive_client(settings)
         if args.command == "run":
             result = run_backup(settings, drive)
-            print(
-                f"{result.uploaded.name} uploaded, {len(result.deleted)} expired backup(s) deleted"
-            )
+            names = " and ".join(f.name for f in (result.uploaded, result.files) if f)
+            print(f"{names} uploaded, {len(result.deleted)} expired backup(s) deleted")
         elif args.command == "list":
             for backup in list_backups(settings, drive):
                 print(f"{backup.name}\t{backup.size}\t{backup.created.isoformat()}")
+        elif args.command == "fetch-files":
+            count = fetch_files(settings, drive, args.name)
+            print(
+                "no attached files in this backup" if count is None else f"{count} file(s) put back"
+            )
         else:
             if len(args.names) > 2:
                 parser.error("fetch takes [NAME] DEST")

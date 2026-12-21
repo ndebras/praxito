@@ -236,8 +236,9 @@ def write(
 
 
 def comment_json(comment: Comment, zone: ZoneInfo) -> dict[str, Any]:
+    files = [{"name": a.name, "type": a.mime_type, "size": a.size} for a in comment.attachments]
     return {
         "id": comment.id,
         "at": f"{comment.created_at.astimezone(zone):%Y-%m-%d %H:%M}",
         "text": comment.content,
-    }
+    } | ({"files": files} if files else {})

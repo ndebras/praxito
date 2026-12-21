@@ -169,6 +169,11 @@ opens those of the project (ORG-08, `src/comments/`). They use the same Markdown
 descriptions. Ctrl+Enter sends one; a deleted comment can be brought back with **Undo**.
 Rows and cards show the number of comments of their task.
 
+**Attach files** adds files to a comment (ORG-09), at most 5 MB each; an image can also be
+pasted in the text box. Each file is sent as soon as it is chosen, and the comment may have
+no text. Images are shown small and open in place; other files are downloaded. **Edit
+comment** also removes or adds files.
+
 ## Trash
 
 The bin icon in the task panel moves the task (and its sub-tasks) to the trash, with Undo.

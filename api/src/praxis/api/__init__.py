@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from praxis.api import (
     account,
     activity,
+    attachments,
     comments,
     filters,
     labels,
@@ -51,5 +52,6 @@ def install_api(app: FastAPI) -> None:
         account,
         reminders,
         comments,
+        attachments,
     ):
         app.include_router(module.router, prefix="/api/v1")

@@ -155,10 +155,38 @@ class DriveClient:
         ).json()
         return DriveFile.from_api(data)
 
+    def upload_large(self, path: Path, folder_id: str, mime_type: str) -> DriveFile:
+        """Upload a file of any size without loading it in memory (resumable upload,
+        sent in one go)."""
+        size = path.stat().st_size
+        session = self._request(
+            "POST",
+            UPLOAD_URL,
+            params={"uploadType": "resumable", "fields": FILE_FIELDS},
+            headers={"X-Upload-Content-Type": mime_type, "X-Upload-Content-Length": str(size)},
+            json={"name": path.name, "parents": [folder_id]},
+        )
+        with path.open("rb") as content:
+            data = self._request(
+                "PUT",
+                session.headers["location"],
+                headers={"Content-Type": mime_type, "Content-Length": str(size)},
+                content=content,
+            ).json()
+        return DriveFile.from_api(data)
+
     def download(self, file_id: str, destination: Path) -> None:
-        with destination.open("wb") as out:
-            response = self._request("GET", f"{API_URL}/files/{file_id}", params={"alt": "media"})
-            out.write(response.content)
+        url = f"{API_URL}/files/{file_id}"
+        headers = {"Authorization": f"Bearer {self._token()}"}
+        with (
+            destination.open("wb") as out,
+            self._http.stream("GET", url, params={"alt": "media"}, headers=headers) as response,
+        ):
+            if response.status_code >= 400:
+                response.read()
+                raise DriveError(f"GET {url}: {response.status_code} {response.text.strip()}")
+            for chunk in response.iter_bytes():
+                out.write(chunk)
 
     def delete(self, file_id: str) -> None:
         self._request("DELETE", f"{API_URL}/files/{file_id}")

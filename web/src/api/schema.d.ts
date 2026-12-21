@@ -1016,6 +1016,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload
+         * @description Uploads a file: its bytes are the request body, its type the Content-Type header.
+         *     Then give its id in the `attachment_ids` of a comment; unused, it goes after a day.
+         */
+        post: operations["upload_api_v1_attachments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attachments/{attachment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download
+         * @description The file. Images are shown by the browser unless `download` is true.
+         */
+        get: operations["download_api_v1_attachments__attachment_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1082,13 +1123,39 @@ export interface components {
             /** Last Used At */
             last_used_at: string | null;
         };
+        /** AttachmentOut */
+        AttachmentOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Mime Type */
+            mime_type: string;
+            /**
+             * Size
+             * @description In bytes
+             */
+            size: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** CommentIn */
         CommentIn: {
             /**
              * Content
-             * @description Markdown
+             * @description Markdown; may be empty with files
+             * @default
              */
             content: string;
+            /**
+             * Attachment Ids
+             * @description Files uploaded for this comment
+             * @default []
+             */
+            attachment_ids: string[];
         };
         /** CommentOut */
         CommentOut: {
@@ -1113,6 +1180,21 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Attachments */
+            attachments: components["schemas"]["AttachmentOut"][];
+        };
+        /** CommentPatch */
+        CommentPatch: {
+            /**
+             * Content
+             * @description Markdown
+             */
+            content: string;
+            /**
+             * Attachment Ids
+             * @description The files the comment keeps or receives; left out: no change
+             */
+            attachment_ids?: string[] | null;
         };
         /** Deleted */
         Deleted: {
@@ -1250,6 +1332,8 @@ export interface components {
             language: string;
             /** Csrf Token */
             csrf_token: string;
+            /** Attachment Max Mb */
+            attachment_max_mb: number;
         };
         /** NewApiTokenOut */
         NewApiTokenOut: {
@@ -3948,7 +4032,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CommentIn"];
+                "application/json": components["schemas"]["CommentPatch"];
             };
         };
         responses: {
@@ -3990,6 +4074,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_api_v1_attachments_post: {
+        parameters: {
+            query: {
+                /** @description File name */
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_api_v1_attachments__attachment_id__get: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
                 };
             };
             /** @description Validation Error */

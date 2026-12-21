@@ -1,16 +1,18 @@
 # Backups
 
-Each environment's SQLite database is copied every night to the owner's Google Drive.
+Each environment's SQLite database and the files attached to comments are copied every
+night to the owner's Google Drive.
 No rclone and **10 days** of retention. Backups are not encrypted by Praxito: anyone with
 access to the Drive folder can read them.
 
 | | |
 | --- | --- |
 | What | Consistent online copy (SQLite backup API, safe while the app runs), checked with `PRAGMA integrity_check`, gzip-compressed |
+| Attached files | Every file of `/srv/praxis/<env>/data/attachments/`, in a second archive of the same date, complete every night. None is sent while there is no file |
 | Where | Google Drive of the owner's account: `Praxis backups/prod/` and `Praxis backups/dev/` at the root |
-| Name | `praxis-<env>-YYYYMMDDTHHMMSSZ.db.gz` (UTC) |
+| Name | `praxis-<env>-YYYYMMDDTHHMMSSZ.db.gz` and `praxis-<env>-YYYYMMDDTHHMMSSZ.files.tar` (UTC) |
 | When | Daily at 03:30 Europe/Brussels (+ up to 15 min), timer `praxis-backup@<env>.timer`; a run missed while the VPS was off happens at boot |
-| Retention | Backups older than 10 days are deleted after each upload; the newest backup is always kept |
+| Retention | Backups older than 10 days are deleted after each upload; the newest backup and the newest archive of files are always kept |
 | Check | The MD5 returned by Drive must match the uploaded file |
 
 Code: `api/src/praxis/backup/` (Drive v3 over `httpx`, no Google library). Settings:
@@ -68,7 +70,9 @@ praxis-restore prod                                   # the newest backup
 praxis-restore prod praxis-prod-20261221T023012Z.db.gz  # a given one
 ```
 
-`praxis-restore` downloads the backup as `praxis` and checks it, stops `praxis@<env>`,
+`praxis-restore` downloads the backup as `praxis` and checks it, puts back the attached
+files of that backup that are missing on the VPS (a file never changes, so those present are
+left alone), stops `praxis@<env>`,
 keeps the current database in `/srv/praxis/<env>/backups/…-before-restore.db`, puts the
 backup in place, runs the migrations (a backup taken before a newer release is brought up
 to date), restarts the service and checks `/health`. Changes made after the backup are
@@ -76,6 +80,10 @@ lost.
 
 To look into a backup without restoring it, on any machine: download it from Drive, then
 `gunzip praxis-prod-….db.gz && sqlite3 praxis-prod-….db`.
+
+To put back only the attached files, without touching the database, run
+`praxis-backup fetch-files praxis-prod-….db.gz` with the environment of the service, as
+`praxis-restore` does.
 
 ## Installing on the VPS
 
@@ -89,3 +97,6 @@ install -m 755 deploy/vps/praxis-restore /usr/local/sbin/praxis-restore
 systemctl daemon-reload
 systemctl enable --now praxis-backup@prod.timer praxis-backup@dev.timer
 ```
+
+`praxis-restore` changed in V1.2 to put back the attached files: install it again with the
+second `install` line. The backup itself needs nothing: it comes with the release.

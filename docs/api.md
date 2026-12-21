@@ -43,8 +43,10 @@ the faulty part.
 | `GET/POST /api/v1/filters`, `GET/PATCH/DELETE /api/v1/filters/{id}` | Saved filters (FIL-02): `name`, `query`, `color`; a query that cannot run is refused |
 | `GET /api/v1/views/filter?query=` | Runs a filter query (see `docs/filters.md`): `[{query, tasks}]`, one group per comma-separated part |
 | `GET /api/v1/search?q=&limit=50` | Full-text search of titles and descriptions, open tasks first, then of comments (FIL-04) |
-| `GET/POST /api/v1/tasks/{id}/comments`, `GET/POST /api/v1/projects/{id}/comments` | Comments (ORG-08), oldest first: `{content}` in Markdown, at most 15,000 characters. Those of a project are on the project itself, not on its tasks |
-| `PATCH/DELETE /api/v1/comments/{id}`, `POST /api/v1/comments/{id}/restore` | Edit, delete, and restore within 30 days |
+| `GET/POST /api/v1/tasks/{id}/comments`, `GET/POST /api/v1/projects/{id}/comments` | Comments (ORG-08), oldest first: `{content, attachment_ids}`, the content in Markdown, at most 15,000 characters; it may be empty with files. Those of a project are on the project itself, not on its tasks |
+| `PATCH/DELETE /api/v1/comments/{id}`, `POST /api/v1/comments/{id}/restore` | Edit, delete, and restore within 30 days. `attachment_ids`, when sent, replaces the files of the comment |
+| `POST /api/v1/attachments?name=` | Uploads a file (ORG-09): its bytes as the body, its type in `Content-Type`, at most 5 MB (`PRAXIS_ATTACHMENT_MAX_MB`). Give its id to a comment (at most 10 files each) within a day, or it goes |
+| `GET /api/v1/attachments/{id}` | The file, for its owner only. Images are shown by the browser unless `?download=true`; everything else is downloaded, as it could run scripts |
 | `POST /api/v1/tasks`, `GET/PATCH/DELETE /api/v1/tasks/{id}` | Tasks; DELETE moves to the trash |
 | `POST /api/v1/tasks/batch` | Many tasks at once (ORG-10), all or nothing, at most 1000: `{operations: [{task_id, action, changes, add_labels, remove_labels}]}`, `action` being `update` (default), `complete`, `reopen`, `delete` or `restore`. Answers `{undo: [...]}`, the operations that put everything back |
 | `POST /api/v1/tasks/{id}/complete`, `/reopen` | Complete (with sub-tasks), reopen (with parents). A recurring task moves to its next date instead; `?reset_subtasks=true` reopens its done sub-tasks (see `docs/recurrence.md`) |

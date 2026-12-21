@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Restores one environment's database from a backup in Google Drive (docs/backups.md).
+# Restores one environment's database and attached files from a backup in Google Drive (docs/backups.md).
 #   praxis-restore <dev|prod> list           backups in Drive, newest first
 #   praxis-restore <dev|prod> [backup-name]  restore one (default: the newest)
-# Steps: download and check the backup (as praxis), stop praxis@<env>, keep the current
-# database in /srv/praxis/<env>/backups, put the backup in place, migrate, restart,
-# check /health. Run as root.
+# Steps: download and check the backup (as praxis), put back the attached files that are
+# missing, stop praxis@<env>, keep the current database in /srv/praxis/<env>/backups, put
+# the backup in place, migrate, restart, check /health. Run as root.
 set -Eeuo pipefail
 umask 022
 
@@ -49,7 +49,12 @@ fi
 restored="$data_dir/restore-$$.db"
 trap 'rm -f "$restored"' EXIT
 log "downloading ${name:-the newest backup}"
-if [[ -n "$name" ]]; then as_praxis fetch "$name" "$restored"; else as_praxis fetch "$restored"; fi
+if [[ -n "$name" ]]; then fetched="$(as_praxis fetch "$name" "$restored")"; else fetched="$(as_praxis fetch "$restored")"; fi
+name="${fetched%% -> *}"
+log "downloaded $name"
+# Attached files never change: only the missing ones are added, nothing is replaced.
+if files="$(as_praxis fetch-files "$name")"; then log "attached files: $files"
+else log "WARNING: attached files not restored; try again with: praxis-restore $env $name"; fi
 
 log "stopping $service"
 systemctl stop "$service"

@@ -224,6 +224,25 @@ class Comment(IdMixin, TimestampMixin, Base):
     # Kept 30 days after its deletion, as tasks in the trash.
     deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
+    attachments: Mapped[list["Attachment"]] = relationship(
+        lazy="selectin", order_by="Attachment.id", passive_deletes=True
+    )
+
+
+class Attachment(IdMixin, TimestampMixin, Base):
+    """A file of a comment (ORG-09); its content is in the attachments folder, under its id."""
+
+    __tablename__ = "attachments"
+
+    owner_id: Mapped[str] = owner_fk()
+    # None: just uploaded, or removed from its comment; deleted after a day.
+    comment_id: Mapped[str | None] = mapped_column(
+        String(ID_LENGTH), ForeignKey("comments.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(255))
+    mime_type: Mapped[str] = mapped_column(String(100))
+    size: Mapped[int] = mapped_column(Integer)
+
 
 class ActivityEvent(IdMixin, Base):
     """Append-only activity log (SUI-01): every change, with its origin.

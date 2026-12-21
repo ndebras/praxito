@@ -43,7 +43,7 @@ Protocol.
 - One-click rescheduling, a bar to sort, group and filter each view.
 - Kanban boards: by section in projects, by priority, date or label elsewhere; cards move by
   drag and drop, columns can be hidden.
-- Comments in Markdown on tasks and projects.
+- Comments in Markdown on tasks and projects, with attached files.
 - Bulk actions on several tasks at once, with undo.
 - A filter language (`today & p1`, `#Work & @calls`, `overdue | no date`), saved
   filters and full-text search.
@@ -59,7 +59,7 @@ Protocol.
 
 **Own your data**
 - REST API with personal API tokens, JSON export, activity log and completed history.
-- SQLite database, nightly backups to Google Drive, one-command restore.
+- SQLite database, nightly backups to Google Drive (attached files included), one-command restore.
 - European defaults: weeks start on Monday, 24-hour clock, day/month dates.
 
 ## How it works
