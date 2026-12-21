@@ -45,7 +45,6 @@ jobs:
     runs-on: ubuntu-24.04
     environment:
       name: dev
-      url: ${{ vars.DEV_URL }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -57,8 +56,8 @@ jobs:
       - uses: ./.github/actions/deploy
         with:
           ssh-key: ${{ secrets.DEPLOY_SSH_KEY_DEV }}
-          host: ${{ vars.VPS_HOST }}
+          host: ${{ secrets.VPS_HOST }}
           port: ${{ vars.VPS_SSH_PORT || '22' }}
-          known-hosts: ${{ vars.VPS_KNOWN_HOSTS }}
+          known-hosts: ${{ secrets.VPS_KNOWN_HOSTS }}
           sha: ${{ github.sha }}
           archive: dist/praxis-${{ github.sha }}.tar.gz

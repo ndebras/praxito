@@ -21,7 +21,8 @@ from praxis.settings import get_settings
 
 def local_actor() -> Actor | None:
     settings = get_settings()
-    github_id = int(os.environ.get("PRAXIS_MCP_GITHUB_ID") or settings.allowed_github_ids[0])
+    configured = os.environ.get("PRAXIS_MCP_GITHUB_ID")
+    github_id = int(configured) if configured else next(iter(settings.allowed_github_ids), None)
     with get_session_factory()() as session:
         user = session.scalars(select(User).where(User.github_id == github_id)).one_or_none()
         return Actor(user_id=user.id, origin="mcp", client="stdio") if user else None

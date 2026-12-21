@@ -23,7 +23,7 @@ export function fakeApi(routes: Record<string, Handler | unknown>) {
 
 export const me = {
   id: "U1",
-  github_login: "ndebras",
+  github_login: "octocat",
   timezone: "Europe/Brussels",
   language: "en",
   csrf_token: "csrf-1",

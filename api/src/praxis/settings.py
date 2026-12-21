@@ -6,8 +6,8 @@ from typing import Self
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Nicolas's GitHub account (user id, which never changes, unlike the login).
-DEFAULT_ALLOWED_GITHUB_IDS = [1036666]
+# Placeholder account of local development and tests, where no GitHub sign-in is needed.
+LOCAL_GITHUB_ID = 1
 
 
 class Settings(BaseSettings):
@@ -34,8 +34,9 @@ class Settings(BaseSettings):
     # GitHub OAuth app of this environment; sign-in is disabled until both are set.
     github_client_id: str | None = None
     github_client_secret: SecretStr | None = None
-    # JSON list in the environment, e.g. PRAXIS_ALLOWED_GITHUB_IDS='[1036666]'.
-    allowed_github_ids: list[int] = DEFAULT_ALLOWED_GITHUB_IDS
+    # GitHub user ids (they never change, unlike logins) that may sign in, as a JSON
+    # list: PRAXIS_ALLOWED_GITHUB_IDS=[1234567]. Empty in dev and prod: nobody can.
+    allowed_github_ids: list[int] = []
 
     # Backups to Google Drive (docs/backups.md). One OAuth client ("Desktop app") of the
     # Google Cloud project "Praxis", with the drive.file scope: Praxito only sees the
@@ -57,7 +58,7 @@ class Settings(BaseSettings):
     # Contact the push services may use (VAPID "sub" claim): a mailto: address or an
     # https: URL. Defaults to base_url.
     vapid_subject: str = ""
-    # Email reminders through SMTP (Exchange OVH); off until host, user, password and
+    # Email reminders through SMTP; off until host, user, password and
     # recipient are set.
     smtp_host: str | None = None
     smtp_port: int = 587
@@ -65,6 +66,12 @@ class Settings(BaseSettings):
     smtp_password: SecretStr | None = None
     smtp_from: str | None = None
     notify_email: str | None = None
+
+    @model_validator(mode="after")
+    def default_allowed_github_ids(self) -> Self:
+        if not self.allowed_github_ids and self.is_local:
+            self.allowed_github_ids = [LOCAL_GITHUB_ID]
+        return self
 
     @model_validator(mode="after")
     def default_base_url(self) -> Self:

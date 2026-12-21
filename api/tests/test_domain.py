@@ -13,7 +13,7 @@ from praxis.models import ActivityEvent, Project, Task
 
 @pytest.fixture
 def actor(session: Session) -> Actor:
-    user = ensure_user(session, github_id=1036666, github_login="nicolas")
+    user = ensure_user(session, github_id=4242, github_login="octocat")
     return Actor(user_id=user.id, origin="web")
 
 
@@ -39,10 +39,10 @@ def events(session: Session, object_id: str) -> list[ActivityEvent]:
 def test_first_sign_in_creates_settings_and_inbox(session: Session, actor: Actor) -> None:
     inbox = projects.get_inbox(session, actor)
     assert inbox.is_inbox and inbox.name == "Inbox"
-    again = ensure_user(session, github_id=1036666, github_login="nicolas-renamed")
+    again = ensure_user(session, github_id=4242, github_login="octocat-renamed")
     assert again.id == actor.user_id
-    assert again.github_login == "nicolas-renamed"
-    assert ensure_user(session, github_id=1036666, github_login="nicolas-renamed") is again
+    assert again.github_login == "octocat-renamed"
+    assert ensure_user(session, github_id=4242, github_login="octocat-renamed") is again
     assert len(projects.list_projects(session, actor)) == 1
 
 

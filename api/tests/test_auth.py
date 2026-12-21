@@ -10,10 +10,10 @@ from praxis.auth import GitHubClient, GitHubError, get_github_client
 from praxis.main import create_app
 from praxis.settings import Settings, get_settings
 
-NICOLAS = 1036666
+OWNER = 4242
 
 
-def github_transport(user_id: int = NICOLAS, *, token_ok: bool = True) -> httpx.MockTransport:
+def github_transport(user_id: int = OWNER, *, token_ok: bool = True) -> httpx.MockTransport:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/login/oauth/access_token":
             form = parse_qs(request.content.decode())
@@ -24,7 +24,7 @@ def github_transport(user_id: int = NICOLAS, *, token_ok: bool = True) -> httpx.
             return httpx.Response(200, json={"access_token": "gho_test"})
         if request.url.path == "/user":
             assert request.headers["authorization"] == "Bearer gho_test"
-            return httpx.Response(200, json={"id": user_id, "login": "ndebras"})
+            return httpx.Response(200, json={"id": user_id, "login": "octocat"})
         return httpx.Response(404)  # pragma: no cover
 
     return httpx.MockTransport(handler)
@@ -36,6 +36,7 @@ def make_client(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Callable[
         monkeypatch.setenv("PRAXIS_ENVIRONMENT", "test")
         monkeypatch.setenv("PRAXIS_GITHUB_CLIENT_ID", "client-id")
         monkeypatch.setenv("PRAXIS_GITHUB_CLIENT_SECRET", "client-secret")
+        monkeypatch.setenv("PRAXIS_ALLOWED_GITHUB_IDS", f"[{OWNER}]")
         for key, value in env.items():
             monkeypatch.setenv(f"PRAXIS_{key.upper()}", value)
         app: FastAPI = create_app()
@@ -72,7 +73,7 @@ def test_github_sign_in(make_client: Callable[..., TestClient]) -> None:
     assert "httponly" in cookie.lower() and "samesite=lax" in cookie.lower()
 
     me = client.get("/api/v1/me").json()
-    assert me["github_login"] == "ndebras"
+    assert me["github_login"] == "octocat"
     assert me["timezone"] == "Europe/Brussels"
     assert me["csrf_token"]
 
@@ -155,6 +156,7 @@ def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
             create_app()
     monkeypatch.setenv("PRAXIS_BASE_URL", "https://example.test")
     assert Settings().base_url == "https://example.test"
+    assert Settings().allowed_github_ids == []  # nobody signs in until it is set
     assert Settings().vapid_subject == "https://example.test"
     assert not Settings().is_local
     monkeypatch.setenv("PRAXIS_VAPID_SUBJECT", "mailto:me@example.test")

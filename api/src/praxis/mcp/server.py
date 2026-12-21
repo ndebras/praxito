@@ -18,7 +18,7 @@ from starlette.routing import Route
 from praxis.mcp import consent, context, journal, oauth, tools
 from praxis.settings import Settings
 
-INSTRUCTIONS = """Praxito is Nicolas's personal task manager.
+INSTRUCTIONS = """Praxito is the user's personal task manager.
 To add tasks, call add_tasks at once with quick add sentences ("Call Bob tomorrow
 15:00 #Work p1 @phone"): projects, labels, dates and priorities are understood there,
 so no other call is needed first. For questions about the agenda, start with

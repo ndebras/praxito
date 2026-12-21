@@ -7,13 +7,13 @@ inputs:
     description: Private SSH key bound to the target environment
     required: true
   host:
-    description: VPS host name or IP
+    description: VPS host name or IP (pass a secret, so that the logs mask it)
     required: true
   port:
     description: SSH port
     default: "22"
   known-hosts:
-    description: known_hosts line(s) of the VPS
+    description: known_hosts line(s) of the VPS (pass a secret too)
     required: true
   sha:
     description: Commit SHA of the release

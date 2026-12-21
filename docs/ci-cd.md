@@ -11,7 +11,7 @@ environment runs as a systemd service with its own Python venv, behind Apache.
 | Pull request | `ci.yml` | ruff, mypy, pytest (coverage ≥ 90 %), ESLint, tsc, Vitest, pip-audit, npm audit, gitleaks, Playwright against the API serving the built web app, `praxis-deploy` test (deploy, redeploy, rollback) |
 | `@claude` by the owner | `claude.yml` | Claude answers or works on the issue / PR |
 | Merge into `main` | `deploy-dev.yml` | CI again, release archive built **once** (`praxis-<sha>.tar.gz`, kept 90 days as a workflow artifact), deployed to dev |
-| Tag `vX.Y.Z` pushed by Nicolas | `deploy-prod.yml` | Checks the tag author and that the commit is on `main`, fetches the same archive (no rebuild), deploys it to production |
+| Tag `vX.Y.Z` pushed by the owner | `deploy-prod.yml` | Checks the tag author and that the commit is on `main`, fetches the same archive (no rebuild), deploys it to production |
 | Weekly | Dependabot | uv, npm and GitHub Actions updates, through the same CI |
 
 The release archive (`deploy/build-release.sh`) holds the app wheel and the wheels of
@@ -95,6 +95,8 @@ start without it:
 ```sh
 echo 'PRAXIS_BASE_URL=https://tasks.example.com' >> /etc/praxis/prod.conf
 echo 'PRAXIS_BASE_URL=https://tasks-dev.example.com' >> /etc/praxis/dev.conf
+# GitHub user ids that may sign in (https://api.github.com/users/<login> gives yours)
+echo 'PRAXIS_ALLOWED_GITHUB_IDS=[1234567]' | tee -a /etc/praxis/prod.conf >> /etc/praxis/dev.conf
 ```
 
 Apache: copy `deploy/apache/praxis.conf.example` into `/etc/apache2/sites-available/`,
@@ -105,9 +107,11 @@ Apache: copy `deploy/apache/praxis.conf.example` into `/etc/apache2/sites-availa
 
 - Install the Claude GitHub App on the repository.
 - Secrets: `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`), `DEPLOY_SSH_KEY_DEV`,
-  `DEPLOY_SSH_KEY_PROD` (files written by `bootstrap.sh` in `/root/praxis-bootstrap/`).
-- Variables: `VPS_HOST`, `VPS_SSH_PORT`, `VPS_KNOWN_HOSTS`, and `DEV_URL`, `PROD_URL`
-  (links shown on the deployments; optional).
+  `DEPLOY_SSH_KEY_PROD` (files written by `bootstrap.sh` in `/root/praxis-bootstrap/`),
+  `VPS_HOST` and `VPS_KNOWN_HOSTS` (printed by `bootstrap.sh`). These two are secrets, not
+  variables, because GitHub masks only secrets in the logs, which are public here. For the
+  same reason the workflows do not set the URL of the environments.
+- Variable: `VPS_SSH_PORT`, only if it is not 22 (it shows in the logs).
 - Dependabot alerts and security updates: on.
 
 ### Public repository: outside contributions

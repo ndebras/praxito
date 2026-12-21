@@ -1,6 +1,6 @@
 # Authentication
 
-Praxito has one user: Nicolas's GitHub account. Code: `api/src/praxis/auth.py`.
+Praxito has one user: the owner's GitHub account. Code: `api/src/praxis/auth.py`.
 The MCP server has its own OAuth 2.1 authorization server: see [mcp.md](mcp.md).
 
 ## Web app (API-02)
@@ -9,7 +9,7 @@ The MCP server has its own OAuth 2.1 authorization server: see [mcp.md](mcp.md).
    to GitHub (`allow_signup=false`).
 2. GitHub sends the browser back to `GET /auth/callback?code=…&state=…`. Praxito checks
    the state (single use), exchanges the code, reads `GET https://api.github.com/user`
-   and lets in only the ids of `PRAXIS_ALLOWED_GITHUB_IDS` (default: `[1036666]`).
+   and lets in only the ids of `PRAXIS_ALLOWED_GITHUB_IDS` (empty by default: nobody can sign in).
    The first sign-in creates the user, their settings and their Inbox.
 3. The session is a signed cookie `praxis_session` (HttpOnly, SameSite=Lax, Secure
    outside local development, 30 days). `next` only accepts local paths.
@@ -25,6 +25,7 @@ signed-in user with the `current_actor` dependency, which also checks the token.
 | --- | --- | --- |
 | `PRAXIS_GITHUB_CLIENT_ID`, `PRAXIS_GITHUB_CLIENT_SECRET` | SOPS secrets | OAuth app of the environment; sign-in answers 503 until set |
 | `PRAXIS_SESSION_SECRET` | SOPS secrets | Without it, a random key is used and sessions end at each restart |
+| `PRAXIS_ALLOWED_GITHUB_IDS` | `/etc/praxis/<env>.conf` on the VPS | JSON list of GitHub user ids, e.g. `[1234567]`. Required to sign in; local development and tests use a placeholder account |
 | `PRAXIS_BASE_URL` | `/etc/praxis/<env>.conf` on the VPS | Public URL, e.g. `https://tasks.example.com`. Required in dev and prod (the app refuses to start without it); `http://localhost:8000` otherwise |
 
 One GitHub OAuth app per environment, owned by the owner's account, with the callback
