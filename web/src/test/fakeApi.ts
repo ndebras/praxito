@@ -27,6 +27,7 @@ export const me = {
   timezone: "Europe/Brussels",
   language: "en",
   csrf_token: "csrf-1",
+  attachment_max_mb: 5,
 };
 
 export function project(fields: Record<string, unknown>) {

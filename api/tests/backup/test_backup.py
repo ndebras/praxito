@@ -17,6 +17,7 @@ from praxis.backup.core import (
     database_path,
     expired,
     fetch_backup,
+    fetch_files,
     list_backups,
     run_backup,
 )
@@ -37,6 +38,7 @@ class FakeDrive:
         self.fail_delete = False
         self.counter = 0
         self.now = NOW
+        self.pending: dict[str, Any] = {}
 
     def add(self, name: str, parent: str, created: datetime, mime: str = "application/gzip") -> str:
         self.counter += 1
@@ -66,7 +68,14 @@ class FakeDrive:
             file_id = self.add(body["name"], body["parents"][0], NOW, body["mimeType"])
             return httpx.Response(200, json={"id": file_id})
         if request.method == "POST" and path == "/upload/drive/v3/files":
+            if request.url.params["uploadType"] == "resumable":
+                self.pending = json.loads(request.content)
+                return httpx.Response(200, headers={"location": "https://upload.test/session"})
             return self.upload(request)
+        if request.method == "PUT" and url.host == "upload.test":
+            data = request.read()
+            assert int(request.headers["content-length"]) == len(data)
+            return self.keep(self.pending, data)
         file_id = path.rsplit("/", 1)[-1]
         if request.method == "GET":
             return httpx.Response(200, content=self.content[file_id])
@@ -97,6 +106,9 @@ class FakeDrive:
         parts = request.content.split(b"--" + boundary)
         metadata = json.loads(parts[1].split(b"\r\n\r\n", 1)[1])
         data = parts[2].split(b"\r\n\r\n", 1)[1][: -len(b"\r\n")]
+        return self.keep(metadata, data)
+
+    def keep(self, metadata: dict[str, Any], data: bytes) -> httpx.Response:
         file_id = self.add(metadata["name"], metadata["parents"][0], self.now)
         self.content[file_id] = data
         md5 = "0" * 32 if self.corrupt_md5 else hashlib.md5(data).hexdigest()  # noqa: S324
@@ -290,3 +302,42 @@ def test_cli_builds_a_client_from_settings() -> None:
         gdrive_refresh_token="r",  # noqa: S106 - test value
     )
     assert isinstance(cli.drive_client(settings), DriveClient)
+
+
+def test_attached_files_are_archived_and_put_back(
+    fake: FakeDrive,
+    drive: DriveClient,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    empty = run_backup(settings, drive, NOW - timedelta(days=1))
+    assert empty.files is None
+    assert fetch_files(settings, drive, empty.uploaded.name) is None
+
+    folder = settings.attachments_path
+    folder.mkdir()
+    kept, lost = folder / ("A" * 26), folder / ("B" * 26)
+    kept.write_bytes(b"kept")
+    lost.write_bytes(b"lost")
+    (folder / "notes.txt").write_text("not ours")
+    _, env = folder_ids(fake)
+    old = fake.add("praxis-prod-20261201T023000Z.files.tar", env, NOW - timedelta(days=20))
+
+    result = run_backup(settings, drive, NOW)
+    assert result.files is not None
+    assert result.files.name == "praxis-prod-20261221T023000Z.files.tar"
+    assert [f.id for f in result.deleted] == [old]
+    assert sorted(p.name for p in folder.parent.iterdir()) == ["attachments", "praxis.db"]
+    assert result.files.name not in [b.name for b in list_backups(settings, drive)]
+
+    lost.unlink()
+    kept.write_bytes(b"still here")
+    monkeypatch.setattr(cli, "drive_client", lambda _settings: drive)
+    assert cli.main(["fetch-files", result.uploaded.name], settings) == 0
+    assert capsys.readouterr().out == "1 file(s) put back\n"
+    assert (lost.read_bytes(), kept.read_bytes()) == (b"lost", b"still here")
+
+    fake.content[result.files.id] = b"damaged"
+    with pytest.raises(BackupError, match="MD5"):
+        fetch_files(settings, drive, result.uploaded.name)

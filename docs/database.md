@@ -40,6 +40,11 @@ that old migrations never import application code. The test suite checks that th
 migrations match the models and that they downgrade cleanly; `praxis-deploy` applies them
 on the VPS after backing up the database, and rolls back on failure.
 
-The full-text indexes of tasks and comments (`tasks_fts`, `comments_fts`, FTS5) are not models: Alembic's comparisons
-leave them out, and `migrations/env.py` repairs their triggers after every migration (see
+Files attached to comments are not in the database: `attachments` holds their name, type and
+size, and their content is in the `attachments` folder next to the database file, under
+the attachment's id. A file never changes once written. The worker deletes, every 6 hours,
+the attachments left on no comment for a day and the files that no row names any more.
+
+The full-text indexes of tasks and comments (`tasks_fts`, `comments_fts`, FTS5) are not
+models: Alembic's comparisons leave them out, and `migrations/env.py` repairs their triggers after every migration (see
 `docs/filters.md`).

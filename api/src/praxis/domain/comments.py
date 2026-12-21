@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from praxis.db import utcnow
-from praxis.domain import activity, projects, tasks
+from praxis.domain import activity, attachments, projects, tasks
 from praxis.domain.actor import Actor
 from praxis.domain.errors import InvalidError, NotFoundError
 from praxis.models import Comment
@@ -20,9 +20,9 @@ from praxis.models import Comment
 CONTENT_MAX = 15_000
 
 
-def _clean(content: str) -> str:
+def _clean(content: str, *, may_be_empty: bool = False) -> str:
     content = content.strip()
-    if not content:
+    if not content and not may_be_empty:
         raise InvalidError("a comment cannot be empty", field="content", expected="some text")
     if len(content) > CONTENT_MAX:
         raise InvalidError(
@@ -31,6 +31,11 @@ def _clean(content: str) -> str:
             expected=f"at most {CONTENT_MAX} characters",
         )
     return content
+
+
+def _snapshot(comment: Comment) -> activity.Snapshot:
+    files = [{"id": a.id, "name": a.name} for a in comment.attachments]
+    return activity.snapshot(comment) | {"attachments": files}
 
 
 def _check_target(
@@ -89,37 +94,52 @@ def add_comment(
     *,
     task_id: str | None = None,
     project_id: str | None = None,
+    attachment_ids: Sequence[str] = (),
 ) -> Comment:
+    """The text may be empty when the comment carries files."""
     _check_target(session, actor, task_id, project_id)
+    files = attachments.take(session, actor, attachment_ids)
     now = utcnow()
     comment = Comment(
         owner_id=actor.user_id,
         task_id=task_id,
         project_id=project_id,
-        content=_clean(content),
+        content=_clean(content, may_be_empty=bool(files)),
+        attachments=files,
         created_at=now,
         updated_at=now,  # later than created_at means edited
     )
     session.add(comment)
     session.flush()
-    activity.record(actor, comment, "created", after=activity.snapshot(comment))
+    activity.record(actor, comment, "created", after=_snapshot(comment))
     return comment
 
 
-def update_comment(session: Session, actor: Actor, comment_id: str, content: str) -> Comment:
+def update_comment(
+    session: Session,
+    actor: Actor,
+    comment_id: str,
+    content: str,
+    attachment_ids: Sequence[str] | None = None,
+) -> Comment:
+    """`attachment_ids` replaces the files of the comment; None keeps them."""
     comment = get_comment(session, actor, comment_id)
-    before = activity.snapshot(comment)
-    comment.content = _clean(content)
+    before = _snapshot(comment)
+    if attachment_ids is not None:
+        comment.attachments = attachments.take(session, actor, attachment_ids, comment.id)
+    comment.content = _clean(content, may_be_empty=bool(comment.attachments))
     session.flush()
-    old, new = activity.diff(before, activity.snapshot(comment))
+    old, new = activity.diff(before, _snapshot(comment))
     if new:
+        comment.updated_at = utcnow()  # also when only the files changed
+        session.flush()
         activity.record(actor, comment, "updated", before=old, after=new)
     return comment
 
 
 def delete_comment(session: Session, actor: Actor, comment_id: str) -> None:
     comment = get_comment(session, actor, comment_id)
-    activity.record(actor, comment, "deleted", before=activity.snapshot(comment))
+    activity.record(actor, comment, "deleted", before=_snapshot(comment))
     comment.deleted_at = utcnow()
     flag_modified(comment, "updated_at")  # not an edit: keeps the date
     session.flush()
@@ -130,7 +150,7 @@ def restore_comment(session: Session, actor: Actor, comment_id: str) -> Comment:
     comment.deleted_at = None
     flag_modified(comment, "updated_at")
     session.flush()
-    activity.record(actor, comment, "restored", after=activity.snapshot(comment))
+    activity.record(actor, comment, "restored", after=_snapshot(comment))
     return comment
 
 

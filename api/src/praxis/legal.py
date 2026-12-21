@@ -24,8 +24,8 @@ identifier and login, and the sessions and tokens needed to sign in. The data is
 a server rented by its user and is never sold, shared or used for advertising.</p>
 <h2>Google user data</h2>
 <p>Praxito uses the Google Drive API with the <code>drive.file</code> permission only, to
-upload daily backups of its own database to its user's Google Drive and to delete
-backups older than ten days. It can only see the folders and files it created itself.
+upload daily backups of its own database and attached files to its user's Google Drive and
+to delete backups older than ten days. It can only see the folders and files it created itself.
 It reads no other Google data. The use of information received from Google APIs adheres
 to the Google API Services User Data Policy, including the Limited Use requirements.</p>
 <h2>Revoking access</h2>

@@ -11,8 +11,11 @@ import { dayLabel, isoToday } from "../tasks/format";
 import { Markdown } from "../tasks/Markdown";
 import { useTaskActions } from "../tasks/TaskActions";
 import { taskKeys } from "../tasks/useTasks";
+import { type Attachment, FileList, FilePicker, useFiles } from "./attachments";
 
 type Comment = components["schemas"]["CommentOut"];
+/** What a comment form sends. */
+type Draft = { content: string; attachment_ids: string[] };
 /** What the comments are on. */
 export type CommentTarget = { taskId: string } | { projectId: string };
 
@@ -30,11 +33,17 @@ export function useComments(on: CommentTarget) {
   });
 }
 
-/** A text box to write a comment; Ctrl+Enter sends it. */
-function CommentForm({ initial = "", label, submit, onSubmit, onCancel }: { initial?: string; label: string; submit: string; onSubmit: (content: string) => Promise<unknown>; onCancel?: () => void }) {
+const NO_FILES: Attachment[] = [];
+
+/** A text box to write a comment, with files; Ctrl+Enter sends it. */
+function CommentForm({ initial = "", initialFiles = NO_FILES, label, submit, onSubmit, onCancel }: { initial?: string; initialFiles?: Attachment[]; label: string; submit: string; onSubmit: (draft: Draft) => Promise<unknown>; onCancel?: () => void }) {
   const [text, setText] = useState(initial);
-  const save = useMutation({ mutationFn: () => onSubmit(text.trim()), onSuccess: () => setText(initial) });
-  const ready = text.trim() !== "" && !save.isPending;
+  const files = useFiles(initialFiles);
+  const save = useMutation({
+    mutationFn: () => onSubmit({ content: text.trim(), attachment_ids: files.files.map((f) => f.id) }),
+    onSuccess: () => (setText(initial), files.reset()),
+  });
+  const ready = (text.trim() !== "" || files.files.length > 0) && files.pending === 0 && !save.isPending;
   return (
     <Stack component="form" spacing={1} onSubmit={(e) => (e.preventDefault(), ready && save.mutate())}>
       <TextField
@@ -45,6 +54,13 @@ function CommentForm({ initial = "", label, submit, onSubmit, onCancel }: { init
         autoFocus={onCancel !== undefined}
         value={text}
         onChange={(e) => setText(e.target.value)}
+        onPaste={(e) => {
+          const pasted = [...e.clipboardData.files];
+          if (pasted.length > 0) {
+            e.preventDefault();
+            void files.add(pasted);
+          }
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && ready) {
             e.preventDefault();
@@ -52,6 +68,7 @@ function CommentForm({ initial = "", label, submit, onSubmit, onCancel }: { init
           }
         }}
       />
+      <FilePicker state={files} />
       {save.isError && <Alert severity="error">Not saved: {save.error.message}</Alert>}
       <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
         {onCancel && (
@@ -67,12 +84,12 @@ function CommentForm({ initial = "", label, submit, onSubmit, onCancel }: { init
   );
 }
 
-function CommentItem({ comment, when, onEdit, onDelete }: { comment: Comment; when: string; onEdit: (content: string) => Promise<unknown>; onDelete: () => void }) {
+function CommentItem({ comment, when, onEdit, onDelete }: { comment: Comment; when: string; onEdit: (draft: Draft) => Promise<unknown>; onDelete: () => void }) {
   const [editing, setEditing] = useState(false);
   if (editing) {
     return (
       <li>
-        <CommentForm initial={comment.content} label="Edit comment" submit="Save" onCancel={() => setEditing(false)} onSubmit={(content) => onEdit(content).then(() => setEditing(false))} />
+        <CommentForm initial={comment.content} initialFiles={comment.attachments} label="Edit comment" submit="Save" onCancel={() => setEditing(false)} onSubmit={(draft) => onEdit(draft).then(() => setEditing(false))} />
       </li>
     );
   }
@@ -92,6 +109,7 @@ function CommentItem({ comment, when, onEdit, onDelete }: { comment: Comment; wh
       <Typography variant="body2" sx={{ overflowWrap: "anywhere", pr: 1 }}>
         <Markdown text={comment.content} />
       </Typography>
+      <FileList files={comment.attachments} />
     </Box>
   );
 }
@@ -106,16 +124,16 @@ export function Comments({ on }: { on: CommentTarget }) {
   // A task's list row shows its number of comments.
   const refresh = () => client.invalidateQueries({ queryKey: "taskId" in on ? taskKeys.all : keyOf(on) });
   const byId = (id: string) => ({ params: { path: { comment_id: id } } });
-  const add = async (content: string) => {
+  const add = async (body: Draft) => {
     await unwrap(
       "taskId" in on
-        ? api.POST("/api/v1/tasks/{task_id}/comments", { params: { path: { task_id: on.taskId } }, body: { content } })
-        : api.POST("/api/v1/projects/{project_id}/comments", { params: { path: { project_id: on.projectId } }, body: { content } }),
+        ? api.POST("/api/v1/tasks/{task_id}/comments", { params: { path: { task_id: on.taskId } }, body })
+        : api.POST("/api/v1/projects/{project_id}/comments", { params: { path: { project_id: on.projectId } }, body }),
     );
     await refresh();
   };
-  const edit = async (id: string, content: string) => {
-    await unwrap(api.PATCH("/api/v1/comments/{comment_id}", { ...byId(id), body: { content } }));
+  const edit = async (id: string, body: Draft) => {
+    await unwrap(api.PATCH("/api/v1/comments/{comment_id}", { ...byId(id), body }));
     await refresh();
   };
   const remove = useMutation({
@@ -143,7 +161,7 @@ export function Comments({ on }: { on: CommentTarget }) {
       {(list.data ?? []).length > 0 && (
         <Stack component="ul" spacing={1} sx={{ listStyle: "none", p: 0, m: 0, mb: 2 }}>
           {(list.data ?? []).map((comment) => (
-            <CommentItem key={comment.id} comment={comment} when={when(comment)} onEdit={(content) => edit(comment.id, content)} onDelete={() => remove.mutate(comment.id)} />
+            <CommentItem key={comment.id} comment={comment} when={when(comment)} onEdit={(draft) => edit(comment.id, draft)} onDelete={() => remove.mutate(comment.id)} />
           ))}
         </Stack>
       )}

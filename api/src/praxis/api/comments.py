@@ -5,6 +5,7 @@ from datetime import datetime
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field
 
+from praxis.api.attachments import AttachmentOut
 from praxis.api.deps import CurrentActor, Db
 from praxis.domain import comments
 
@@ -14,7 +15,17 @@ router = APIRouter(tags=["comments"])
 class CommentIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    content: str = Field("", description="Markdown; may be empty with files")
+    attachment_ids: list[str] = Field([], description="Files uploaded for this comment")
+
+
+class CommentPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     content: str = Field(description="Markdown")
+    attachment_ids: list[str] | None = Field(
+        None, description="The files the comment keeps or receives; left out: no change"
+    )
 
 
 class CommentOut(BaseModel):
@@ -26,6 +37,7 @@ class CommentOut(BaseModel):
     content: str
     created_at: datetime
     updated_at: datetime
+    attachments: list[AttachmentOut]
 
 
 @router.get("/tasks/{task_id}/comments")
@@ -37,7 +49,9 @@ def list_task_comments(task_id: str, actor: CurrentActor, db: Db) -> list[Commen
 
 @router.post("/tasks/{task_id}/comments", status_code=status.HTTP_201_CREATED)
 def add_task_comment(task_id: str, body: CommentIn, actor: CurrentActor, db: Db) -> CommentOut:
-    comment = comments.add_comment(db, actor, body.content, task_id=task_id)
+    comment = comments.add_comment(
+        db, actor, body.content, task_id=task_id, attachment_ids=body.attachment_ids
+    )
     db.commit()
     return CommentOut.model_validate(comment)
 
@@ -53,14 +67,16 @@ def list_project_comments(project_id: str, actor: CurrentActor, db: Db) -> list[
 def add_project_comment(
     project_id: str, body: CommentIn, actor: CurrentActor, db: Db
 ) -> CommentOut:
-    comment = comments.add_comment(db, actor, body.content, project_id=project_id)
+    comment = comments.add_comment(
+        db, actor, body.content, project_id=project_id, attachment_ids=body.attachment_ids
+    )
     db.commit()
     return CommentOut.model_validate(comment)
 
 
 @router.patch("/comments/{comment_id}")
-def update_comment(comment_id: str, body: CommentIn, actor: CurrentActor, db: Db) -> CommentOut:
-    comment = comments.update_comment(db, actor, comment_id, body.content)
+def update_comment(comment_id: str, body: CommentPatch, actor: CurrentActor, db: Db) -> CommentOut:
+    comment = comments.update_comment(db, actor, comment_id, body.content, body.attachment_ids)
     db.commit()
     return CommentOut.model_validate(comment)
 

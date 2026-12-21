@@ -257,6 +257,7 @@ class MeOut(BaseModel):
     timezone: str
     language: str
     csrf_token: str
+    attachment_max_mb: int
 
 
 @router.get("/api/v1/me")
@@ -268,6 +269,7 @@ def me(request: Request, user: Annotated[User, Depends(current_user)]) -> MeOut:
         timezone=user.settings.timezone,
         language=user.settings.language,
         csrf_token=request.session["csrf"],
+        attachment_max_mb=get_settings().attachment_max_mb,
     )
 
 
