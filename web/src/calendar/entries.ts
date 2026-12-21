@@ -39,6 +39,8 @@ export type CalendarEvent = {
   allDay: boolean;
   /** The background: a tint of the bar. */
   color: string;
+  startEditable: boolean;
+  durationEditable: boolean;
   extendedProps: { task: Task; projected: boolean; barColor: string };
 };
 
@@ -52,12 +54,15 @@ export function toEvents(data: CalendarData, tasks: Task[], by: ColorKey, source
     const barColor = taskColor(task, by, sources);
     return [
       {
-        id: `${task.id}:${entry.day}`,
+        id: `${task.id}:${entry.projected ? entry.day : "due"}`,
         title: task.content,
         start,
         end: entry.time ? addMinutes(start, task.duration_minutes ?? DEFAULT_MINUTES) : undefined,
         allDay: !entry.time,
         color: `color-mix(in srgb, ${barColor} 16%, var(--mui-palette-background-default))`,
+        // A later date is not the task's own yet; a completed task is in the past.
+        startEditable: !entry.projected && !task.is_completed,
+        durationEditable: !entry.projected && !task.is_completed && entry.time !== null,
         extendedProps: { task, projected: entry.projected, barColor },
       },
     ];

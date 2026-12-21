@@ -34,6 +34,17 @@ def dated_tasks(session: Session, actor: Actor, *, include_completed: bool = Fal
     return list(session.scalars(query))
 
 
+def unscheduled_tasks(
+    session: Session, actor: Actor, tasks: Sequence[Task] | None = None
+) -> list[Task]:
+    """Open tasks without a time, among `tasks` or all the user's, smart-sorted (VUE-04)."""
+    if tasks is None:
+        tasks = views.find_tasks(session, actor)
+    zone = views.user_zone(session, actor)
+    waiting = [task for task in tasks if task.due_time is None and not task.is_completed]
+    return sorted(waiting, key=lambda task: views.smart_key(task, zone))
+
+
 def place(
     session: Session, actor: Actor, tasks: Sequence[Task], first: date, last: date
 ) -> list[Entry]:

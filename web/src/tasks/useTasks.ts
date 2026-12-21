@@ -12,6 +12,7 @@ export const taskKeys = {
   today: (completed = false) => ["tasks", "today", completed] as const,
   upcoming: (start: string, days: number) => ["tasks", "upcoming", start, days] as const,
   calendar: (request: CalendarRequest) => ["tasks", "calendar", request] as const,
+  unscheduled: (source: CalendarSource) => ["tasks", "unscheduled", source] as const,
   project: (id: string, completed = false) => ["tasks", "project", id, completed] as const,
   detail: (id: string) => ["tasks", "detail", id] as const,
   trash: ["tasks", "trash"] as const,
@@ -25,6 +26,8 @@ export const fetchUpcoming = (start: string, days: number) =>
   unwrap(api.GET("/api/v1/views/upcoming", { params: { query: { start, days } } }));
 export const fetchCalendar = ({ start, days, projectId, query, completed }: CalendarRequest) =>
   unwrap(api.GET("/api/v1/views/calendar", { params: { query: { start, days, project_id: projectId, query, include_completed: completed } } }));
+export const fetchUnscheduled = ({ projectId, query }: CalendarSource) =>
+  unwrap(api.GET("/api/v1/views/unscheduled", { params: { query: { project_id: projectId, query } } }));
 export const fetchProjectTasks = (id: string, completed = false) =>
   unwrap(api.GET("/api/v1/projects/{project_id}/tasks", { params: { path: { project_id: id }, query: { include_completed: completed } } }));
 

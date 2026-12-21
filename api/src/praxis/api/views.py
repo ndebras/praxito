@@ -3,11 +3,13 @@ from datetime import time as time_of_day
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
 
 from praxis import filters as language
 from praxis.api.deps import CurrentActor, Db
 from praxis.api.schemas import TaskOut
 from praxis.domain import calendar, tasks, views
+from praxis.domain.actor import Actor
 from praxis.domain.errors import InvalidError
 from praxis.models import Task
 
@@ -114,6 +116,35 @@ def upcoming(
     )
 
 
+def _source(
+    db: Session, actor: Actor, project_id: str | None, query: str | None, completed: bool = False
+) -> list[Task] | None:
+    """The tasks of a project or found by a filter query; None without either."""
+    if project_id is not None and query is not None:
+        raise InvalidError(
+            "give project_id or query, not both", field="query", expected="one of the two"
+        )
+    if query is not None:
+        # A task found by several parts of the query shows once.
+        parts = language.run(db, actor, query)
+        return list({task.id: task for part in parts for task in part.tasks}.values())
+    if project_id is not None:
+        return views.project_tasks(db, actor, project_id, include_completed=completed)
+    return None
+
+
+@router.get("/views/unscheduled")
+def unscheduled(
+    actor: CurrentActor,
+    db: Db,
+    project_id: str | None = None,
+    query: str | None = Query(None, min_length=1, max_length=1000, description="A filter query"),
+) -> list[TaskOut]:
+    """Open tasks without a time, to plan on a calendar (VUE-04): dated ones first."""
+    found = calendar.unscheduled_tasks(db, actor, _source(db, actor, project_id, query))
+    return TaskOut.many(db, found)
+
+
 @router.get("/views/calendar")
 def calendar_view(
     actor: CurrentActor,
@@ -130,17 +161,8 @@ def calendar_view(
     task also gives its next dates, marked `projected`. Completed tasks come on request,
     except with a query, which chooses by itself.
     """
-    if project_id is not None and query is not None:
-        raise InvalidError(
-            "give project_id or query, not both", field="query", expected="one of the two"
-        )
-    if query is not None:
-        # A task found by several parts of the query shows once.
-        parts = language.run(db, actor, query)
-        found = list({task.id: task for part in parts for task in part.tasks}.values())
-    elif project_id is not None:
-        found = views.project_tasks(db, actor, project_id, include_completed=include_completed)
-    else:
+    found = _source(db, actor, project_id, query, include_completed)
+    if found is None:
         found = calendar.dated_tasks(db, actor, include_completed=include_completed)
     last = date.fromordinal(start.toordinal() + days - 1)
     entries = calendar.place(db, actor, found, start, last)

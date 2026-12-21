@@ -3,7 +3,7 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import RepeatIcon from "@mui/icons-material/Repeat";
 import { Alert, Box, Button, IconButton, LinearProgress, Stack, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import FullCalendar, { useCalendarController, type EventDisplayInfo } from "@fullcalendar/react";
+import FullCalendar, { useCalendarController, type EventApi, type EventDisplayInfo } from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
 import interactionPlugin from "@fullcalendar/react/interaction";
 import classicTheme from "@fullcalendar/react/themes/classic";
@@ -19,7 +19,10 @@ import { useLabels } from "../filters/filters";
 import { useOpenTask } from "../tasks/TaskDetail";
 import { fetchCalendar, taskKeys, type CalendarSource } from "../tasks/useTasks";
 import { filterTasks, type CalendarSpan, type ViewOptions } from "../views/viewOptions";
+import { isoToday } from "../tasks/format";
 import { toEvents, type CalendarEvent } from "./entries";
+import { PlanningPanel } from "./PlanningPanel";
+import { usePlan, type Plan } from "./usePlan";
 import "./calendar.css";
 
 const plugins = [dayGridPlugin, timeGridPlugin, interactionPlugin, classicTheme];
@@ -31,11 +34,22 @@ function viewName(span: CalendarSpan, phone: boolean): string {
   return phone ? "timeGridThreeDays" : "timeGridWeek";
 }
 
+const propsOf = (event: EventApi) => event.extendedProps as CalendarEvent["extendedProps"];
+
+/** Where a block is now, in the calendar's zone: its strings hold local times. */
+function placeOf(event: EventApi): Plan {
+  return { day: event.startStr.slice(0, 10), time: event.allDay ? null : event.startStr.slice(11, 16) };
+}
+
+const minutesOf = (event: EventApi) => (event.start && event.end ? Math.round((event.end.getTime() - event.start.getTime()) / 60_000) : 0);
+
 /** The inside of a block: a bar in the task's color, its time and its title. */
 function Block({ info }: { info: EventDisplayInfo }) {
-  const { task, projected, barColor } = info.event.extendedProps as CalendarEvent["extendedProps"];
+  const { task, projected, barColor } = propsOf(info.event);
+  // A short block has room for one line only.
+  const line = info.view.type.startsWith("dayGrid") || info.event.allDay || minutesOf(info.event) <= 45;
   return (
-    <span className={info.view.type.startsWith("dayGrid") || info.event.allDay ? "praxis-block praxis-block-line" : "praxis-block"} style={{ borderColor: barColor }}>
+    <span className={line ? "praxis-block praxis-block-line" : "praxis-block"} style={{ borderColor: barColor }}>
       {info.timeText && <span className="praxis-block-time">{info.timeText}</span>}
       <span className={task.is_completed ? "praxis-block-done" : undefined}>{info.event.title}</span>
       {projected && <RepeatIcon titleAccess="Later date of a recurring task" sx={{ fontSize: 12, ml: 0.5, verticalAlign: "middle" }} />}
@@ -45,7 +59,8 @@ function Block({ info }: { info: EventDisplayInfo }) {
 
 /**
  * Tasks on a calendar (VUE-02): a day, a week (three days on phones) or a month. The
- * next dates of recurring tasks show faded. A click opens the task.
+ * next dates of recurring tasks show faded. A click opens the task; dragging a block
+ * changes its day and time, stretching it changes its duration (VUE-03).
  */
 export default function TaskCalendar({ label, source = {}, options, onChange }: { label: string; source?: CalendarSource; options: ViewOptions; onChange: (change: Partial<ViewOptions>) => void }) {
   const theme = useTheme();
@@ -65,6 +80,9 @@ export default function TaskCalendar({ label, source = {}, options, onChange }: 
     placeholderData: keepPreviousData,
   });
   const events = query.data ? toEvents(query.data, filterTasks(query.data.tasks, options), options.color, { projects, labels }) : [];
+
+  const plan = usePlan(timeZone);
+  const today = isoToday(timeZone);
 
   const show = (span: CalendarSpan) => {
     onChange({ span });
@@ -87,6 +105,9 @@ export default function TaskCalendar({ label, source = {}, options, onChange }: 
         <Typography variant="subtitle1" component="h2" aria-live="polite" sx={{ fontWeight: 600, flexGrow: 1 }}>
           {controller.view?.title}
         </Typography>
+        <ToggleButton value="planning" size="small" selected={options.planning} onChange={() => onChange({ planning: !options.planning })} sx={{ py: 0.5, textTransform: "none" }}>
+          To plan
+        </ToggleButton>
         <ToggleButtonGroup exclusive size="small" aria-label="Period" value={options.span} onChange={(_, span: CalendarSpan | null) => span && show(span)} sx={{ "& .MuiToggleButton-root": { py: 0.5, textTransform: "none" } }}>
           <ToggleButton value="day">Day</ToggleButton>
           <ToggleButton value="week">{phone ? "3 days" : "Week"}</ToggleButton>
@@ -98,8 +119,14 @@ export default function TaskCalendar({ label, source = {}, options, onChange }: 
           Could not load tasks: {query.error.message}
         </Alert>
       )}
+      {plan.isError && (
+        <Alert severity="error" sx={{ mb: 1 }} onClose={() => plan.reset()}>
+          Not changed: {plan.error.message}
+        </Alert>
+      )}
       <Box sx={{ height: 4 }}>{query.isFetching && <LinearProgress aria-label="Loading tasks" />}</Box>
-      <Box sx={{ height: { xs: "calc(100dvh - 260px)", sm: "calc(100dvh - 240px)" }, minHeight: 420 }}>
+      <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, gap: 1, height: { xs: "calc(100dvh - 260px)", sm: "calc(100dvh - 240px)" }, minHeight: options.planning ? { xs: 560, md: 420 } : 420 }}>
+        <Box sx={{ flexGrow: 1, minWidth: 0, minHeight: 0 }}>
         <FullCalendar
           // Turning a phone, or resizing the window, swaps the week and the three days.
           key={phone ? "phone" : "wide"}
@@ -124,12 +151,24 @@ export default function TaskCalendar({ label, source = {}, options, onChange }: 
           slotHeaderFormat={HOURS}
           displayEventEnd={false}
           scopeClass="praxis-calendar"
-          eventClass={(info) => ((info.event.extendedProps as CalendarEvent["extendedProps"]).projected ? "praxis-projected" : "")}
+          eventClass={(info) => (propsOf(info.event).projected ? "praxis-projected" : "")}
           eventContent={(info) => <Block info={info} />}
           events={events}
           eventClick={(info) => {
             info.jsEvent.preventDefault();
-            openTask((info.event.extendedProps as CalendarEvent["extendedProps"]).task.id);
+            openTask(propsOf(info.event).task.id);
+          }}
+          editable
+          droppable
+          snapDuration="00:15"
+          longPressDelay={300}
+          eventDrop={({ event }) => plan.mutate({ task: propsOf(event).task, plan: placeOf(event) })}
+          eventResize={({ event }) => plan.mutate({ task: propsOf(event).task, plan: { ...placeOf(event), minutes: minutesOf(event) } })}
+          eventReceive={({ event, revert }) => {
+            // From the panel: the block comes back with the tasks of the calendar.
+            const received = { task: propsOf(event).task, plan: placeOf(event) };
+            revert();
+            plan.mutate(received);
           }}
           navLinks
           navLinkDayClick={(day) => {
@@ -141,6 +180,8 @@ export default function TaskCalendar({ label, source = {}, options, onChange }: 
             setRange((current) => (current?.start === next.start && current.days === next.days ? current : next));
           }}
         />
+        </Box>
+        {options.planning && <PlanningPanel source={source} projects={projects} today={today} onOpen={openTask} />}
       </Box>
     </section>
   );

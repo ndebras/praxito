@@ -28,9 +28,11 @@ export type ViewOptions = {
   hidden: string[];
   color: ColorKey;
   span: CalendarSpan;
+  /** The "To plan" panel next to the calendar. */
+  planning: boolean;
 };
 
-export const DEFAULT_OPTIONS: ViewOptions = { sort: "manual", group: "none", priority: null, label: null, showCompleted: false, layout: "list", board: null, hidden: [], color: "priority", span: "week" };
+export const DEFAULT_OPTIONS: ViewOptions = { sort: "manual", group: "none", priority: null, label: null, showCompleted: false, layout: "list", board: null, hidden: [], color: "priority", span: "week", planning: false };
 
 export const SORT_LABELS: Record<SortKey, string> = {
   manual: "Manual",

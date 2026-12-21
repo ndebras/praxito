@@ -69,6 +69,12 @@ requests, and `unwrap()` turns an error answer into an `ApiError` carrying the A
   Monday. A click on a day's name opens that day; a click on a task opens its panel.
 - A task without a time is at the top of its day; one without a duration takes 30 minutes.
 - A recurring task shows on its due date; its next dates are faded, with a repeat icon.
+- **Drag** a task to change its day and time, in steps of 15 minutes; **stretch** its bottom
+  edge to change its duration (VUE-03). The top of the day takes the time off. On a touch
+  screen, a long press starts it. Undo puts everything back. Moving a recurring task
+  keeps its series; its faded dates do not move. A fixed time stays fixed, in the user's zone.
+- **To plan** (VUE-04) opens a panel of the open tasks without a time, overdue ones
+  first, by project or label: drag one to an hour or a day, or click it to open it.
 - **Color** (VUE-06): by priority, project or first label. The filters and **Show completed**
   work as in the other views.
 

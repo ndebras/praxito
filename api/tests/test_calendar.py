@@ -107,3 +107,21 @@ def test_shows_completed_tasks_on_request(client: TestClient) -> None:
     assert [e[0] for e in calendar(client, include_completed=True)] == ["Done"]
     inbox = done["project_id"]
     assert len(calendar(client, include_completed=True, project_id=inbox)) == 1
+
+
+def test_lists_the_tasks_to_plan(client: TestClient) -> None:
+    home = client.post("/api/v1/projects", json={"name": "Home"}).json()
+    add(client, "Someday")
+    add(client, "Paint", due_date="2027-01-09", project_id=home["id"])
+    add(client, "Planned", due_date="2027-01-06", due_time="10:00")
+    done = add(client, "Done")
+    client.post(f"/api/v1/tasks/{done['id']}/complete")
+
+    def names(**params: str) -> list[str]:
+        response = client.get("/api/v1/views/unscheduled", params=params)
+        assert response.status_code == 200, response.text
+        return [t["content"] for t in response.json()]
+
+    assert names() == ["Paint", "Someday"]
+    assert names(project_id=home["id"]) == ["Paint"]
+    assert names(query="no date") == ["Someday"]

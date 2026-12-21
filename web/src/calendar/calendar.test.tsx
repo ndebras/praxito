@@ -6,6 +6,7 @@ import { AppRoutes, Providers } from "../App";
 import type { Project, Task } from "../api/client";
 import { fakeApi, me, project, task } from "../test/fakeApi";
 import { addMinutes, taskColor, toEvents, type CalendarData } from "./entries";
+import { planPatch, withPlan } from "./usePlan";
 
 const call = task({ id: "A", content: "Call the bank", priority: 1, project_id: "HOME", labels: ["Phone"], duration_minutes: 45 }) as Task;
 const pay = task({ id: "B", content: "Pay rent" }) as Task;
@@ -30,6 +31,8 @@ describe("calendar entries", () => {
       ["Pay rent", "2027-01-05", undefined, true, false],
       ["Call the bank", "2027-01-05T23:30", "2027-01-06T00:15", false, true],
     ]);
+    // Only the due date itself can move, and only hours can stretch.
+    expect(events.map((e) => [e.startEditable, e.durationEditable])).toEqual([[true, false], [false, false]]);
     expect(toEvents(data, [pay], "priority", sources)).toHaveLength(1);
   });
 
@@ -42,6 +45,34 @@ describe("calendar entries", () => {
     expect(taskColor(call, "project", sources)).toBe("#158fad");
     expect(taskColor(call, "label", sources)).toBe("#884dff");
     expect(taskColor(pay, "label", sources)).toBe(taskColor(pay, "priority", sources));
+  });
+});
+
+describe("planning", () => {
+  it("keeps a floating time floating and a fixed one fixed, in the user's zone", () => {
+    const plan = { day: "2027-01-05", time: "10:00" };
+    expect(planPatch(pay, plan, "Europe/Brussels")).toEqual({ due_date: "2027-01-05", due_time: "10:00", due_timezone: null });
+    const fixed = { ...pay, due_timezone: "Asia/Tokyo" };
+    expect(planPatch(fixed, { ...plan, minutes: 90 }, "Europe/Brussels")).toMatchObject({ due_timezone: "Europe/Brussels", duration_minutes: 90 });
+    expect(planPatch(fixed, { day: "2027-01-05", time: null }, "Europe/Brussels")).toMatchObject({ due_time: null, due_timezone: null });
+  });
+
+  it("shows the task at its new place before the server answers", () => {
+    const before: CalendarData = {
+      start: "2027-01-04",
+      end: "2027-01-10",
+      tasks: [call],
+      entries: [
+        { task_id: "A", day: "2027-01-05", time: "09:00:00", projected: false },
+        { task_id: "A", day: "2027-01-06", time: "09:00:00", projected: true },
+      ],
+    };
+    const after = withPlan(before, call, { day: "2027-01-07", time: "11:00", minutes: 15 });
+    expect(after.tasks).toEqual([expect.objectContaining({ id: "A", duration_minutes: 15 })]);
+    expect(after.entries.map((e) => [e.day, e.projected])).toEqual([
+      ["2027-01-06", true],
+      ["2027-01-07", false],
+    ]);
   });
 });
 
@@ -61,6 +92,7 @@ function renderAt(path: string) {
     "GET /api/v1/filters": [{ id: "F", name: "Urgent", query: "p1", color: "red", item_order: 0, is_favorite: false }],
     "GET /api/v1/views/calendar": oneTask,
     "GET /api/v1/views/filter": [],
+    "GET /api/v1/views/unscheduled": [task({ id: "C", content: "Sort photos" }), task({ id: "D", content: "Paint", project_id: "HOME", labels: ["diy"], due_date: "2020-01-06" })],
     "GET /api/v1/tasks/B": pay,
   });
   render(
@@ -96,6 +128,19 @@ describe("calendar views", () => {
     const first = asked()[0].start;
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => expect(Date.parse(asked().at(-1)!.start) - Date.parse(first)).toBe(7 * 86_400_000));
+  });
+
+  it("lists the tasks to plan, by project or label", async () => {
+    renderAt("/calendar");
+    await userEvent.click(await screen.findByRole("button", { name: "To plan" }));
+    const list = await screen.findByRole("list", { name: "Tasks to plan" });
+    await waitFor(() => expect(list).toHaveTextContent("Sort photosInboxPaintMon 6 Jan 2020Home"));
+    await userEvent.click(screen.getByRole("combobox", { name: "Project" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Home" }));
+    expect(list).toHaveTextContent(/^Paint/);
+    await userEvent.click(screen.getByRole("combobox", { name: "Project" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Inbox" }));
+    expect(list).toHaveTextContent(/^Sort photos/);
   });
 
   it("shows a project kept as a calendar", async () => {
