@@ -2,7 +2,8 @@
 
 Self-hosted personal task manager (Todoist Pro scope) driven from Claude through an
 MCP server.
-The app was renamed Praxito (displayed name); technical names still say `praxis`, see
+The app was renamed Praxito (displayed name; "Praxito ToDo List" in the title bar, the tab
+and the installed app); technical names still say `praxis`, see
 `README.md`. UI text, notifications and docs use Praxito.
 
 ## Layout

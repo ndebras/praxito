@@ -9,8 +9,20 @@ import { taskKeys } from "./useTasks";
 
 type DuePatch = { due_date: string | null; due_time?: null; recurrence_rule?: null };
 
-function patchTask(task: Task, body: Record<string, unknown>) {
+export function patchTask(task: Task, body: Record<string, unknown>) {
   return unwrap(api.PATCH("/api/v1/tasks/{task_id}", { params: { path: { task_id: task.id } }, body: body as never }));
+}
+
+/** The date of a task and all that goes with it, to put them back. */
+export function dueFields(task: Task) {
+  return {
+    due_date: task.due_date,
+    due_time: task.due_time,
+    recurrence_text: task.recurrence_text,
+    recurrence_rule: task.recurrence_rule,
+    recurrence_from_completion: task.recurrence_from_completion,
+    recurrence_until: task.recurrence_until,
+  };
 }
 
 /** Gives a task a new date in two clicks, with Undo (PLA-05). */
@@ -20,15 +32,7 @@ export function useReschedule() {
   return useMutation({
     mutationFn: ({ task, patch }: { task: Task; patch: DuePatch }) => patchTask(task, patch),
     onSuccess: (_, { task }) => {
-      const previous = {
-        due_date: task.due_date,
-        due_time: task.due_time,
-        recurrence_text: task.recurrence_text,
-        recurrence_rule: task.recurrence_rule,
-        recurrence_from_completion: task.recurrence_from_completion,
-        recurrence_until: task.recurrence_until,
-      };
-      offerUndo("Task rescheduled", () => patchTask(task, previous));
+      offerUndo("Task rescheduled", () => patchTask(task, dueFields(task)));
     },
     onSettled: () => client.invalidateQueries({ queryKey: taskKeys.all }),
   });

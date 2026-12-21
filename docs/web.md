@@ -49,11 +49,13 @@ requests, and `unwrap()` turns an error answer into an `ApiError` carrying the A
 
 - **Upcoming** (`/upcoming`, VUE-01) lists overdue tasks, then every day of the next two
   weeks; **Next 2 weeks**, **Previous** and **Today** move the range.
-- Each view has a **View options** button (VUE-06, VUE-07): sort (manual, date, deadline,
+- A **view bar** under each title (VUE-06, VUE-07, `src/views/ViewBar.tsx`) shows its
+  options without a menu to open: list or board, sort (manual, date, deadline,
   priority, name, date added, project), group (date, deadline, priority, project, label),
   filter by priority or label, and show completed tasks (with a checkbox to reopen them).
-  The choice is kept per view in `localStorage` (`praxis.view.<view>`); Upcoming offers the
-  filters only. In manual order without filters, sections and drag and drop stay; any
+  On phones it scrolls sideways. **Reset** appears once an option changed and keeps the
+  layout. The choice is kept per view in `localStorage` (`praxis.view.<view>`); Upcoming offers the
+  layout and the filters, saved filters and labels the layout only. In manual order without filters, sections and drag and drop stay; any
   other choice shows flat grouped lists (`src/views/viewOptions.ts`).
 - Shortcuts (VUE-10, `src/app/Shortcuts.tsx`): **Q** quick add, **G** then **I**, **T**
   or **U** to go to the Inbox, Today or Upcoming, **Ctrl+Z** undo, **?** lists them all.
@@ -110,12 +112,12 @@ the same without dragging. Today is sorted by date and has no manual order.
 
 ## Board
 
-**View options › Layout** shows a project or the Inbox as a list or as a board (VUE-02,
+**List | Board**, in the view bar, shows a project or the Inbox as a list or as a board (VUE-02,
 `src/board/`). The choice is the project's `view_style` (`list` or `board`), so it is the
 same on every device.
 
 - One column for the tasks outside any section, one per section, then **Completed** when
-  *Show completed tasks* is on. The columns are the project's sections: add, rename, move
+  *Show completed* is on. The columns are the project's sections: add, rename, move
   left or right, archive or delete them from the board.
 - A card is a top-level task; its sub-tasks stay in it, as a counter. A sub-task that
   passes the view's filter when its parent does not gets its own card, which cannot be
@@ -129,6 +131,24 @@ same on every device.
   column.
 - `Board.tsx` knows nothing about sections: it shows columns and reports each `Drop`.
   `ProjectBoard.tsx` turns them into API calls; the pure ordering logic is in `order.ts`.
+
+Today, Upcoming, a saved filter and a label have the same **Layout** choice, plus
+**Columns**: by priority, date or label (`GroupBoard.tsx`, pure logic in `groups.ts`). Both
+are view options, remembered by the browser for each view.
+
+- Dropping a card changes its priority, due date or label, with Undo. *No date* also
+  clears the time and the recurrence; *No label* clears every label. There is no manual
+  order inside these columns.
+- By label, a task with several labels has a card in each column. Dragging one replaces
+  that label and keeps the others.
+- By date: *Overdue* and *Later* only appear when they hold tasks and refuse drops. Today
+  has the current day, Upcoming the days it shows, filters and labels seven days.
+- A sub-task whose parent is on the board only has its own card when its value puts it in
+  another column.
+
+**Hide column**, in a column's menu, removes it from any board; a **Show** button at the end
+of the board, with the number of tasks, brings it back. Hidden columns are remembered by the
+browser; changing **Columns** shows them all again.
 
 ## Trash
 

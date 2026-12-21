@@ -27,7 +27,7 @@ import { useMe } from "../app/session";
 import { isoToday } from "../tasks/format";
 import { TaskList } from "../tasks/TaskList";
 import { FilterDialog, QUERY_HELP } from "./FilterDialog";
-import { FilterResults } from "./FilterResults";
+import { FilterResults, FilterViewBar, useFilterOptions } from "./FilterResults";
 import { filterKeys, searchTasks, useSavedFilters, type SavedFilter } from "./filters";
 
 function Title({ children, actions, subtitle }: { children: ReactNode; actions?: ReactNode; subtitle?: string }) {
@@ -91,6 +91,7 @@ function FilterMenu({ filter }: { filter: SavedFilter }) {
 /** A saved filter and the tasks it finds (FIL-02). */
 export function FilterPage() {
   const { filterId } = useParams();
+  const options = useFilterOptions(`filter:${filterId}`);
   const filters = useSavedFilters();
   const filter = filters.data?.find((f) => f.id === filterId);
   if (filters.isPending || (!filter && filters.isFetching)) return <CircularProgress aria-label="Loading" />;
@@ -100,7 +101,8 @@ export function FilterPage() {
       <Title subtitle={filter.query} actions={<FilterMenu filter={filter} />}>
         {filter.name}
       </Title>
-      <FilterResults query={filter.query} label={`${filter.name} tasks`} />
+      <FilterViewBar options={options} />
+      <FilterResults query={filter.query} label={`${filter.name} tasks`} options={options} />
     </>
   );
 }
@@ -108,10 +110,12 @@ export function FilterPage() {
 /** Open tasks with a label (ORG-05), through the filter `@name`. */
 export function LabelPage() {
   const { labelName = "" } = useParams();
+  const options = useFilterOptions(`label:${labelName}`);
   return (
     <>
       <Title>@{labelName}</Title>
-      <FilterResults query={`@${labelName}`} label={`@${labelName} tasks`} />
+      <FilterViewBar options={options} />
+      <FilterResults query={`@${labelName}`} label={`@${labelName} tasks`} options={options} />
     </>
   );
 }

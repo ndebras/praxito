@@ -203,7 +203,7 @@ export function Layout({ me }: { me: Me }) {
             </IconButton>
           )}
           <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
-            Praxito
+            Praxito ToDo List
           </Typography>
           <QuickAdd timezone={me.timezone} compact={!wide} defaults={defaults} />
           <Button color="inherit" onClick={onSignOut} title={`Signed in as ${me.github_login}`}>
