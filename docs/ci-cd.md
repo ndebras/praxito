@@ -38,7 +38,7 @@ git tag -a v1.0.0 -m "v1.0.0" && git push origin v1.0.0
 | Code | `/srv/praxis/dev/current` → `releases/<sha>` | `/srv/praxis/prod/current` → `releases/<sha>` |
 | Data (SQLite) | `/srv/praxis/dev/data` | `/srv/praxis/prod/data` |
 | age key | `/etc/praxis/age-dev.key` | `/etc/praxis/age-prod.key` |
-| SSH key / GitHub secret | `DEPLOY_SSH_KEY_DEV` | `DEPLOY_SSH_KEY_PROD` |
+| SSH key / GitHub environment secret | `DEPLOY_SSH_KEY_DEV` in `dev` | `DEPLOY_SSH_KEY_PROD` in `production` |
 
 The app runs as the `praxis` system user, with a hardened unit (`deploy/vps/praxis@.service`:
 read-only system, writes only to its data directory). The API also serves the built web app.
@@ -106,11 +106,14 @@ Apache: copy `deploy/apache/praxis.conf.example` into `/etc/apache2/sites-availa
 ### GitHub (repository settings)
 
 - Install the Claude GitHub App on the repository.
-- Secrets: `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`), `DEPLOY_SSH_KEY_DEV`,
-  `DEPLOY_SSH_KEY_PROD` (files written by `bootstrap.sh` in `/root/praxis-bootstrap/`),
-  `VPS_HOST` and `VPS_KNOWN_HOSTS` (printed by `bootstrap.sh`). These two are secrets, not
-  variables, because GitHub masks only secrets in the logs, which are public here. For the
-  same reason the workflows do not set the URL of the environments.
+- Environments: `dev` (deployment branch `main`) and `production` (tags `v*`).
+- Environment secrets: `DEPLOY_SSH_KEY_DEV` in `dev` and `DEPLOY_SSH_KEY_PROD` in
+  `production` (files written by `bootstrap.sh` in `/root/praxis-bootstrap/`). Do not
+  create them as repository secrets: any workflow of the repository could read them.
+- Repository secrets: `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`), `VPS_HOST` and
+  `VPS_KNOWN_HOSTS` (printed by `bootstrap.sh`). These two are secrets, not variables,
+  because GitHub masks only secrets in the logs, which are public here. For the same
+  reason the workflows do not set the URL of the environments.
 - Variable: `VPS_SSH_PORT`, only if it is not 22 (it shows in the logs).
 - Dependabot alerts and security updates: on.
 
@@ -130,9 +133,8 @@ request; only the owner can push, merge, tag and deploy.
 - Ruleset on `main` (Settings → Rules): pull request required, status checks of `ci.yml`
   required, no force push, no deletion. No required approval, since the owner cannot
   approve their own pull requests.
-- Deploy keys: move `DEPLOY_SSH_KEY_DEV` and `DEPLOY_SSH_KEY_PROD` into the `dev`
-  environment (deployment branch `main`) and the `production` environment (tags `v*`),
-  so that no other workflow run can read them.
+- Deploy keys: secrets of the `dev` and `production` environments, so that only a run on
+  `main` or on a `v*` tag can read them.
 - Commits: in GitHub settings → Emails, "Keep my email addresses private", so that
   merges are signed with the `noreply` address.
 

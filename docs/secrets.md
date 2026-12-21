@@ -6,7 +6,7 @@ No runtime secret is stored in clear, in GitHub or in the repository.
 | --- | --- | --- | --- |
 | `CLAUDE_CODE_OAUTH_TOKEN` | GitHub repository secret | `claude.yml` (owner's `@claude` only) | On expiry or doubt |
 | `GITHUB_TOKEN` | Provided by GitHub per run | Fetching the release archive for production | Automatic |
-| `DEPLOY_SSH_KEY_DEV` / `_PROD` | GitHub repository secrets | Deploy jobs | Yearly |
+| `DEPLOY_SSH_KEY_DEV` / `_PROD` | GitHub environment secrets (`dev` / `production`) | Deploy jobs | Yearly |
 | `VPS_HOST`, `VPS_KNOWN_HOSTS` | GitHub repository secrets, to keep them out of the public logs | Deploy jobs | On server key change |
 | Runtime secrets (`deploy/secrets.example.env`) | `deploy/secrets.{dev,prod}.env`, encrypted with SOPS + age | Decrypted on the VPS at deploy time | On incident; OAuth keys yearly |
 | age environment keys | VPS only, `/etc/praxis/age-{dev,prod}.key` (root, 600), copy in the password manager | `praxis-deploy` | On incident |
