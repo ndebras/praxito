@@ -44,6 +44,7 @@ the faulty part.
 | `GET /api/v1/views/filter?query=` | Runs a filter query (see `docs/filters.md`): `[{query, tasks}]`, one group per comma-separated part |
 | `GET /api/v1/search?q=&limit=50` | Full-text search of titles and descriptions, open tasks first (FIL-04) |
 | `POST /api/v1/tasks`, `GET/PATCH/DELETE /api/v1/tasks/{id}` | Tasks; DELETE moves to the trash |
+| `POST /api/v1/tasks/batch` | Many tasks at once (ORG-10), all or nothing, at most 1000: `{operations: [{task_id, action, changes, add_labels, remove_labels}]}`, `action` being `update` (default), `complete`, `reopen`, `delete` or `restore`. Answers `{undo: [...]}`, the operations that put everything back |
 | `POST /api/v1/tasks/{id}/complete`, `/reopen` | Complete (with sub-tasks), reopen (with parents). A recurring task moves to its next date instead; `?reset_subtasks=true` reopens its done sub-tasks (see `docs/recurrence.md`) |
 | `POST /api/v1/tasks/{id}/move` | `{parent_id, index, project_id?, section_id?}`: new parent (null for the top level), section (null for none) and position among the new siblings, which are renumbered (drag and drop); sub-tasks follow |
 | `POST /api/v1/tasks/{id}/restore` | Take a task out of the trash, with the sub-tasks deleted along with it; back at the top level if its parent is still in the trash |

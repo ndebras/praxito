@@ -10,7 +10,9 @@ export const SHORTCUTS: [string, string][] = [
   ["G then U", "Go to Upcoming"],
   ["/", "Search"],
   ["Ctrl+Z", "Undo the last action (10 seconds)"],
-  ["Esc", "Close a panel or a dialog"],
+  ["Ctrl+click", "Select a task, for a bulk action"],
+  ["Shift+click", "Select every task up to this one"],
+  ["Esc", "Close a panel or a dialog, end the selection"],
   ["?", "Show this list"],
 ];
 

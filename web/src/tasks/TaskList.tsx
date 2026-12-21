@@ -14,6 +14,7 @@ import { RescheduleButton } from "./Reschedule";
 import { useTaskActions } from "./TaskActions";
 import { useOpenTask } from "./TaskDetail";
 import SubdirectoryArrowRightIcon from "@mui/icons-material/SubdirectoryArrowRight";
+import { SELECTABLE, useSelection, useSelectOnClick } from "../selection/selection";
 import { taskTree, type TaskNode } from "./useTasks";
 
 type Props = {
@@ -104,8 +105,20 @@ export function TaskRowContent({ task, today, project, nested }: { task: Task; t
   const { complete, reopen, completingId } = useTaskActions();
   const [, openTask] = useOpenTask();
   const pending = completingId === task.id;
+  const selection = useSelection();
+  const select = useSelectOnClick(task);
+  const selectable = { [SELECTABLE]: task.is_completed ? undefined : task.id };
   return (
     <>
+      {selection.active ? (
+        <Checkbox
+          checked={selection.ids.has(task.id)}
+          disabled={task.is_completed}
+          onClick={select}
+          slotProps={{ input: { "aria-label": `Select ${task.content}` } }}
+          sx={{ ml: -1, mt: -0.5 }}
+        />
+      ) : (
       <Checkbox
         checked={pending || task.is_completed}
         disabled={pending}
@@ -115,8 +128,10 @@ export function TaskRowContent({ task, today, project, nested }: { task: Task; t
         slotProps={{ input: { "aria-label": `${task.is_completed ? "Reopen" : "Complete"} ${task.content}` } }}
         sx={{ color: priorityColor(task.priority), "&.Mui-checked": { color: priorityColor(task.priority) }, ml: -1, mt: -0.5 }}
       />
+      )}
       <ButtonBase
-        onClick={() => openTask(task.id)}
+        {...selectable}
+        onClick={(event) => select(event) || openTask(task.id)}
         aria-label={`Open ${task.content}`}
         sx={{ display: "block", textAlign: "left", minWidth: 0, flexGrow: 1, pt: 0.5, pb: 0.25, borderRadius: 1 }}
       >
@@ -130,7 +145,7 @@ export function TaskRowContent({ task, today, project, nested }: { task: Task; t
         )}
         <Meta task={task} today={today} project={project} nested={nested} />
       </ButtonBase>
-      <RescheduleButton task={task} today={today} />
+      {!selection.active && <RescheduleButton task={task} today={today} />}
     </>
   );
 }
