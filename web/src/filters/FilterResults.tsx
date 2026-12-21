@@ -5,6 +5,7 @@ import { useMe } from "../app/session";
 import { isoToday } from "../tasks/format";
 import { LazyCalendar } from "../calendar/LazyCalendar";
 import { GroupBoard } from "../board/GroupBoard";
+import { TaskTable } from "../table/TaskTable";
 import { TaskList } from "../tasks/TaskList";
 import { ViewBar } from "../views/ViewBar";
 import { useViewOptions, type ViewOptions } from "../views/viewOptions";
@@ -13,24 +14,24 @@ import { QueryProblemText } from "./QueryProblemText";
 
 type Options = [ViewOptions, (change: Partial<ViewOptions>) => void];
 
-/** List, board or calendar, remembered for one filter or label. */
+/** The layout, remembered for one filter or label. */
 export const useFilterOptions = (view: string): Options => useViewOptions(view);
 
 /** The view bar of a filter or a label: the query filters already, so only the layout. */
 export function FilterViewBar({ options: [options, onChange] }: { options: Options }) {
   return (
-    <ViewBar options={options} onChange={onChange} fields={options.layout === "calendar" ? ["filter", "color"] : []} calendar layout={options.layout} onLayout={(layout) => onChange({ layout })} board={options.board ?? "priority"} />
+    <ViewBar options={options} onChange={onChange} fields={options.layout === "calendar" ? ["filter", "color"] : options.layout === "table" ? ["filter"] : []} calendar layout={options.layout} onLayout={(layout) => onChange({ layout })} board={options.board ?? "priority"} />
   );
 }
 
-/** The tasks a query finds: lists, a board or a calendar. */
+/** The tasks a query finds: lists, a board, a table or a calendar. */
 export function FilterResults(props: { query: string; label: string; options?: Options }) {
   if (props.options?.[0].layout !== "calendar") return <FoundTasks {...props} />;
   const [options, onChange] = props.options;
   return <LazyCalendar key={props.query} label={`${props.label} calendar`} source={{ query: props.query }} options={options} onChange={onChange} />;
 }
 
-/** One titled list per comma-separated part of the query, or one board. */
+/** One titled list per comma-separated part of the query, or one board or table. */
 function FoundTasks({ query, label, options }: { query: string; label: string; options?: Options }) {
   const me = useMe();
   const today = isoToday(me.data?.timezone ?? "Europe/Brussels");
@@ -63,6 +64,20 @@ function FoundTasks({ query, label, options }: { query: string; label: string; o
         today={today}
         projects={projects}
         above={20}
+      />
+    );
+  }
+  if (options?.[0].layout === "table") {
+    // The query decides about completed tasks.
+    return (
+      <TaskTable
+        label={label}
+        tasks={result.data.flatMap((group) => group.tasks)}
+        today={today}
+        options={{ ...options[0], showCompleted: true }}
+        onChange={options[1]}
+        projects={projects}
+        empty="No task matches."
       />
     );
   }

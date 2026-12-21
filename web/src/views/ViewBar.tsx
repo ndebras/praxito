@@ -1,5 +1,6 @@
 import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
 import ViewKanbanOutlinedIcon from "@mui/icons-material/ViewKanbanOutlined";
+import TableRowsOutlinedIcon from "@mui/icons-material/TableRowsOutlined";
 import ViewListIcon from "@mui/icons-material/ViewList";
 import { Button, FormControlLabel, MenuItem, Select, Stack, Switch, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import type { ReactNode } from "react";
@@ -8,7 +9,7 @@ import { useLabels } from "../filters/filters";
 import { SelectButton } from "../selection/selection";
 import { BOARD_LABELS, COLOR_LABELS, DEFAULT_OPTIONS, GROUP_LABELS, SORT_LABELS, type BoardKey, type ColorKey, type GroupKey, type SortKey, type ViewOptions } from "./viewOptions";
 
-type Field = "sort" | "group" | "filter" | "completed" | "color";
+export type Field = "sort" | "group" | "filter" | "completed" | "color";
 
 /** The options each field sets. */
 const KEYS = { sort: ["sort"], group: ["group"], filter: ["priority", "label"], completed: ["showCompleted"], color: ["color"] } as const;
@@ -47,7 +48,7 @@ function Choice({ name, prefix, value, active, onChange, children }: { name: str
 const choices = (labels: Record<string, string>, keys = Object.keys(labels)) => keys.map((value) => ({ value, label: labels[value] }));
 
 /**
- * The options of a view, always visible under its title: list, board or calendar, sort, group,
+ * The options of a view, always visible under its title: list, board, table or calendar, sort, group,
  * filter, completed tasks (VUE-06, VUE-07). One line, which scrolls sideways on phones.
  */
 export function ViewBar({
@@ -99,6 +100,10 @@ export function ViewBar({
         <ToggleButton value="board">
           <ViewKanbanOutlinedIcon fontSize="small" sx={{ mr: 0.5 }} />
           Board
+        </ToggleButton>
+        <ToggleButton value="table">
+          <TableRowsOutlinedIcon fontSize="small" sx={{ mr: 0.5 }} />
+          Table
         </ToggleButton>
         {calendar && (
           <ToggleButton value="calendar">

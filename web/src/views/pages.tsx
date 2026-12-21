@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 import { useState, type ReactNode } from "react";
 import { useParams } from "react-router";
 import { api, unwrap, type Project, type Task } from "../api/client";
-import { useProjects, useSetViewStyle } from "../app/projects";
+import { useProjects, useSetViewStyle, type ViewStyle } from "../app/projects";
 import { useMe } from "../app/session";
 import { LazyCalendar } from "../calendar/LazyCalendar";
 import { GroupBoard } from "../board/GroupBoard";
@@ -13,9 +13,10 @@ import { ProjectMenu } from "../projects/ProjectMenu";
 import { ProjectTasks } from "../sections/ProjectTasks";
 import { addDays, isoToday, shortDay } from "../tasks/format";
 import { useTaskActions } from "../tasks/TaskActions";
+import { TaskTable } from "../table/TaskTable";
 import { TaskList } from "../tasks/TaskList";
 import { fetchInbox, fetchProjectTasks, fetchToday, fetchUpcoming, taskKeys } from "../tasks/useTasks";
-import { ViewBar } from "./ViewBar";
+import { ViewBar, type Field } from "./ViewBar";
 import { dayHeading, filterTasks, groupTasks, isManual, sortTasks, useViewOptions, type ViewOptions } from "./viewOptions";
 
 function PageTitle({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
@@ -103,27 +104,35 @@ function CompletedTasks({ tasks, today, projects }: { tasks: Task[]; today: stri
 }
 
 const isBoard = (project?: Project) => project?.view_style === "board";
+const isTable = (project?: Project) => project?.view_style === "table";
 const isCalendar = (project?: Project) => project?.view_style === "calendar";
 
-/** The view bar of the Inbox or a project; a board has its own columns, so no grouping. */
+/** The options of each layout: a board has its own columns, and a table sorts by its headers. */
+const LAYOUT_FIELDS = {
+  list: undefined,
+  board: ["sort", "completed", "filter"],
+  table: ["completed", "filter"],
+  calendar: ["completed", "filter", "color"],
+} satisfies Record<ViewStyle, Field[] | undefined>;
+
+/** The view bar of the Inbox or a project. */
 function ProjectViewBar({ project, options, onChange }: { project?: Project; options: ViewOptions; onChange: (change: Partial<ViewOptions>) => void }) {
   const setViewStyle = useSetViewStyle();
-  const board = isBoard(project);
-  const calendar = isCalendar(project);
+  const layout = isCalendar(project) ? "calendar" : isTable(project) ? "table" : isBoard(project) ? "board" : "list";
   return (
     <ViewBar
       options={options}
       onChange={onChange}
-      fields={calendar ? ["completed", "filter", "color"] : board ? ["sort", "completed", "filter"] : undefined}
+      fields={LAYOUT_FIELDS[layout]}
       calendar
-      layout={calendar ? "calendar" : board ? "board" : "list"}
+      layout={layout}
       onLayout={(viewStyle) => project && setViewStyle.mutate({ project, viewStyle })}
     />
   );
 }
 
 /**
- * Inbox or project tasks: a board, or a list with sections and drag and drop in manual
+ * Inbox or project tasks: a board, a table, or a list with sections and drag and drop in manual
  * order, or grouped lists.
  */
 function ProjectView({ project, label, tasks, options, onChange, today, empty }: { project: Project; label: string; tasks: Task[]; options: ViewOptions; onChange: (change: Partial<ViewOptions>) => void; today: string; empty: string }) {
@@ -132,6 +141,9 @@ function ProjectView({ project, label, tasks, options, onChange, today, empty }:
   const done = tasks.filter((t) => t.is_completed);
   if (isBoard(project)) {
     return <ProjectBoard projectId={project.id} label={label} tasks={tasks} options={options} onChange={onChange} today={today} projects={projects} />;
+  }
+  if (isTable(project)) {
+    return <TaskTable label={label} tasks={tasks} today={today} options={options} onChange={onChange} projects={projects} empty={empty} />;
   }
   if (isManual(options)) {
     return (
@@ -213,7 +225,7 @@ export function TodayPage() {
       <ViewBar
         options={options}
         onChange={setOptions}
-        fields={options.layout === "board" ? ["sort", "completed", "filter"] : undefined}
+        fields={LAYOUT_FIELDS[options.layout]}
         layout={options.layout}
         onLayout={(layout) => setOptions({ layout })}
         board={board}
@@ -232,6 +244,8 @@ export function TodayPage() {
               days={[day]}
               projects={byId}
             />
+          ) : options.layout === "table" ? (
+            <TaskTable label="Tasks due today" tasks={[...overdue, ...today, ...(options.showCompleted ? completed : [])]} today={day} options={options} onChange={setOptions} projects={byId} empty="Nothing due today." />
           ) : isManual(options) ? (
             <>
               <OverdueSection tasks={overdue} today={day} projects={byId} />
@@ -297,6 +311,8 @@ export function UpcomingPage() {
               projects={byId}
               above={40}
             />
+          ) : options.layout === "table" ? (
+            <TaskTable label="Upcoming tasks" tasks={[...overdue, ...days.flatMap((d) => d.tasks)]} today={today} options={options} onChange={setOptions} projects={byId} empty="No tasks in these two weeks." />
           ) : (
           <>
             <OverdueSection tasks={filter(overdue)} today={today} projects={byId} />

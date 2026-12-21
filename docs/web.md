@@ -50,7 +50,7 @@ requests, and `unwrap()` turns an error answer into an `ApiError` carrying the A
 - **Upcoming** (`/upcoming`, VUE-01) lists overdue tasks, then every day of the next two
   weeks; **Next 2 weeks**, **Previous** and **Today** move the range.
 - A **view bar** under each title (VUE-06, VUE-07, `src/views/ViewBar.tsx`) shows its
-  options without a menu to open: list or board, sort (manual, date, deadline,
+  options without a menu to open: list, board, table or calendar, sort (manual, date, deadline,
   priority, name, date added, project), group (date, deadline, priority, project, label),
   filter by priority or label, and show completed tasks (with a checkbox to reopen them).
   On phones it scrolls sideways. **Reset** appears once an option changed and keeps the
@@ -59,6 +59,15 @@ requests, and `unwrap()` turns an error answer into an `ApiError` carrying the A
   other choice shows flat grouped lists (`src/views/viewOptions.ts`).
 - Shortcuts (VUE-10, `src/app/Shortcuts.tsx`): **Q** quick add, **G** then **I**, **T**,
   **U** or **C** to go to the Inbox, Today, Upcoming or the Calendar, **Ctrl+Z** undo, **?** lists them all.
+
+## Table
+
+The **Table** layout (VUE-02, `src/table/`) of a project, the Inbox, Today, Upcoming, a saved
+filter or a label shows one task per row: date, deadline, priority, project and labels. A
+click on a header sorts by its column, a second one reverses it, a third one goes back to
+the order of the view; empty cells stay last. The sort is kept per view in the browser. Tasks
+are completed, opened and selected as in a list. On phones the table scrolls sideways and
+the names of the tasks stay in place.
 
 ## Calendar
 
@@ -171,9 +180,9 @@ the same without dragging. Today is sorted by date and has no manual order.
 
 ## Board
 
-**List | Board**, in the view bar, shows a project or the Inbox as a list or as a board (VUE-02,
-`src/board/`). The choice is the project's `view_style` (`list` or `board`), so it is the
-same on every device.
+**Board**, in the view bar, shows a project or the Inbox as a board (VUE-02, `src/board/`).
+The choice is the project's `view_style` (`list`, `board`, `table` or `calendar`), so it is
+the same on every device.
 
 - One column for the tasks outside any section, one per section, then **Completed** when
   *Show completed* is on. The columns are the project's sections: add, rename, move

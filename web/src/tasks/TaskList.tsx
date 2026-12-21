@@ -109,35 +109,45 @@ export const ROW_ACTIONS = {
   "&:hover .row-action, & .row-action:focus-visible, & .row-action[aria-expanded]": { opacity: 1 },
 } as const;
 
+/** Completes or reopens a task; while selecting, selects it instead. */
+export function TaskCheckbox({ task }: { task: Task }) {
+  const { complete, reopen, completingId } = useTaskActions();
+  const pending = completingId === task.id;
+  const selection = useSelection();
+  const select = useSelectOnClick(task);
+  if (selection.active) {
+    return (
+      <Checkbox
+        checked={selection.ids.has(task.id)}
+        disabled={task.is_completed}
+        onClick={select}
+        slotProps={{ input: { "aria-label": `Select ${task.content}` } }}
+        sx={{ ml: -1, mt: -0.5 }}
+      />
+    );
+  }
+  return (
+    <Checkbox
+      checked={pending || task.is_completed}
+      disabled={pending}
+      onChange={() => (task.is_completed ? reopen(task) : complete(task))}
+      icon={<RadioButtonUncheckedIcon />}
+      checkedIcon={<CheckCircleIcon />}
+      slotProps={{ input: { "aria-label": `${task.is_completed ? "Reopen" : "Complete"} ${task.content}` } }}
+      sx={{ color: priorityColor(task.priority), "&.Mui-checked": { color: priorityColor(task.priority) }, ml: -1, mt: -0.5 }}
+    />
+  );
+}
+
 /** Checkbox and title of one task; the row around it is up to the list. */
 export function TaskRowContent({ task, today, project, nested }: { task: Task; today: string; project?: Project; nested?: boolean }) {
-  const { complete, reopen, completingId } = useTaskActions();
   const [, openTask] = useOpenTask();
-  const pending = completingId === task.id;
   const selection = useSelection();
   const select = useSelectOnClick(task);
   const selectable = { [SELECTABLE]: task.is_completed ? undefined : task.id };
   return (
     <>
-      {selection.active ? (
-        <Checkbox
-          checked={selection.ids.has(task.id)}
-          disabled={task.is_completed}
-          onClick={select}
-          slotProps={{ input: { "aria-label": `Select ${task.content}` } }}
-          sx={{ ml: -1, mt: -0.5 }}
-        />
-      ) : (
-      <Checkbox
-        checked={pending || task.is_completed}
-        disabled={pending}
-        onChange={() => (task.is_completed ? reopen(task) : complete(task))}
-        icon={<RadioButtonUncheckedIcon />}
-        checkedIcon={<CheckCircleIcon />}
-        slotProps={{ input: { "aria-label": `${task.is_completed ? "Reopen" : "Complete"} ${task.content}` } }}
-        sx={{ color: priorityColor(task.priority), "&.Mui-checked": { color: priorityColor(task.priority) }, ml: -1, mt: -0.5 }}
-      />
-      )}
+      <TaskCheckbox task={task} />
       <ButtonBase
         {...selectable}
         onClick={(event) => select(event) || openTask(task.id)}
