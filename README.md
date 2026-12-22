@@ -45,6 +45,7 @@ Protocol.
 - Each view as a list, a table with sortable columns, a board or a calendar.
 - Productivity: what was completed by day, week and project, and Karma: points, levels,
   daily and weekly goals, streaks; progress and tasks at risk of each project.
+- Project templates: save a project, create it again from a start date, share it as a file.
 - Vacation mode: no reminders, streaks kept, and the tasks missed rescheduled on return.
 - Kanban boards: by section in projects, by priority, date or label elsewhere; cards move by
   drag and drop, columns can be hidden.

@@ -22,11 +22,20 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from praxis.db import get_session_factory, utcnow
-from praxis.domain import projects, sections, views
+from praxis.domain import projects, sections, templates, views
 from praxis.domain.actor import Actor
 from praxis.domain.errors import DomainError
 from praxis.mcp import oauth
-from praxis.models import Comment, Filter, IdempotencyKey, Label, Project, Section, Task
+from praxis.models import (
+    Comment,
+    Filter,
+    IdempotencyKey,
+    Label,
+    Project,
+    Section,
+    Task,
+    Template,
+)
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
 # Writes that can be repeated safely (setting a value) and writes that cannot (creating).
@@ -142,6 +151,15 @@ def project_json(project: Project) -> dict[str, Any]:
         "favorite": project.is_favorite or None,
     }
     return {key: value for key, value in data.items() if value is not None}
+
+
+def template_json(template: Template) -> dict[str, Any]:
+    return {
+        "id": template.id,
+        "name": template.name,
+        "tasks": templates.task_count(template),
+        "dated": templates.has_dates(template),
+    }
 
 
 def section_json(section: Section, names: dict[str, str] | None = None) -> dict[str, Any]:

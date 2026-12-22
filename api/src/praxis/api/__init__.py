@@ -20,6 +20,7 @@ from praxis.api import (
     reminders,
     sections,
     tasks,
+    templates,
     vacation,
     views,
 )
@@ -49,6 +50,7 @@ def install_api(app: FastAPI) -> None:
     for module in (
         projects,
         sections,
+        templates,
         labels,
         filters,
         tasks,

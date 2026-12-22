@@ -328,6 +328,22 @@ page, the **⋯** menu edits, archives (with its sub-projects) or deletes the pr
 a confirmation (its tasks are deleted for good). *Archived projects* in the sidebar lists
 archived projects with **Restore**.
 
+### Templates (ORG-09)
+
+**⋯**, **Save as template** on a project page keeps its sections, tasks, sub-tasks, labels,
+priorities, durations, dates, recurrences and reminders; comments, files, archived sections
+and sub-projects are left out, and completed tasks too unless asked for. *Templates* in the
+sidebar lists them: **Use** asks for the name and the start date of the new project, and
+their menu exports, renames or deletes them. **Import a file** adds an exported template.
+
+The earliest date or deadline of the saved project is the first day of the template: it falls
+on the start date, and the other dates keep their distance from it. A recurring task goes
+to the first date of its series from there (every Monday stays on a Monday), unless it
+counts from its completion. A reminder whose moment is already past is left out.
+
+To change a template, create a project from it, adjust that project, then save it with
+**Replace “…”**. Code: `src/templates/`, `api/src/praxis/domain/templates.py`.
+
 ## Quick add
 
 **Q** (outside a text field) or the **Add task** button opens the quick add dialog. While

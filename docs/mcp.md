@@ -62,6 +62,7 @@ and the expected value.
 | `find_labels` | `tasks:read` | Labels |
 | `run_filter` | `tasks:read` | Runs a filter query or a saved filter (see `docs/filters.md`); one list per comma-separated part; an invalid query is refused with its cause and position; paginated |
 | `find_filters` | `tasks:read` | Saved filters and their queries |
+| `find_templates` | `tasks:read` | Project templates |
 | `parse_quick_add` | `tasks:read` | How a quick add sentence is understood; creates nothing |
 | `get_completed` | `tasks:read` | Completed tasks, most recent first, by day range and project; paginated |
 | `get_productivity` | `tasks:read` | Tasks completed by day, week and project over the last weeks, and the Karma: points, level, goals, streaks; with a project, its progress and tasks at risk |
@@ -75,6 +76,7 @@ and the expected value.
 | `add_reminder` | `tasks:write` | A reminder at a moment (`at`: "tomorrow 9:00") or `minutes_before` the task's time (see `docs/notifications.md`) |
 | `add_comment` | `tasks:write` | A Markdown comment on a task or a project |
 | `manage_project` | `tasks:write` | Create, update, archive or restore a project (3 levels) |
+| `instantiate_template` | `tasks:write` | Creates a project from a template; `start` is a date phrase ("next monday"), today by default |
 | `manage_section` | `tasks:write` | Create, rename, move, archive or restore a section |
 | `manage_label` | `tasks:write` | Create or update a label |
 | `manage_filter` | `tasks:write` | Save a filter query under a name, or change one; the query is checked first |

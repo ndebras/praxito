@@ -121,6 +121,7 @@ def test_export(client: TestClient) -> None:
         "filters",
         "tasks",
         "comments",
+        "templates",
     }
     assert [t["content"] for t in data["tasks"]] == ['Café, "quoted"']
 

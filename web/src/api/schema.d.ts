@@ -237,6 +237,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Templates */
+        get: operations["list_templates_api_v1_templates_get"];
+        put?: never;
+        /**
+         * Save Project
+         * @description Saves a project as a new template.
+         */
+        post: operations["save_project_api_v1_templates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Template
+         * @description Adds a template from its exported document. A name already taken gets a number.
+         */
+        post: operations["import_template_api_v1_templates_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Template */
+        delete: operations["delete_template_api_v1_templates__template_id__delete"];
+        options?: never;
+        head?: never;
+        /** Rename Template */
+        patch: operations["rename_template_api_v1_templates__template_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/templates/{template_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Template
+         * @description Saves a project over a template, which keeps its name.
+         */
+        put: operations["replace_template_api_v1_templates__template_id__content_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/{template_id}/instantiate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Instantiate
+         * @description Creates a project from a template, its dates counted from the start date.
+         */
+        post: operations["instantiate_api_v1_templates__template_id__instantiate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/templates/{template_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Template
+         * @description The template's document, to download and import elsewhere.
+         */
+        get: operations["export_template_api_v1_templates__template_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/labels": {
         parameters: {
             query?: never;
@@ -1621,6 +1740,51 @@ export interface components {
              */
             attachment_ids?: string[] | null;
         };
+        /** Content */
+        Content: {
+            /**
+             * Format
+             * @default praxito-template
+             * @constant
+             */
+            format: "praxito-template";
+            /**
+             * Version
+             * @default 1
+             * @constant
+             */
+            version: 1;
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Color
+             * @default grey
+             */
+            color: string;
+            /** Icon */
+            icon?: string | null;
+            /**
+             * View Style
+             * @default list
+             * @enum {string}
+             */
+            view_style: "list" | "board" | "calendar" | "table";
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["SectionPart"][];
+            /**
+             * Tasks
+             * @default []
+             */
+            tasks: components["schemas"]["TaskPart"][];
+        };
         /** DayCount */
         DayCount: {
             /**
@@ -1844,6 +2008,19 @@ export interface components {
             this_week: number;
             /** Last Week */
             last_week: number;
+        };
+        /** InstantiateIn */
+        InstantiateIn: {
+            /**
+             * Name
+             * @description Name of the project; the template's when missing
+             */
+            name?: string | null;
+            /**
+             * Start Date
+             * @description The day of the template's earliest date; today when missing
+             */
+            start_date?: string | null;
         };
         /** KarmaOut */
         KarmaOut: {
@@ -2268,6 +2445,18 @@ export interface components {
             sent_for: string | null;
         };
         /**
+         * ReminderPart
+         * @description `minutes_before` the task's time, or at a time of a day (in the user's zone).
+         */
+        ReminderPart: {
+            /** Minutes Before */
+            minutes_before?: number | null;
+            /** Day */
+            day?: number | null;
+            /** Time */
+            time?: string | null;
+        };
+        /**
          * ReminderSettings
          * @description The user's choices; a field left out is not changed.
          */
@@ -2334,6 +2523,16 @@ export interface components {
             section_order: number;
             /** Is Archived */
             is_archived: boolean;
+        };
+        /** SectionPart */
+        SectionPart: {
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
         };
         /** SectionPatch */
         SectionPatch: {
@@ -2402,6 +2601,11 @@ export interface components {
              * @description Of tasks and projects, not deleted ones
              */
             comments: components["schemas"]["CommentOut"][];
+            /**
+             * Templates
+             * @description Project templates, with their content
+             */
+            templates: components["schemas"]["TemplateFullOut"][];
             /**
              * Deleted
              * @description Objects gone since the cursor (trash included)
@@ -2601,6 +2805,67 @@ export interface components {
              */
             comment_count: number;
         };
+        /** TaskPart */
+        TaskPart: {
+            /** Content */
+            content: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Section
+             * @description Position in `sections`
+             */
+            section?: number | null;
+            /**
+             * Priority
+             * @default 4
+             */
+            priority: number;
+            /**
+             * Labels
+             * @default []
+             */
+            labels: string[];
+            /** Due Day */
+            due_day?: number | null;
+            /** Due Time */
+            due_time?: string | null;
+            /** Due Timezone */
+            due_timezone?: string | null;
+            /** Recurrence Text */
+            recurrence_text?: string | null;
+            /** Recurrence Rule */
+            recurrence_rule?: string | null;
+            /**
+             * Recurrence From Completion
+             * @default false
+             */
+            recurrence_from_completion: boolean;
+            /** Recurrence Until Day */
+            recurrence_until_day?: number | null;
+            /** Deadline Day */
+            deadline_day?: number | null;
+            /** Duration Minutes */
+            duration_minutes?: number | null;
+            /**
+             * Auto Reminder
+             * @default true
+             */
+            auto_reminder: boolean;
+            /**
+             * Reminders
+             * @default []
+             */
+            reminders: components["schemas"]["ReminderPart"][];
+            /**
+             * Subtasks
+             * @default []
+             */
+            subtasks: components["schemas"]["TaskPart"][];
+        };
         /** TaskPatch */
         TaskPatch: {
             /** Description */
@@ -2651,6 +2916,69 @@ export interface components {
             child_order?: number | null;
             /** Content */
             content?: string | null;
+        };
+        /** TemplateContentIn */
+        TemplateContentIn: {
+            /** Project Id */
+            project_id: string;
+            /**
+             * Include Completed
+             * @default false
+             */
+            include_completed: boolean;
+        };
+        /** TemplateFullOut */
+        TemplateFullOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            content: components["schemas"]["Content"];
+        };
+        /** TemplateIn */
+        TemplateIn: {
+            /** Project Id */
+            project_id: string;
+            /**
+             * Name
+             * @description The project's name when missing
+             */
+            name?: string | null;
+            /**
+             * Include Completed
+             * @description Completed tasks come back open
+             * @default false
+             */
+            include_completed: boolean;
+        };
+        /** TemplateOut */
+        TemplateOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Color */
+            color: string;
+            /**
+             * Task Count
+             * @description Tasks and sub-tasks
+             */
+            task_count: number;
+            /**
+             * Has Dates
+             * @description False: the start date changes nothing
+             */
+            has_dates: boolean;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** TemplatePatch */
+        TemplatePatch: {
+            /** Name */
+            name: string;
         };
         /** TestOut */
         TestOut: {
@@ -3301,6 +3629,259 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_templates_api_v1_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"][];
+                };
+            };
+        };
+    };
+    save_project_api_v1_templates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_template_api_v1_templates_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_template_api_v1_templates__template_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_template_api_v1_templates__template_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplatePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_template_api_v1_templates__template_id__content_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateContentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    instantiate_api_v1_templates__template_id__instantiate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstantiateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_template_api_v1_templates__template_id__export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Content"];
                 };
             };
             /** @description Validation Error */
