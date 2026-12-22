@@ -50,7 +50,7 @@ export function ProjectTasks({
             {own.length > 0 && (
               <SortableTaskList label={`${section.name} tasks`} tasks={taskTree(own)} today={today} projectId={projectId} sectionId={section.id} />
             )}
-            <InlineAdd label="Add task" placeholder={`New task in ${section.name}`} onSubmit={addTo(section.id)} />
+            <InlineAdd suggestLabels label="Add task" placeholder={`New task in ${section.name}`} onSubmit={addTo(section.id)} />
           </section>
         );
       })}

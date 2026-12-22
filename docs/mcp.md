@@ -75,6 +75,7 @@ and the expected value.
 | `reschedule_tasks` | `tasks:write` | New date (today by default); a recurring task keeps its series, and a task keeps its time unless the phrase gives one. `all_overdue` moves every overdue task |
 | `add_reminder` | `tasks:write` | A reminder at a moment (`at`: "tomorrow 9:00") or `minutes_before` the task's time (see `docs/notifications.md`) |
 | `add_comment` | `tasks:write` | A Markdown comment on a task or a project |
+| `add_attachment` | `tasks:write` | A file on a task or a project, in a new comment: see [Files](#files) |
 | `manage_project` | `tasks:write` | Create, update, archive or restore a project (3 levels) |
 | `instantiate_template` | `tasks:write` | Creates a project from a template; `start` is a date phrase ("next monday"), today by default |
 | `manage_section` | `tasks:write` | Create, rename, move, archive or restore a section |
@@ -99,11 +100,26 @@ parser; a phrase that is not wholly a date is refused. Every write tool accepts 
 `idempotency_key`: a retry with the same key within 24 hours returns the first answer
 instead of applying the change again (`idempotency_keys` table).
 
+### Files
+
+`add_attachment` (`src/praxis/mcp/files.py`) takes the content of a text file (`text`) or of
+another small file (`content_base64`). Claude has to write that content out, so it only suits
+short files.
+
+Without content, the answer holds an `upload_url`: `PUT <PRAXIS_BASE_URL>/mcp-upload/<token>`
+with the bytes as the body (`curl -T photo.jpg <upload_url>`), up to 5 MB
+(`PRAXIS_ATTACHMENT_MAX_MB`). The link is signed, works once within 15 minutes, only adds
+that one file to that one task or project, and needs no other credentials. Claude needs a
+shell that can reach the server: Claude Code, or claude.ai with code execution and the
+server's domain in its allowed domains. There is no link over stdio.
+
+The type of the file comes from its extension.
+
 ## Journal and rate limit (MCP-13)
 
 Every tool call is written to `mcp_calls` once it ends, in its own transaction: user,
 client name, tool, arguments (compact JSON cut at 2,000 characters), success or error
-message, duration. Calls refused before the tool runs (unknown tool, invalid arguments,
+message, duration (the content of an attached file is left out). Calls refused before the tool runs (unknown tool, invalid arguments,
 rate limit) are logged too; calls without a valid token are not (they never reach the
 tool layer). `praxis.mcp.journal.install()` wraps the server's `call_tool`.
 

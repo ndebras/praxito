@@ -60,6 +60,9 @@ def check_rate(user_id: str, now: float | None = None) -> None:
 
 
 def _arguments(kwargs: dict[str, Any]) -> str:
+    encoded = kwargs.get("content_base64")
+    if isinstance(encoded, str):  # a whole file says nothing here, and hides the rest
+        kwargs = kwargs | {"content_base64": f"<{len(encoded)} characters>"}
     text = json.dumps(kwargs, ensure_ascii=False, separators=(",", ":"), default=str)
     return text if len(text) <= ARGUMENTS_MAX else text[: ARGUMENTS_MAX - 1] + "…"
 

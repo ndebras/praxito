@@ -11,7 +11,7 @@ environment runs as a systemd service with its own Python venv, behind Apache.
 | Pull request | `ci.yml` | ruff and mypy (the API and `cli/`), pytest (coverage ≥ 90 %), ESLint, tsc, Vitest, pip-audit, npm audit, gitleaks, Playwright against the API serving the built web app, `praxito-deploy` test (deploy, redeploy, rollback) |
 | `@claude` by the owner | `claude.yml` | Claude answers or works on the issue / PR |
 | Merge into `main` | `deploy-dev.yml` | CI again, release archive built **once** (`praxis-<sha>.tar.gz`, kept 90 days as a workflow artifact), deployed to dev |
-| Tag `vX.Y.Z` pushed by the owner | `deploy-prod.yml` | Checks the tag author and that the commit is on `main`, fetches the same archive (no rebuild), deploys it to production |
+| Tag `vX.Y.Z` pushed by the owner | `deploy-prod.yml` | Checks the tag author, that the commit is on `main` and that `web/package.json` has the version of the tag, fetches the same archive (no rebuild), deploys it to production |
 | Weekly | Dependabot | uv, npm and GitHub Actions updates, through the same CI |
 
 The release archive (`deploy/build-release.sh`) holds the app wheel and the wheels of
@@ -22,6 +22,9 @@ SOPS-encrypted secrets: the VPS installs it offline.
 
 The approval is the tag: `deploy-prod.yml` fails unless the repository owner
 pushed it. A commit can go to production for 90 days after its merge (artifact retention).
+The app shows the version of `web/package.json` at the bottom of the settings. The archive is
+built before the tag, so set the new version there first (`npm version --no-git-tag-version
+1.2.3` in `web/`, in a pull request): the workflow refuses a tag that differs.
 To release:
 
 ```sh

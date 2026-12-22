@@ -26,6 +26,7 @@ import { dayLabel, isoToday, priorityColor, plainTitle } from "./format";
 import { Highlighted, type Span } from "./Highlighted";
 import { isTyping } from "./keys";
 import { replaceUrl, useLinkTitles } from "./linkTitles";
+import { useLabelSuggestions } from "./LabelSuggestions";
 import { Markdown } from "./Markdown";
 import { pasteLines, type PastedLine } from "./pasteLines";
 import { refreshTasksAndLabels } from "./useTasks";
@@ -175,6 +176,7 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
     setPasted(lines);
   };
 
+  const suggestions = useLabelSuggestions();
   const input = useRef<HTMLInputElement>(null);
   const createProject = useMutation({
     mutationFn: (name: string) => unwrap(api.POST("/api/v1/projects", { body: { name } })),
@@ -242,15 +244,20 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
             value={text}
             onChange={(e) => {
               setText(e.target.value);
+              suggestions.track(e);
               setAddedCount(1);
             }}
             onPaste={onPaste}
+            onBlur={suggestions.close}
             onKeyDown={(e) => {
+              if (suggestions.onKeyDown(e)) return;
               if (e.key === "Enter" && !e.shiftKey) submit(e);
             }}
             helperText="Dates, recurrences, p1–p4, #project, /section and @labels are understood, in English or French. Click a highlight to keep it in the title."
+            slotProps={{ htmlInput: { onSelect: suggestions.track, ...suggestions.aria } }}
             sx={{ mt: 1 }}
           />
+          {suggestions.list}
           {debounced && preview.data && debounced === text.trim() && (
             <Highlighted text={debounced} tokens={preview.data.tokens} ignored={kept} onToggle={toggle} />
           )}

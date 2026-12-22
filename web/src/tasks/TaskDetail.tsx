@@ -3,6 +3,7 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import {
   Alert,
   Autocomplete,
+  createFilterOptions,
   Box,
   Button,
   CircularProgress,
@@ -35,6 +36,7 @@ import { fetchProjectTasks, refreshTasksAndLabels, taskKeys, taskTree } from "./
 type TaskPatch = Partial<Omit<Task, "labels">> & { labels?: string[] };
 
 const fetchTask = (id: string) => unwrap(api.GET("/api/v1/tasks/{task_id}", { params: { path: { task_id: id } } }));
+const filterLabels = createFilterOptions<string>();
 const fetchLabels = () => unwrap(api.GET("/api/v1/labels"));
 
 /** The task shown in the side panel is in the URL (?task=<id>), so it survives a reload. */
@@ -397,6 +399,7 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
           freeSolo
           size="small"
           options={(labels.data ?? []).map((l) => l.name)}
+          filterOptions={(names, { inputValue }) => filterLabels(names, { inputValue: inputValue.trim().replace(/^@/, ""), getOptionLabel: String })}
           value={task.labels}
           onChange={(_, names) => save({ labels: names.map((n) => n.trim().replace(/^@/, "")).filter(Boolean) })}
         renderInput={(params) => <TextField {...params} label="Labels" placeholder="Add a label" />}

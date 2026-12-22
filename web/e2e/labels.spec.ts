@@ -32,3 +32,17 @@ test("renames a label, whose task and saved filter follow, then deletes it", asy
   const kept = await (await page.request.get(`/api/v1/tasks/${task.id}`)).json();
   expect(kept.labels).toEqual([]);
 });
+
+test("proposes the existing labels after @ in quick add", async ({ page }) => {
+  const headers = { "X-CSRF-Token": await signIn(page) };
+  const id = unique("").replace(/\D/g, "");
+  await page.request.post("/api/v1/labels", { headers, data: { name: `errand${id}` } });
+  await page.goto("/today");
+  await page.getByRole("button", { name: "Add task" }).first().click();
+  const field = page.getByRole("dialog").getByRole("textbox", { name: "Task" });
+  await field.pressSequentially(`Buy ${id} @errand${id.slice(0, -3)}`);
+  await page.getByRole("option", { name: `errand${id}` }).click();
+  await expect(field).toHaveValue(`Buy ${id} @errand${id} `);
+  await field.press("Enter");
+  await expect(page.getByText(`Added “Buy ${id}”`)).toBeVisible();
+});

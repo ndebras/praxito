@@ -15,7 +15,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.routing import Route
 
-from praxis.mcp import consent, context, journal, oauth, tools
+from praxis.mcp import consent, context, files, journal, oauth, tools
 from praxis.settings import Settings
 
 INSTRUCTIONS = """Praxito is the user's personal task manager.
@@ -66,6 +66,8 @@ def build_server(settings: Settings, provider: oauth.PraxisOAuthProvider | None)
 def install_mcp(app: FastAPI, settings: Settings, signing_key: str) -> None:
     provider = oauth.PraxisOAuthProvider(settings.base_url, signing_key)
     app.state.mcp_oauth = provider
+    app.state.mcp_uploads = files.UploadLinks(settings.base_url, signing_key)
+    files.use_links(app.state.mcp_uploads)
     server = build_server(settings, provider)
     mcp_app = server.streamable_http_app(
         streamable_http_path="/mcp",
@@ -79,6 +81,7 @@ def install_mcp(app: FastAPI, settings: Settings, signing_key: str) -> None:
         if isinstance(route, Route):
             app.router.routes.append(Route(route.path, endpoint=mcp_app, methods=None))
     app.include_router(consent.router)
+    app.include_router(files.router)
 
     previous = app.router.lifespan_context
 

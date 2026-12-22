@@ -30,6 +30,7 @@ import type { components } from "../api/schema";
 import { useMe } from "../app/session";
 import { localMoment } from "../activity/ActivityPage";
 import { dayLabel, isoToday } from "../tasks/format";
+import { AccountSettings } from "./AccountSettings";
 import { AgendaSettings } from "./AgendaSettings";
 import { FeedSettings } from "./FeedSettings";
 import { VacationSettings } from "../vacation/VacationSettings";
@@ -242,9 +243,10 @@ const SUBJECTS = [
   { id: "feeds", title: "iCal feeds" },
   { id: "tokens", title: "API tokens" },
   { id: "export", title: "Export" },
+  { id: "account", title: "Account" },
 ];
 
-/** Account settings: notifications, vacation, appointments, iCal feeds, API tokens (API-02) and export (API-07). */
+/** Account settings: notifications, vacation, appointments, iCal feeds, API tokens (API-02), export (API-07) and sign-out. */
 export function SettingsPage() {
   return (
     <>
@@ -266,6 +268,10 @@ export function SettingsPage() {
           <FeedSettings />
           <Tokens />
           <Export />
+          <AccountSettings />
+          <Typography variant="caption" color="text.disabled" sx={{ textAlign: "center" }}>
+            Praxito {__APP_VERSION__}
+          </Typography>
         </Stack>
       </Box>
     </>

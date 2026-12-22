@@ -92,7 +92,8 @@ tasks, with your consent: plan your day, sort your Inbox, turn an email into tas
 
 **Work with Claude**
 - A built-in MCP server with OAuth 2.1: add it to claude.ai as a custom connector and
-  Claude can read, create, update and complete tasks, with your consent per scope.
+  Claude can read, create, update and complete tasks, and attach files to them, with your
+  consent per scope.
 - Ready-made prompts: *Plan my day*, *Weekly review*, *Triage the Inbox*.
 - Every change made through Claude is recorded in the activity log.
 

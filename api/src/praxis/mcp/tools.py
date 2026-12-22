@@ -7,7 +7,7 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
-from praxis.mcp import manage, read, write
+from praxis.mcp import files, manage, read, write
 from praxis.mcp.common import DESTRUCTIVE, IDEMPOTENT_WRITE, READ_ONLY, WRITE
 
 TOOLS: list[tuple[Callable[..., Any], str, ToolAnnotations]] = [
@@ -33,6 +33,7 @@ TOOLS: list[tuple[Callable[..., Any], str, ToolAnnotations]] = [
     (write.reschedule_tasks, "Reschedule tasks", IDEMPOTENT_WRITE),
     (write.add_reminder, "Add a reminder", WRITE),
     (write.add_comment, "Add a comment", WRITE),
+    (files.add_attachment, "Attach a file", WRITE),
     (manage.manage_project, "Manage a project", WRITE),
     (manage.instantiate_template, "Create a project from a template", WRITE),
     (manage.manage_section, "Manage a section", WRITE),

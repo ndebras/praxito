@@ -76,7 +76,7 @@ describe("titles of pasted links", () => {
   it("names the link in the fields that add a task in place", async () => {
     fakeApi(routes);
     const add = vi.fn(async () => undefined);
-    const { unmount } = render(<InlineAdd label="Add task" placeholder="" startOpen onSubmit={add} />);
+    const { unmount } = render(<InlineAdd label="Add task" placeholder="" startOpen onSubmit={add} />, { wrapper: Providers });
     const field = screen.getByRole("textbox", { name: "Add task" });
     pasteIn(field, URL_A);
     fireEvent.submit(field);
@@ -88,7 +88,7 @@ describe("titles of pasted links", () => {
 
     answer = undefined as never;
     const save = vi.fn(async () => undefined);
-    render(<DraftField onSave={save} onCancel={() => {}} />);
+    render(<DraftField onSave={save} onCancel={() => {}} />, { wrapper: Providers });
     const draft = screen.getByRole("textbox", { name: "New task" });
     pasteIn(draft, URL_A);
     fireEvent.keyDown(draft, { key: "Enter" });

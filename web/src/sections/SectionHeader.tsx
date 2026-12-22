@@ -18,6 +18,7 @@ import {
 } from "@mui/material";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Section } from "../api/client";
+import { useLabelSuggestions } from "../tasks/LabelSuggestions";
 import { useLinkTitles } from "../tasks/linkTitles";
 import { useSectionChange } from "./sections";
 
@@ -28,6 +29,7 @@ export function InlineAdd({
   onSubmit,
   initial = "",
   startOpen = false,
+  suggestLabels = false,
   onClose,
 }: {
   label: string;
@@ -35,6 +37,8 @@ export function InlineAdd({
   onSubmit: (text: string) => Promise<unknown>;
   initial?: string;
   startOpen?: boolean;
+  /** For a task, whose text is a quick add sentence. */
+  suggestLabels?: boolean;
   onClose?: () => void;
 }) {
   const [open, setOpen] = useState(startOpen);
@@ -50,6 +54,7 @@ export function InlineAdd({
     latest.current = change(latest.current);
     setText(latest.current);
   });
+  const suggestions = useLabelSuggestions(suggestLabels);
   const close = () => {
     setOpen(false);
     setText(initial);
@@ -90,13 +95,23 @@ export function InlineAdd({
         label={label}
         placeholder={placeholder}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          suggestions.track(e);
+        }}
         onPaste={links.onPaste}
-        onKeyDown={(e) => e.key === "Escape" && close()}
-        onBlur={() => !text.trim() && close()}
+        onKeyDown={(e) => {
+          if (!suggestions.onKeyDown(e) && e.key === "Escape") close();
+        }}
+        onBlur={() => {
+          suggestions.close();
+          if (!text.trim()) close();
+        }}
+        slotProps={{ htmlInput: { onSelect: suggestions.track, ...suggestions.aria } }}
         error={error !== null}
         helperText={error ?? "Enter to save, Escape to cancel"}
       />
+      {suggestions.list}
     </Box>
   );
 }

@@ -225,6 +225,9 @@ them at the side on wide screens. Code: `src/settings/`.
 | iCal feeds | Creates and deletes the [links of the feeds](#ical-feeds-tasks-in-another-calendar-app) |
 | API tokens | Creates tokens (name, lifetime, read-only or not; the value is shown once with a copy button) and revokes them; shows how to install the [`praxito` command](cli.md) |
 | Export | Downloads everything as JSON, or the tasks as CSV |
+| Account | Shows the GitHub account signed in, and signs out (the only place that does) |
+
+The version of the app (`web/package.json`) is in small print under the last card.
 
 ## Undo (ORG-11)
 
@@ -363,6 +366,11 @@ every task list refreshes. Without `#project`, the task goes to the open project
 project page) or the Inbox; from Today, a task without a date is due today. A snackbar
 says where the task went, with **Show** to open it. A `#name` that matches no project is
 reported in the dialog, with a button to create that project.
+
+Typing `@` proposes the existing labels under the field, those that start with what is typed
+first (`src/tasks/LabelSuggestions.tsx`). The arrows choose, **Enter**, **Tab** or a click
+completes, **Escape** closes the list and keeps the text, for a new label. The **Add task**
+fields of sections and boards and the new task of the calendar do the same.
 
 Under the field, the sentence is repeated with what was recognised highlighted (SAI-02,
 `src/tasks/Highlighted.tsx`); a click on a highlight keeps that piece in the title (sent
