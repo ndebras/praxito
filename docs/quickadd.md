@@ -1,8 +1,8 @@
 # Quick add
 
 One sentence in English or French becomes a complete task (SAI-01):
-`Payer la facture OVH chaque 1er du mois p2 #Maison` gives the title "Payer la facture
-OVH", priority P2, project Maison, a monthly recurrence on the 1st and its first date.
+`Payer la facture d'électricité chaque 1er du mois p2 #Maison` gives the title "Payer la
+facture d'électricité", priority P2, project Maison, a monthly recurrence on the 1st and its first date.
 
 The parser is pure code in `api/src/praxis/quickadd/` (no database, no network). It uses
 its own grammar, with no `dateparser`: rules written for both languages were easier to

@@ -5,9 +5,9 @@
 <h1 align="center">Praxito ToDo List</h1>
 
 <p align="center">
-  A self-hosted personal task manager that you can drive from Claude.<br>
-  Quick add in plain English or French, recurring tasks, filters, reminders, and a
-  built-in MCP server.
+  <b>Your to-do list, on your own server, that Claude can run with you.</b><br>
+  Type a task as you would say it, plan it on a calendar, get reminded on your phone,<br>
+  or just ask Claude to do it.
 </p>
 
 <p align="center">
@@ -18,16 +18,39 @@
 
 ---
 
-Praxito is a task manager with the scope of a paid to-do app, built to run on your own
-server for one person. Everything you can do in the web app, Claude can do too: plan
-your day, triage the Inbox, or add ten tasks from an email, through the Model Context
-Protocol.
+Praxito is an open source to-do app for one person: projects, recurring tasks, reminders,
+boards and a calendar, in the browser and on the phone. You host it yourself, so your tasks
+stay in a database that you own. And as it speaks the
+[Model Context Protocol](https://modelcontextprotocol.io), Claude can read and change your
+tasks, with your consent: plan your day, sort your Inbox, turn an email into tasks.
+
+![Quick add: a sentence becomes a task with its date, recurrence, priority, project and label](docs/images/quick-add.png)
+
+## Five ways to use it
+
+1. **Empty your head in seconds.** Press **Q** and type
+   `Renew the passport on 15 March p2 #Home @admin`. The date, the priority, the project and
+   the label are understood; you never fill in a form.
+2. **Let Claude do the sorting.** Paste a long email in Claude and say "make tasks of this in
+   my Work project". Or start the day with "plan my day": Claude proposes an order, you
+   agree, and the tasks are rescheduled.
+3. **Plan a week that fits.** See your appointments and your tasks on the same calendar, and
+   drag what is left to do into the free hours.
+4. **Stop remembering chores.** `Water the plants every! 10 days` comes back ten days after
+   you really did it, and `Take the bins out every monday 20:00` sends a notification to
+   your phone in time.
+5. **Do it once, reuse it for ever.** Save the preparation of a trip as a template. For the
+   next trip, choose a start date: every task gets its new date.
+
+![The calendar of a week, with the tasks that are still to be planned at the side](docs/images/calendar.png)
+
+[Try it on your computer](#try-it-locally) in a few minutes, or [host your own](#host-your-own).
 
 ## Features
 
 **Capture fast**
 - Quick add understands whole sentences, in English and French:
-  `Pay the rent every 1st of the month p2 #Home` gives a P2 task in project Home that
+  `Pay the electricity bill every 1st of the month p2 #Home` gives a P2 task in project Home that
   repeats monthly. Dates, times, priorities, projects, sections, labels, deadlines and
   durations all fit in one line.
 - Paste several lines to create several tasks, or a web address to get a link with the
@@ -36,7 +59,8 @@ Protocol.
   checkboxes) and are kept in Markdown.
 
 **Organize**
-- Inbox, projects, sections, sub-tasks with a progress counter, labels, four priorities.
+- Inbox, projects, sections, sub-tasks with a progress counter, colored labels, four
+  priorities.
 - Recurring tasks with a rich grammar (`every other week`, `every last friday`,
   `tous les lundis`), from the due date or from completion (`every! 2 weeks`).
 - Comments on tasks and projects, with attached files.
@@ -110,13 +134,17 @@ uv run uvicorn praxis.main:app --reload
 cd web && npm ci && npm run dev
 ```
 
-Locally (`PRAXIS_ENVIRONMENT=local`, the default), `POST /auth/test-login` signs you in
-without GitHub.
+No GitHub account is needed locally (`PRAXIS_ENVIRONMENT=local`, the default). Open
+<http://localhost:5173>, then sign in from the browser's console:
+
+```js
+fetch("/auth/test-login", { method: "POST" }).then(() => location.reload())
+```
 
 ## Host your own
 
 Praxito runs on a small Linux server behind Apache (or any HTTPS reverse proxy). The full
-procedure is in [docs/ci-cd.md](docs/ci-cd.md); in short:
+procedure is in [docs/ci-cd.md](docs/ci-cd.md); in short, from your own fork:
 
 1. Run `deploy/vps/bootstrap.sh` as root on the server, then set `PRAXIS_BASE_URL`
    (your public URL, such as `https://tasks.example.com`) in `/etc/praxis/<env>.conf`.
@@ -150,11 +178,10 @@ procedure is in [docs/ci-cd.md](docs/ci-cd.md); in short:
 | Supervision: Uptime Kuma, external check | [docs/supervision.md](docs/supervision.md) |
 | Rules for AI assistants working on the code | [CLAUDE.md](CLAUDE.md) |
 
-## Status
+## Versions
 
-Version 1.4 is in daily use by its author; version 1.5 is complete on `main` and not
-released yet. It is a personal project: it is built for one
-user per installation, and new features follow the author's needs.
+The current version is 1.5. Praxito is a personal project, in daily use, built for one user
+per installation.
 
 | Version | Content |
 | --- | --- |
@@ -163,7 +190,7 @@ user per installation, and new features follow the author's needs.
 | 1.2 | Boards, view bar, bulk actions, comments and attached files, short references, automatic reminders, email choice, supervision |
 | 1.3 | Calendar, appointments of other agendas, iCal feeds, table view |
 | 1.4 | Productivity, Karma, project insights, vacation mode |
-| 1.5 | Text editor for descriptions and comments, titles of pasted links, project templates, `praxito` command |
+| 1.5 | Text editor for descriptions and comments, titles of pasted links, project templates, label management, `praxito` command |
 
 ## Contributing
 
@@ -178,6 +205,18 @@ cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run bui
 Workflows on pull requests from forks run only once the maintainer approves them. A
 database change comes with an Alembic migration; a REST API change regenerates
 `web/src/api/schema.d.ts` (`npm run gen:api`). Code, comments and docs are in English.
+
+## What comes next
+
+These are intentions, not promises: the order and the content may change with use.
+
+- **On the phone every day** (1.6): share a page from the phone to Praxito, a browser
+  extension or bookmarklet to do the same on a computer, and swipe gestures that you choose.
+- **Offline** (1.7): read and add tasks without a network, and find everything in sync when
+  it comes back.
+- **Later, without a version yet**: labels suggested as you type `@`, and a new icon.
+
+An idea, or a need that is missing here? Open an issue.
 
 ## License
 
