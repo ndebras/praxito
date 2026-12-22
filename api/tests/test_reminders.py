@@ -136,6 +136,58 @@ def test_postponed_reminders(session: Session, actor: Actor) -> None:
     assert due(2030, 1, 7, 13, 30) == [(None, datetime(2030, 1, 7, 13, 30, tzinfo=UTC))]
 
 
+def test_a_reminder_put_off_ends_with_its_occurrence(session: Session, actor: Actor) -> None:
+    fields = quick_add.parse_due(session, actor, "every day 15:00")
+    task = tasks.create_task(session, actor, "Pills", **fields)
+    first = date(2030, 1, 6)
+    tasks.update_task(session, actor, task.id, due_date=first)
+    before = reminders.add_reminder(session, actor, task.id, minutes_before=60)
+    chosen = reminders.add_reminder(
+        session, actor, task.id, remind_at=datetime(2030, 1, 20, 8, 0, tzinfo=UTC)
+    )
+    evening = datetime(2030, 1, 6, 19, 0, tzinfo=UTC)
+    later = reminders.postpone(session, actor, task.id, evening, reminder_id=before.id)
+
+    def shown() -> list[str]:
+        return [r.id for r in reminders.list_reminders(session, actor, task.id)]
+
+    def rings(when: datetime) -> list[str | None]:
+        found = reminders.due_reminders(session, when)
+        return [item.reminder and item.reminder.id for item in found]
+
+    # Moved by hand, the occurrence keeps it.
+    tasks.update_task(session, actor, task.id, due_date=date(2030, 1, 7))
+    session.expire_all()
+    assert later.id in shown() and rings(evening) == [later.id]
+    tasks.update_task(session, actor, task.id, due_date=first)
+    session.expire_all()
+    # Done: it neither shows nor goes off; the others stay.
+    tasks.complete_task(session, actor, task.id)
+    assert task.due_date is not None and task.due_date > first
+    assert shown() == [before.id, chosen.id] and rings(evening) == []
+    # Undo puts the date back, and the reminder with it.
+    tasks.update_task(session, actor, task.id, due_date=first)
+    session.expire_all()
+    assert later.id in shown() and rings(evening) == [later.id]
+
+    # A reminder at a moment, put off once it has gone off, ends with the occurrence too;
+    # still to come, it only moves.
+    night = datetime(2030, 1, 6, 21, 0, tzinfo=UTC)
+    reminders.postpone(session, actor, task.id, night, reminder_id=chosen.id)
+    assert chosen.occurrence is None
+    reminders.postpone(session, actor, task.id, night, reminder_id=chosen.id, gone_off=True)
+    assert chosen.occurrence == first
+    # Given another time by hand, it is still for this occurrence; made a rule, for all.
+    reminders.change_reminder(session, actor, later.id, remind_at=night)
+    assert later.occurrence == first
+    tasks.complete_task(session, actor, task.id)
+    assert shown() == [before.id]
+    tasks.update_task(session, actor, task.id, due_date=first)
+    reminders.change_reminder(session, actor, later.id, minutes_before=5)
+    tasks.complete_task(session, actor, task.id)
+    assert shown() == [before.id, later.id]
+
+
 def test_postponing_is_refused(session: Session, actor: Actor) -> None:
     task = tasks.create_task(session, actor, "Read")
     other = tasks.create_task(session, actor, "Write")

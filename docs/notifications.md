@@ -38,6 +38,10 @@ skipped for this occurrence only (`sent_for` or `auto_sent_for` is set to its mo
 it is the notification just received that is put off (`minutes` in the API), nothing is
 skipped: a recurring task may have moved to its next date since.
 
+On a recurring task, a reminder put off belongs to the current occurrence
+(`reminders.occurrence`, migration 0020): completing it silences and hides the reminder, Undo
+brings it back, and moving the occurrence to another date by hand keeps it. Templates leave it out.
+
 ## Automatic reminder
 
 Every open task with a time has a reminder 30 minutes before it, without anything to set.

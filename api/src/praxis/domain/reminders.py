@@ -9,11 +9,14 @@ sent hours late.
 Automatic reminders are not rows: every task with a time has one, `auto_reminder_minutes`
 before (user settings), unless the task turns it off. `Task.auto_sent_for` is their memory.
 
+A reminder put off belongs to the occurrence of the recurring task it was put off for
+(`Reminder.occurrence`): once that one is done, it neither shows nor goes off.
+
 None goes off during a vacation, nor once it is over.
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -49,10 +52,18 @@ def fire_moment(reminder: Reminder, task: Task, zone: ZoneInfo) -> datetime | No
     return moment - timedelta(minutes=reminder.minutes_before)
 
 
+def is_over(reminder: Reminder, task: Task) -> bool:
+    """Whether it was put off for an occurrence done since."""
+    if reminder.occurrence is None or task.due_date is None:
+        return False
+    return task.due_date > reminder.occurrence
+
+
 def list_reminders(session: Session, actor: Actor, task_id: str) -> list[Reminder]:
     task = tasks.get_task(session, actor, task_id)
     query = select(Reminder).where(Reminder.owner_id == actor.user_id, Reminder.task_id == task.id)
-    return list(session.scalars(query.order_by(Reminder.created_at, Reminder.id)))
+    found = session.scalars(query.order_by(Reminder.created_at, Reminder.id))
+    return [reminder for reminder in found if not is_over(reminder, task)]
 
 
 def _check(task: Task, remind_at: datetime | None, minutes_before: int | None) -> None:
@@ -130,9 +141,12 @@ def change_reminder(
 ) -> Reminder:
     """Gives a reminder another moment, of either kind."""
     reminder = get_reminder(session, actor, reminder_id)
-    _check(tasks.get_task(session, actor, reminder.task_id), remind_at, minutes_before)
+    task = tasks.get_task(session, actor, reminder.task_id)
+    _check(task, remind_at, minutes_before)
     reminder.remind_at = remind_at
     reminder.minutes_before = minutes_before
+    if reminder.occurrence is not None:
+        reminder.occurrence = None if remind_at is None else _occurrence(task)
     session.flush()
     return reminder
 
@@ -161,17 +175,25 @@ def postpone(
         if reminder.task_id != task.id:
             raise NotFoundError(f"reminder {reminder_id} not found", field="reminder_id")
         if reminder.remind_at is not None:
+            # One still to come may be meant for a later occurrence: it only moves.
+            if gone_off or reminder.occurrence or reminder.remind_at <= utcnow():
+                reminder.occurrence = _occurrence(task)
             reminder.remind_at = until
             session.flush()
             return reminder
     else:
         reminder = None
     new = add_reminder(session, actor, task.id, remind_at=until)
+    new.occurrence = _occurrence(task)
     moment = None if gone_off else _moment(session, actor, task, reminder)
     if moment is not None:
         mark_sent(Due(reminder, task, moment))
-        session.flush()
+    session.flush()
     return new
+
+
+def _occurrence(task: Task) -> date | None:
+    return task.due_date if task.recurrence_rule is not None else None
 
 
 def _moment(
@@ -231,6 +253,8 @@ def due_reminders(session: Session, now: datetime | None = None) -> list[Due]:
     due: list[Due] = []
     chosen = set()  # moments the user asked for
     for reminder, task, timezone in rows:
+        if is_over(reminder, task):
+            continue
         moment = fire_moment(reminder, task, ZoneInfo(timezone))
         if moment is not None:
             chosen.add((task.id, moment))

@@ -250,7 +250,7 @@ def _capture(
     for reminder in session.scalars(
         select(Reminder)
         .join(Task, Task.id == Reminder.task_id)
-        .where(Task.project_id == project.id)
+        .where(Task.project_id == project.id, Reminder.occurrence.is_(None))
         .order_by(Reminder.created_at, Reminder.id)
     ):
         if reminder.remind_at is None:
