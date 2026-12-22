@@ -437,7 +437,8 @@ any depth); dated sub-tasks show on their own day.
 Clicking a task (or Enter on it) opens a side panel (VUE-08), full screen on phones. The
 open task is in the URL (`?task=<id>`), so a reload or a shared link reopens it. Every
 field saves on its own with `PATCH /api/v1/tasks/{id}`: title and description when they
-lose focus, the others on change. **Repeat** offers common choices around the task's date
+lose focus, the others on change; a date or a time typed on a keyboard is saved when its field
+or the panel is left (`src/tasks/PickerField.tsx`). **Repeat** offers common choices around the task's date
 and takes words in English or French, short ones included: "3 days", "2 semaines", "lundi",
 "1er du mois" (`src/tasks/repeat.ts` completes them, `POST /api/v1/quick-add/parse` reads them); a task without a date takes the first occurrence.
 Clearing the date also clears the time and the recurrence.

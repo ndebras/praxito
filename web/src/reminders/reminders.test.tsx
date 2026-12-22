@@ -148,7 +148,8 @@ describe("reminders in the task details", () => {
     await userEvent.click(area.getByRole("button", { name: "Other…" }));
     expect(area.queryByRole("button", { name: "Before the task" })).toBeNull();
     expect(area.getByLabelText("Day")).toHaveValue("2090-12-24");
-    fireEvent.change(area.getByLabelText("Day"), { target: { value: "2020-12-24" } });
+    // The years a keyboard goes through on the way to "2020".
+    for (const year of ["0002", "0020", "0202", "2020"]) fireEvent.change(area.getByLabelText("Day"), { target: { value: `${year}-12-24` } });
     expect(area.getByRole("status")).toHaveTextContent("is already past");
     expect(area.getByRole("button", { name: "Add" })).toBeDisabled();
     fireEvent.change(area.getByLabelText("Day"), { target: { value: "2090-12-23" } });
