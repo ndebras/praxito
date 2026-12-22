@@ -223,6 +223,7 @@ them at the side on wide screens. Code: `src/settings/`.
 | Vacation | Plans or ends a [vacation](#vacation) |
 | Appointments | Connects [other agendas](#appointments-of-other-agendas) |
 | iCal feeds | Creates and deletes the [links of the feeds](#ical-feeds-tasks-in-another-calendar-app) |
+| Add from a web page | Gives the [bookmarklet](#pages-shared-with-praxito), and says how to share from Android |
 | API tokens | Creates tokens (name, lifetime, read-only or not; the value is shown once with a copy button) and revokes them; shows how to install the [`praxito` command](cli.md) |
 | Export | Downloads everything as JSON, or the tasks as CSV |
 | Account | Shows the GitHub account signed in, and signs out (the only place that does) |
@@ -379,6 +380,22 @@ in the title (`parse_dates: false`). Pasting several lines (SAI-04) asks to crea
 per line with `POST /api/v1/quick-add/many`: bullets and checkboxes are dropped, and an
 indented line becomes a sub-task (`src/tasks/pasteLines.ts`); **Paste as one task**
 keeps a single sentence.
+
+### Pages shared with Praxito
+
+`/add?title=&text=&url=` (SAI-08) opens quick add with a link to the shared page, under its title;
+nothing is added until it is confirmed. The address is then replaced by the Inbox, so that a
+reload does not open it again. Without a title, the API reads the one of the page, as for a pasted
+link. A shared text without an address is taken as a quick add sentence. Two things lead there:
+
+- **Android**: the installed app is in the Share menu (`share_target` in `manifest.json`). Chrome
+  may need the app to be installed again after an update. Android puts the address in `text`:
+  `src/tasks/share.ts` looks for it everywhere. Safari has no such thing on iPhone.
+- **Computers**: a bookmarklet, to drag from **Settings › Add from a web page**.
+
+A shared text is cut to the length of a title (1,000 characters). Signed out, the page is kept through
+the sign-in, unless its address goes over 2,000 characters. What is shared is in the address, so in the access log of the web server: keep it
+private.
 
 ### Title of an existing task
 

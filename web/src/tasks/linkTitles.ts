@@ -42,9 +42,7 @@ export function useLinkTitles(replace: (change: (text: string) => string, url: s
   useEffect(() => {
     latest.current = replace;
   });
-  const onPaste = (event: ClipboardEvent) => {
-    const url = soleUrl(event.clipboardData.getData("text"));
-    if (!url) return;
+  const read = (url: string) => {
     const reading = linkTitle(url).then((title) => {
       pending.current.delete(reading);
       if (!title) return;
@@ -53,8 +51,12 @@ export function useLinkTitles(replace: (change: (text: string) => string, url: s
     });
     pending.current.add(reading);
   };
+  const onPaste = (event: ClipboardEvent) => {
+    const url = soleUrl(event.clipboardData.getData("text"));
+    if (url) read(url);
+  };
   const settled = async () => {
     await Promise.all(pending.current);
   };
-  return { onPaste, settled };
+  return { onPaste, read, settled };
 }

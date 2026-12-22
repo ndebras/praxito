@@ -19,7 +19,7 @@ import {
 } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { api, unwrap, type QuickAddPreview as Preview, type Task } from "../api/client";
 import { useProjects } from "../app/projects";
 import { beforeLabel } from "../reminders/moments";
@@ -30,6 +30,7 @@ import { replaceUrl, useLinkTitles } from "./linkTitles";
 import { useLabelSuggestions } from "./LabelSuggestions";
 import { Markdown } from "./Markdown";
 import { pasteLines, type PastedLine } from "./pasteLines";
+import { sharedSentence } from "./share";
 import { useDebounced } from "./useDebounced";
 import { refreshTasksAndLabels } from "./useTasks";
 
@@ -160,6 +161,26 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
     const moved = link.length - url.length;
     if (at !== undefined) setIgnored((spans) => spans.map(([s, e]): Span => (s > at ? [s + moved, e + moved] : [s, e])));
   });
+  // A page shared with /add (SAI-08) opens the dialog; the address is then left, so that a
+  // reload or Back does not open it again.
+  const location = useLocation();
+  const readTitle = useRef(links.read);
+  useEffect(() => {
+    readTitle.current = links.read;
+  });
+  const [taken, setTaken] = useState<string | null>(null);
+  if (location.pathname === "/add" && taken !== location.key) {
+    setTaken(location.key);
+    setText(sharedSentence(new URLSearchParams(location.search))?.text ?? "");
+    setIgnored([]);
+    setOpen(true);
+  }
+  useEffect(() => {
+    if (location.pathname !== "/add") return;
+    const untitled = sharedSentence(new URLSearchParams(location.search))?.untitled;
+    if (untitled) readTitle.current(untitled);
+    navigate("/inbox", { replace: true });
+  }, [location, navigate]);
   const [waiting, setWaiting] = useState(false);
   const closed = useRef(false);
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {

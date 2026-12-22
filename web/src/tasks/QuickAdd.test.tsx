@@ -263,4 +263,20 @@ describe("quick add", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Paste as one task" }));
     expect(field).toHaveValue("one two");
   });
+
+  it("opens with a page shared from another app, and reads its title when there is none", async () => {
+    const { calls } = fakeApi({
+      ...base,
+      "POST /api/v1/quick-add/parse": preview,
+      "POST /api/v1/links/title": { title: "The news" },
+    });
+    renderApp("/add?text=https%3A%2F%2Fexample.org%2Fa");
+    const field = within(await screen.findByRole("dialog", { name: "Add task" })).getByRole("textbox", { name: "Task" });
+    await vi.waitFor(() => expect(field).toHaveValue("[The news](https://example.org/a)"));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    // The address is left, so nothing opens again; nothing was added.
+    expect(await screen.findByRole("heading", { name: "Inbox" })).toBeVisible();
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls.some((c) => c.url.endsWith("/api/v1/quick-add"))).toBe(false);
+  });
 });

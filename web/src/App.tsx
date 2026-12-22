@@ -70,6 +70,8 @@ export function AppRoutes() {
         <Route path="productivity" element={<ProductivityPage />} />
         <Route path="activity" element={<ActivityPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        {/* Quick add takes what is shared, then leaves this address. */}
+        <Route path="add" element={null} />
         <Route path="trash" element={<TrashPage />} />
         <Route path="*" element={<Navigate to="/today" replace />} />
       </Route>
