@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { api, unwrap } from "../api/client";
+import { FavoriteItem } from "../favorites/FavoriteItem";
 import { taskKeys } from "../tasks/useTasks";
 import { moveViewOptions } from "../views/viewOptions";
 import { filterKeys, usesLabel, useSavedFilters, type Label } from "./filters";
@@ -38,6 +39,7 @@ export function LabelMenu({ label }: { label: Label }) {
       </IconButton>
       <Menu anchorEl={anchor} open={anchor !== null} onClose={close}>
         <MenuItem onClick={() => (close(), setEditing(true))}>Edit label</MenuItem>
+        <FavoriteItem kind="label" item={label} onClose={close} />
         <MenuItem onClick={() => (close(), setConfirming(true))} sx={{ color: "error.main" }}>
           Delete label
         </MenuItem>

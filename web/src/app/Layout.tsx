@@ -3,7 +3,6 @@ import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DateRangeIcon from "@mui/icons-material/DateRange";
 import AddIcon from "@mui/icons-material/Add";
 import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
-import CircleIcon from "@mui/icons-material/Circle";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import FilterListIcon from "@mui/icons-material/FilterList";
 import InsightsIcon from "@mui/icons-material/Insights";
@@ -32,12 +31,13 @@ import {
 import { useTheme } from "@mui/material/styles";
 import { useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useMatch, useNavigate } from "react-router";
-import type { Me } from "../api/client";
+import type { Me, Project } from "../api/client";
 import { FilterDialog } from "../filters/FilterDialog";
-import { useLabels, useSavedFilters } from "../filters/filters";
+import { useLabels, useSavedFilters, type Label, type SavedFilter } from "../filters/filters";
 import { LabelDialog } from "../filters/LabelDialog";
 import { ArchivedProjects } from "../projects/ArchivedProjects";
 import { projectColor } from "../projects/colors";
+import { ProjectIcon } from "../projects/ProjectIcon";
 import { ProjectDialog } from "../projects/ProjectDialog";
 import { isoToday } from "../tasks/format";
 import { QuickAdd, type QuickAddDefaults } from "../tasks/QuickAdd";
@@ -81,6 +81,48 @@ function NavItem({ to, icon, label, depth = 0 }: { to: string; icon: ReactNode; 
   );
 }
 
+function ProjectLink({ project, depth }: { project: Project; depth?: number }) {
+  return <NavItem to={`/projects/${project.id}`} depth={depth} icon={<ProjectIcon project={project} />} label={project.name} />;
+}
+
+function FilterLink({ filter }: { filter: SavedFilter }) {
+  return <NavItem to={`/filters/${filter.id}`} icon={<FilterListIcon fontSize="small" sx={{ color: projectColor(filter.color) }} />} label={filter.name} />;
+}
+
+function LabelLink({ label }: { label: Label }) {
+  return (
+    <NavItem
+      to={`/labels/${encodeURIComponent(label.name)}`}
+      icon={<LabelOutlinedIcon fontSize="small" sx={{ color: projectColor(label.color) }} />}
+      label={label.name}
+    />
+  );
+}
+
+/** Favorite projects, filters and labels, which also stay in their own group. */
+function Favorites() {
+  const projects = projectTree(useProjects().data ?? []).filter((p) => p.is_favorite);
+  const filters = (useSavedFilters().data ?? []).filter((f) => f.is_favorite);
+  const labels = (useLabels().data ?? []).filter((l) => l.is_favorite);
+  if (projects.length + filters.length + labels.length === 0) return null;
+  return (
+    <>
+      <Divider />
+      <List aria-label="Favorites" subheader={<ListSubheader>Favorites</ListSubheader>}>
+        {projects.map((p) => (
+          <ProjectLink key={p.id} project={p} />
+        ))}
+        {filters.map((f) => (
+          <FilterLink key={f.id} filter={f} />
+        ))}
+        {labels.map((l) => (
+          <LabelLink key={l.id} label={l} />
+        ))}
+      </List>
+    </>
+  );
+}
+
 /** Saved filters (FIL-02), then labels (ORG-05), each opening its list of tasks. */
 function FiltersAndLabels() {
   const filters = useSavedFilters();
@@ -103,12 +145,7 @@ function FiltersAndLabels() {
         }
       >
         {(filters.data ?? []).map((filter) => (
-          <NavItem
-            key={filter.id}
-            to={`/filters/${filter.id}`}
-            icon={<FilterListIcon fontSize="small" sx={{ color: projectColor(filter.color) }} />}
-            label={filter.name}
-          />
+          <FilterLink key={filter.id} filter={filter} />
         ))}
         {filters.isSuccess && filters.data.length === 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1 }}>
@@ -129,12 +166,7 @@ function FiltersAndLabels() {
         }
       >
         {(labels.data ?? []).map((label) => (
-          <NavItem
-            key={label.id}
-            to={`/labels/${encodeURIComponent(label.name)}`}
-            icon={<LabelOutlinedIcon fontSize="small" sx={{ color: projectColor(label.color) }} />}
-            label={label.name}
-          />
+          <LabelLink key={label.id} label={label} />
         ))}
         {labels.isSuccess && labels.data.length === 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1 }}>
@@ -166,6 +198,7 @@ function Sidebar() {
         <NavItem to="/calendar" icon={<CalendarMonthIcon color="info" />} label="Calendar" />
         <NavItem to="/search" icon={<SearchIcon />} label="Search" />
       </List>
+      <Favorites />
       <Divider />
       <FiltersAndLabels />
       <Divider />
@@ -187,13 +220,7 @@ function Sidebar() {
           </Typography>
         )}
         {tree.map((project) => (
-          <NavItem
-            key={project.id}
-            to={`/projects/${project.id}`}
-            depth={project.depth}
-            icon={<CircleIcon fontSize="small" sx={{ color: projectColor(project.color) }} />}
-            label={project.name}
-          />
+          <ProjectLink key={project.id} project={project} depth={project.depth} />
         ))}
         {projects.isSuccess && tree.length === 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1 }}>

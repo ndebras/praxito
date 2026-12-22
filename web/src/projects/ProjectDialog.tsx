@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { api, unwrap, type Project } from "../api/client";
 import { projectTree, useProjects } from "../app/projects";
 import { ColorField } from "./ColorField";
+import { EmojiField } from "./EmojiField";
 
 type Props = {
   open: boolean;
@@ -21,6 +22,8 @@ function ProjectForm({ project, onClose, onSaved }: Omit<Props, "open">) {
   const projects = useProjects();
   const [name, setName] = useState(project?.name ?? "");
   const [color, setColor] = useState(project?.color ?? "grey");
+  const [icon, setIcon] = useState(project?.icon ?? "");
+  const [description, setDescription] = useState(project?.description ?? "");
   const [parentId, setParentId] = useState(project?.parent_id ?? "");
   // A project cannot move under itself or one of its sub-projects.
   const tree = projectTree(projects.data ?? []);
@@ -33,7 +36,7 @@ function ProjectForm({ project, onClose, onSaved }: Omit<Props, "open">) {
 
   const save = useMutation({
     mutationFn: () => {
-      const body = { name: name.trim(), color, parent_id: parentId || null };
+      const body = { name: name.trim(), color, icon: icon || null, description: description.trim(), parent_id: parentId || null };
       return project
         ? unwrap(api.PATCH("/api/v1/projects/{project_id}", { params: { path: { project_id: project.id } }, body }))
         : unwrap(api.POST("/api/v1/projects", { body }));
@@ -55,7 +58,9 @@ function ProjectForm({ project, onClose, onSaved }: Omit<Props, "open">) {
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <TextField autoFocus label="Name" value={name} onChange={(e) => setName(e.target.value)} slotProps={{ htmlInput: { maxLength: 120 } }} />
+          <TextField multiline maxRows={6} label="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
           <ColorField value={color} onChange={setColor} />
+          <EmojiField value={icon} onChange={setIcon} />
           <TextField select label="Parent project" value={parentId} onChange={(e) => setParentId(e.target.value)}>
             <MenuItem value="">None</MenuItem>
             {parents.map((p) => (
@@ -77,7 +82,7 @@ function ProjectForm({ project, onClose, onSaved }: Omit<Props, "open">) {
   );
 }
 
-/** Adds a project, or edits one: name, color and parent. */
+/** Adds a project, or edits one: name, description, color, emoji and parent. */
 export function ProjectDialog({ open, ...props }: Props) {
   return (
     <Dialog open={open} onClose={props.onClose} fullWidth maxWidth="xs">

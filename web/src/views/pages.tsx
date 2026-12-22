@@ -363,7 +363,13 @@ export function ProjectPage() {
           </>
         }
       >{project.name}</PageTitle>
-      <ProjectInsights key={project.id} projectId={project.id} today={today} />
+      {project.description && (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+          {project.description}
+        </Typography>
+      )}
+      {/* Not the same key as the calendar below: React would leave copies behind. */}
+      <ProjectInsights key={`insights-${project.id}`} projectId={project.id} today={today} />
       <ProjectViewBar project={project} options={options} onChange={setOptions} />
       {isCalendar(project) ? (
         <LazyCalendar key={project.id} label={`${project.name} calendar`} source={{ projectId: project.id }} options={options} onChange={setOptions} />

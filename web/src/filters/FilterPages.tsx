@@ -24,6 +24,7 @@ import { Navigate, useNavigate, useParams, useSearchParams } from "react-router"
 import { api, unwrap } from "../api/client";
 import { useProjects } from "../app/projects";
 import { useMe } from "../app/session";
+import { FavoriteItem } from "../favorites/FavoriteItem";
 import { isoToday } from "../tasks/format";
 import { SelectButton } from "../selection/selection";
 import { TaskList } from "../tasks/TaskList";
@@ -71,6 +72,7 @@ function FilterMenu({ filter }: { filter: SavedFilter }) {
       </IconButton>
       <Menu anchorEl={anchor} open={anchor !== null} onClose={close}>
         <MenuItem onClick={() => (close(), setEditing(true))}>Edit filter</MenuItem>
+        <FavoriteItem kind="filter" item={filter} onClose={close} />
         <MenuItem onClick={() => (close(), setConfirming(true))} sx={{ color: "error.main" }}>
           Delete filter
         </MenuItem>
