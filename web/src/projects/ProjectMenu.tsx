@@ -17,6 +17,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { api, unwrap, type Project } from "../api/client";
 import { FavoriteItem } from "../favorites/FavoriteItem";
+import { ArchivedSections } from "../sections/ArchivedSections";
 import { SaveTemplateDialog } from "../templates/SaveTemplateDialog";
 import { ProjectDialog } from "./ProjectDialog";
 
@@ -28,6 +29,7 @@ export function ProjectMenu({ project }: { project: Project }) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
+  const [sections, setSections] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const path = { params: { path: { project_id: project.id } } };
 
@@ -55,6 +57,7 @@ export function ProjectMenu({ project }: { project: Project }) {
         <MenuItem onClick={() => (close(), setEditing(true))}>Edit project</MenuItem>
         <FavoriteItem kind="project" item={project} onClose={close} />
         <MenuItem onClick={() => (close(), setSaving(true))}>Save as template</MenuItem>
+        <MenuItem onClick={() => (close(), setSections(true))}>Archived sections</MenuItem>
         <MenuItem onClick={() => (close(), archive.mutate())}>Archive</MenuItem>
         <MenuItem onClick={() => (close(), setConfirming(true))} sx={{ color: "error.main" }}>
           Delete project
@@ -66,6 +69,7 @@ export function ProjectMenu({ project }: { project: Project }) {
         </Alert>
       )}
       <ProjectDialog open={editing} project={project} onClose={() => setEditing(false)} />
+      <ArchivedSections projectId={project.id} open={sections} onClose={() => setSections(false)} />
       <SaveTemplateDialog open={saving} project={project} onClose={() => setSaving(false)} onSaved={(t) => setSaved(t.name)} />
       <Snackbar open={saved !== null} autoHideDuration={5000} onClose={() => setSaved(null)} message={`Template “${saved}” saved`} />
       <Dialog open={confirming} onClose={() => setConfirming(false)}>
