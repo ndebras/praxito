@@ -258,6 +258,8 @@ Project pages and the Inbox show the tasks outside any section first, then each 
 that section). **Add section** at the bottom creates one; each section's **⋯** menu
 renames, moves up or down, archives (its tasks are hidden with it) or deletes it after a
 confirmation (its tasks go to the trash). The task panel has a **Section** field.
+Archiving offers Undo; later, **Archived sections** in the **⋯** menu of the project, or of the
+Inbox, lists them with **Restore**, which brings their tasks back.
 
 ## Drag and drop and sub-tasks
 

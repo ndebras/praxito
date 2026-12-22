@@ -15,11 +15,24 @@ export function useSections(projectId: string | undefined) {
   });
 }
 
+/** Archived sections of a project, asked for when their dialog opens. */
+export function useArchivedSections(projectId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...sectionKeys.project(projectId), "archived"],
+    queryFn: async () => {
+      const all = await unwrap(api.GET("/api/v1/sections", { params: { query: { project_id: projectId, include_archived: true } } }));
+      return all.filter((s) => s.is_archived);
+    },
+    enabled,
+  });
+}
+
 type SectionChange =
   | { kind: "create"; projectId: string; name: string }
   | { kind: "rename"; section: Section; name: string }
   | { kind: "move"; section: Section; index: number }
   | { kind: "archive"; section: Section }
+  | { kind: "unarchive"; section: Section }
   | { kind: "delete"; section: Section };
 
 /** Every change to a section, then a refresh of the sections and the task lists. */
@@ -38,6 +51,8 @@ export function useSectionChange() {
           return unwrap(api.POST("/api/v1/sections/{section_id}/move", { ...path, body: { index: change.index } }));
         case "archive":
           return unwrap(api.POST("/api/v1/sections/{section_id}/archive", path));
+        case "unarchive":
+          return unwrap(api.POST("/api/v1/sections/{section_id}/unarchive", path));
         case "delete":
           return unwrap(api.DELETE("/api/v1/sections/{section_id}", path));
       }

@@ -19,6 +19,7 @@ import {
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Section } from "../api/client";
 import { useLabelSuggestions } from "../tasks/LabelSuggestions";
+import { useTaskActions } from "../tasks/TaskActions";
 import { useLinkTitles } from "../tasks/linkTitles";
 import { useSectionChange } from "./sections";
 
@@ -119,6 +120,7 @@ export function InlineAdd({
 /** Name of a section, with its actions: rename, move, archive, delete. */
 export function SectionHeader({ section, index, count, column = false, onHide }: { section: Section; index: number; count: number; /** At the top of a board column. */ column?: boolean; onHide?: () => void }) {
   const change = useSectionChange();
+  const { offerUndo } = useTaskActions();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -126,6 +128,15 @@ export function SectionHeader({ section, index, count, column = false, onHide }:
   const act = (action: () => void) => () => {
     close();
     action();
+  };
+
+  const archive = async () => {
+    try {
+      await change.mutateAsync({ kind: "archive", section });
+    } catch {
+      return; // shown below
+    }
+    offerUndo("Section archived", () => change.mutateAsync({ kind: "unarchive", section }));
   };
 
   if (renaming) {
@@ -159,7 +170,7 @@ export function SectionHeader({ section, index, count, column = false, onHide }:
           {column ? "Move right" : "Move down"}
         </MenuItem>
         {onHide && <MenuItem onClick={act(onHide)}>Hide column</MenuItem>}
-        <MenuItem onClick={act(() => change.mutate({ kind: "archive", section }))}>Archive</MenuItem>
+        <MenuItem onClick={act(() => void archive())}>Archive</MenuItem>
         <MenuItem onClick={act(() => setConfirming(true))} sx={{ color: "error.main" }}>
           Delete section
         </MenuItem>

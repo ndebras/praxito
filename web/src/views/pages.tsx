@@ -9,6 +9,7 @@ import { LazyCalendar } from "../calendar/LazyCalendar";
 import { GroupBoard } from "../board/GroupBoard";
 import { ProjectBoard } from "../board/ProjectBoard";
 import { ProjectComments } from "../comments/ProjectComments";
+import { InboxMenu } from "../projects/InboxMenu";
 import { ProjectInsights } from "../projects/ProjectInsights";
 import { ProjectMenu } from "../projects/ProjectMenu";
 import { ProjectTasks } from "../sections/ProjectTasks";
@@ -165,7 +166,7 @@ export function InboxPage() {
   const query = useQuery({ queryKey: taskKeys.inbox(options.showCompleted), queryFn: () => fetchInbox(options.showCompleted), enabled: !isCalendar(inbox) });
   return (
     <>
-      <PageTitle>Inbox</PageTitle>
+      <PageTitle actions={inbox && <InboxMenu inbox={inbox} />}>Inbox</PageTitle>
       <ProjectViewBar project={inbox} options={options} onChange={setOptions} />
       {inbox && isCalendar(inbox) ? (
         <LazyCalendar key={inbox.id} label="Inbox calendar" source={{ projectId: inbox.id }} options={options} onChange={setOptions} />

@@ -21,7 +21,7 @@ test("adds, renames, archives, restores and deletes a project", async ({ page })
   await expect(page.getByRole("heading", { name: `${name} renamed` })).toBeVisible();
 
   await page.getByRole("button", { name: "Project actions" }).click();
-  await page.getByRole("menuitem", { name: "Archive" }).click();
+  await page.getByRole("menuitem", { name: "Archive", exact: true }).click();
   await expect(page).toHaveURL(/\/inbox$/);
   await openMenu(page);
   const nav = page.getByRole("navigation", { name: "Main" });
