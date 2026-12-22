@@ -17,6 +17,7 @@ import { useTaskActions } from "../tasks/TaskActions";
 import { TaskTable } from "../table/TaskTable";
 import { TaskList } from "../tasks/TaskList";
 import { fetchInbox, fetchProjectTasks, fetchToday, fetchUpcoming, taskKeys } from "../tasks/useTasks";
+import { VacationBanner } from "../vacation/VacationBanner";
 import { ViewBar, type Field } from "./ViewBar";
 import { dayHeading, filterTasks, groupTasks, isManual, sortTasks, useViewOptions, type ViewOptions } from "./viewOptions";
 
@@ -220,9 +221,11 @@ export function TodayPage() {
   const board = options.board ?? "priority";
   const query = useQuery({ queryKey: taskKeys.today(options.showCompleted), queryFn: () => fetchToday(options.showCompleted) });
   const byId = useProjectMap();
+  const day = useToday();
   return (
     <>
       <PageTitle>Today</PageTitle>
+      <VacationBanner today={day} />
       <ViewBar
         options={options}
         onChange={setOptions}

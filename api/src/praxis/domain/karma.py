@@ -5,7 +5,8 @@ tasks completed before Karma existed count, and undoing a completion takes its p
 
 The scale, chosen by the owner: a completed task gives 4 points in P1, 3 in P2, 2 in P3 and
 1 in P4; a task more than 4 days late costs one point, once per date it was given; reaching
-the goal of a day or of a week gives a bonus.
+the goal of a day or of a week gives a bonus. During a vacation, late tasks cost nothing and the
+streaks are paused.
 """
 
 from collections import Counter
@@ -18,6 +19,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from praxis.domain import vacation as vacations
 from praxis.domain import views
 from praxis.domain.actor import Actor
 from praxis.domain.errors import InvalidError
@@ -228,19 +230,25 @@ def karma(session: Session, actor: Actor) -> Karma:
             ActivityEvent.owner_id == actor.user_id
         )
     ).one()
-    key = (count, last_event, today, zone.key, goals)
+    away = vacations.away(session, actor)
+    key = (count, last_event, today, zone.key, goals, away)
     known = _cache.get(actor.user_id)
     if known is None or known[0] != key:
-        known = (key, _work_out(session, actor, today, zone, goals))
+        known = (key, _work_out(session, actor, today, zone, goals, away))
         _cache[actor.user_id] = known
     return known[1]
 
 
 def _work_out(
-    session: Session, actor: Actor, today: date, zone: ZoneInfo, goals: GoalHistory
+    session: Session,
+    actor: Actor,
+    today: date,
+    zone: ZoneInfo,
+    goals: GoalHistory,
+    away: vacations.Away,
 ) -> Karma:
     done = [c for c in completions(session, actor) if c.day <= today]
-    late = Counter(late_days(session, actor, today, zone))
+    late = Counter(day for day in late_days(session, actor, today, zone) if not away.on(day))
     first = min([today, *(c.day for c in done), *late])
     days = {first + timedelta(days=n): DayPoints() for n in range((today - first).days + 1)}
     for day, count in late.items():
@@ -262,11 +270,14 @@ def _work_out(
         goal = goals.on(day)
         if goal.daily and days[day].count >= goal.daily:
             return True
-        return None if not goal.daily or day.isoweekday() in goal.days_off else False
+        off = day.isoweekday() in goal.days_off or away.on(day)
+        return None if not goal.daily or off else False
 
     def week_reached(week: date) -> bool | None:
         needed = goals.on(week).weekly
-        return weeks[week] >= needed if needed else None
+        if needed and weeks[week] >= needed:
+            return True
+        return None if not needed or away.during(week, week + timedelta(days=6)) else False
 
     all_weeks = [
         monday(first) + timedelta(weeks=n)

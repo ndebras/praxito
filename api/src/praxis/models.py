@@ -386,6 +386,19 @@ class Feed(IdMixin, TimestampMixin, Base):
     last_read_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
+class Vacation(IdMixin, Base):
+    """Days without reminders, which do not break the streaks (PLA-10)."""
+
+    __tablename__ = "vacations"
+
+    owner_id: Mapped[str] = owner_fk()
+    start: Mapped[date] = mapped_column(Date)
+    # Last day, included; None: until the user is back.
+    end: Mapped[date | None] = mapped_column(Date)
+    # Whether the tasks due meanwhile were dealt with on return.
+    reviewed: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class Goals(Base):
     """The Karma goals (SUI-03) from `since` on, until the next row."""
 

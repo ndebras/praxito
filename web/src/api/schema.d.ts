@@ -974,6 +974,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/vacation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Vacation
+         * @description The vacation in progress or planned, and what to reschedule after one (PLA-10).
+         */
+        get: operations["get_vacation_api_v1_vacation_get"];
+        /**
+         * Plan Vacation
+         * @description Plans a vacation, or changes its days: no reminder goes out and no streak breaks.
+         */
+        put: operations["plan_vacation_api_v1_vacation_put"];
+        post?: never;
+        /**
+         * Stop Vacation
+         * @description Back today: ends the vacation in progress, or drops the one planned.
+         */
+        delete: operations["stop_vacation_api_v1_vacation_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vacation/reviewed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vacation Reviewed
+         * @description The tasks due during the last vacation are dealt with: stops offering them.
+         */
+        post: operations["vacation_reviewed_api_v1_vacation_reviewed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tokens": {
         parameters: {
             query?: never;
@@ -1912,6 +1960,21 @@ export interface components {
              */
             token: string;
         };
+        /** PlannedOut */
+        PlannedOut: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** End */
+            end: string | null;
+            /**
+             * Active
+             * @description False when it is only planned
+             */
+            active: boolean;
+        };
         /** ProductivityOut */
         ProductivityOut: {
             /**
@@ -2174,6 +2237,24 @@ export interface components {
              * @enum {string}
              */
             reminder_email: "never" | "fallback" | "always";
+        };
+        /** ReturnOut */
+        ReturnOut: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Tasks
+             * @description Open tasks that were due meanwhile
+             */
+            tasks: components["schemas"]["TaskOut"][];
         };
         /** SectionIn */
         SectionIn: {
@@ -2612,6 +2693,26 @@ export interface components {
              * @description Every day of the range, empty ones included
              */
             days: components["schemas"]["UpcomingDay"][];
+        };
+        /** VacationIn */
+        VacationIn: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * @description Last day, included; null: until stopped
+             */
+            end?: string | null;
+        };
+        /** VacationOut */
+        VacationOut: {
+            /** @description In progress or planned */
+            current: components["schemas"]["PlannedOut"] | null;
+            /** @description Tasks to reschedule after a vacation */
+            back: components["schemas"]["ReturnOut"] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -4569,6 +4670,97 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_vacation_api_v1_vacation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VacationOut"];
+                };
+            };
+        };
+    };
+    plan_vacation_api_v1_vacation_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VacationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VacationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_vacation_api_v1_vacation_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VacationOut"];
+                };
+            };
+        };
+    };
+    vacation_reviewed_api_v1_vacation_reviewed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

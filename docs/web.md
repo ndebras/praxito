@@ -175,6 +175,20 @@ tasks and sub-tasks that are completed, the tasks completed this week compared t
 and **at risk**, which unfolds the open tasks that are overdue or whose deadline is past or
 within 48 hours. Sub-projects have their own.
 
+## Vacation
+
+**Settings › Vacation** (PLA-10, `src/vacation/`) plans a vacation: a first day, and a last one
+or none until **I am back**. There is one at a time, planned or in progress. Meanwhile
+(`api/src/praxis/domain/vacation.py`):
+
+- no reminder goes out, by notification or by email, and those missed do not go out on return;
+- the days of vacation work as days off for the daily streak, and a week with a day of vacation does
+  not break the weekly one; completed tasks still count, and late ones cost no point.
+
+Today says that the vacation is on. On return it offers to **reschedule** the open tasks that
+were due meanwhile: all of them, or a few at a time, to today, tomorrow, this weekend, next week
+or another day, with Undo; or to leave them overdue.
+
 ## Activity
 
 `/activity` (sidebar, above Trash) has three tabs: Changes (the activity log by day,

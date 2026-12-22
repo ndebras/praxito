@@ -19,6 +19,7 @@ from praxis.api import (
     reminders,
     sections,
     tasks,
+    vacation,
     views,
 )
 from praxis.domain.errors import DomainError, NotFoundError
@@ -57,6 +58,7 @@ def install_api(app: FastAPI) -> None:
         activity,
         productivity,
         karma,
+        vacation,
         account,
         reminders,
         comments,
