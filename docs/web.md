@@ -142,9 +142,12 @@ projects), then Productivity and Activity. Settings stay at the bottom, always i
 menu button of the header hides the sidebar on wide screens (remembered in the browser) and
 opens it on phones.
 
-The sidebar lists saved filters (with "Add filter") and labels. A filter page
+The sidebar lists saved filters (with "Add filter") and labels (with "Add label"). A filter page
 (`/filters/:id`) shows one list per comma-separated part of its query, with Edit and
-Delete in its menu; a label page (`/labels/:name`) runs the filter `@name`. `/search`
+Delete in its menu; a label page (`/labels/:name`) runs the filter `@name`, and its menu
+renames, recolors or deletes the label. Renaming keeps it on its tasks and updates the saved
+filters that name it; deleting keeps the tasks, and warns about the saved filters that will
+stop working. `/search`
 (shortcut `/`) finds tasks by their words, or, in Filter mode, runs a typed query that
 can then be saved. A query the API refuses is shown with the faulty part underlined in
 red and the cause below it (`QueryProblemText`). Code: `src/filters/`.

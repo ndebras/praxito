@@ -36,6 +36,7 @@ import { NavLink, Outlet, useLocation, useMatch, useNavigate } from "react-route
 import type { Me } from "../api/client";
 import { FilterDialog } from "../filters/FilterDialog";
 import { useLabels, useSavedFilters } from "../filters/filters";
+import { LabelDialog } from "../filters/LabelDialog";
 import { ArchivedProjects } from "../projects/ArchivedProjects";
 import { projectColor } from "../projects/colors";
 import { ProjectDialog } from "../projects/ProjectDialog";
@@ -88,6 +89,7 @@ function FiltersAndLabels() {
   const labels = useLabels();
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
+  const [addingLabel, setAddingLabel] = useState(false);
   return (
     <>
       <List
@@ -116,19 +118,34 @@ function FiltersAndLabels() {
           </Typography>
         )}
       </List>
-      {(labels.data ?? []).length > 0 && (
-        <List subheader={<ListSubheader>Labels</ListSubheader>}>
-          {(labels.data ?? []).map((label) => (
-            <NavItem
-              key={label.id}
-              to={`/labels/${encodeURIComponent(label.name)}`}
-              icon={<LabelOutlinedIcon fontSize="small" sx={{ color: projectColor(label.color) }} />}
-              label={label.name}
-            />
-          ))}
-        </List>
-      )}
+      <List
+        subheader={
+          <ListSubheader sx={{ display: "flex", alignItems: "center", pr: 1 }}>
+            <Box component="span" sx={{ flexGrow: 1 }}>
+              Labels
+            </Box>
+            <IconButton size="small" edge="end" aria-label="Add label" onClick={() => setAddingLabel(true)}>
+              <AddIcon fontSize="small" />
+            </IconButton>
+          </ListSubheader>
+        }
+      >
+        {(labels.data ?? []).map((label) => (
+          <NavItem
+            key={label.id}
+            to={`/labels/${encodeURIComponent(label.name)}`}
+            icon={<LabelOutlinedIcon fontSize="small" sx={{ color: projectColor(label.color) }} />}
+            label={label.name}
+          />
+        ))}
+        {labels.isSuccess && labels.data.length === 0 && (
+          <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1 }}>
+            No label yet.
+          </Typography>
+        )}
+      </List>
       <FilterDialog open={adding} onClose={() => setAdding(false)} onSaved={(f) => navigate(`/filters/${f.id}`)} />
+      <LabelDialog open={addingLabel} onClose={() => setAddingLabel(false)} onSaved={(l) => navigate(`/labels/${encodeURIComponent(l.name)}`)} />
     </>
   );
 }

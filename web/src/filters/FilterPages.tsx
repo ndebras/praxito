@@ -29,7 +29,8 @@ import { SelectButton } from "../selection/selection";
 import { TaskList } from "../tasks/TaskList";
 import { FilterDialog, QUERY_HELP } from "./FilterDialog";
 import { FilterResults, FilterViewBar, useFilterOptions } from "./FilterResults";
-import { filterKeys, searchTasks, useSavedFilters, type SavedFilter } from "./filters";
+import { filterKeys, searchTasks, useLabels, useSavedFilters, type SavedFilter } from "./filters";
+import { LabelMenu } from "./LabelMenu";
 
 function Title({ children, actions, subtitle }: { children: ReactNode; actions?: ReactNode; subtitle?: string }) {
   return (
@@ -112,9 +113,10 @@ export function FilterPage() {
 export function LabelPage() {
   const { labelName = "" } = useParams();
   const options = useFilterOptions(`label:${labelName}`);
+  const label = useLabels().data?.find((l) => l.name.toLowerCase() === labelName.toLowerCase());
   return (
     <>
-      <Title>@{labelName}</Title>
+      <Title actions={label && <LabelMenu key={label.id} label={label} />}>@{labelName}</Title>
       <FilterViewBar options={options} />
       <FilterResults query={`@${labelName}`} label={`@${labelName} tasks`} options={options} />
     </>

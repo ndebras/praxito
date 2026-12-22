@@ -73,6 +73,18 @@ function load(view: string, defaults: ViewOptions): ViewOptions {
   }
 }
 
+/** Keeps the options of a view whose name changes, such as a renamed label. */
+export function moveViewOptions(from: string, to: string) {
+  try {
+    const saved = localStorage.getItem(STORAGE_PREFIX + from);
+    if (saved === null || from === to) return;
+    localStorage.setItem(STORAGE_PREFIX + to, saved);
+    localStorage.removeItem(STORAGE_PREFIX + from);
+  } catch {
+    // Private browsing: nothing is remembered.
+  }
+}
+
 /** The options of `view`, remembered per view in localStorage. */
 export function useViewOptions(view: string, defaults: ViewOptions = DEFAULT_OPTIONS): [ViewOptions, (change: Partial<ViewOptions>) => void] {
   const [options, setOptions] = useState(() => load(view, defaults));

@@ -43,7 +43,7 @@ the faulty part.
 | `GET /api/v1/projects/{id}/tasks` | Open tasks of a project, manual order |
 | `GET/POST /api/v1/sections`, `PATCH/DELETE /api/v1/sections/{id}` | Sections (ORG-03); list with `?project_id=` and `?include_archived=true`; DELETE sends the section's tasks to the trash (they come back without a section) |
 | `POST /api/v1/sections/{id}/move`, `/archive`, `/unarchive` | `{index}`: new position among the project's sections; an archived section hides its tasks from the project view |
-| `GET/POST /api/v1/labels`, `PATCH/DELETE /api/v1/labels/{id}` | Labels |
+| `GET/POST /api/v1/labels`, `PATCH/DELETE /api/v1/labels/{id}` | Labels; a new name is carried into the saved filters that use the label |
 | `GET/POST /api/v1/filters`, `GET/PATCH/DELETE /api/v1/filters/{id}` | Saved filters (FIL-02): `name`, `query`, `color`; a query that cannot run is refused |
 | `GET /api/v1/views/filter?query=` | Runs a filter query (see `docs/filters.md`): `[{query, tasks}]`, one group per comma-separated part |
 | `GET /api/v1/search?q=&limit=50` | Full-text search of titles and descriptions, open tasks first, then of comments (FIL-04) |

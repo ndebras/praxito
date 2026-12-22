@@ -1,10 +1,9 @@
-import CircleIcon from "@mui/icons-material/Circle";
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField } from "@mui/material";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api, unwrap, type Project } from "../api/client";
 import { projectTree, useProjects } from "../app/projects";
-import { PROJECT_COLORS } from "./colors";
+import { ColorField } from "./ColorField";
 
 type Props = {
   open: boolean;
@@ -56,15 +55,7 @@ function ProjectForm({ project, onClose, onSaved }: Omit<Props, "open">) {
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <TextField autoFocus label="Name" value={name} onChange={(e) => setName(e.target.value)} slotProps={{ htmlInput: { maxLength: 120 } }} />
-          <TextField select label="Color" value={color} onChange={(e) => setColor(e.target.value)}>
-            {Object.entries(PROJECT_COLORS).map(([key, hex]) => (
-              <MenuItem key={key} value={key}>
-                <CircleIcon fontSize="small" sx={{ color: hex, mr: 1 }} />
-                {key[0].toUpperCase() + key.slice(1)}
-              </MenuItem>
-            ))}
-            {!(color in PROJECT_COLORS) && <MenuItem value={color}>{color}</MenuItem>}
-          </TextField>
+          <ColorField value={color} onChange={setColor} />
           <TextField select label="Parent project" value={parentId} onChange={(e) => setParentId(e.target.value)}>
             <MenuItem value="">None</MenuItem>
             {parents.map((p) => (

@@ -7,6 +7,7 @@ export type FilterGroup = components["schemas"]["FilterGroup"];
 export type Label = components["schemas"]["LabelOut"];
 
 export const filterKeys = {
+  labels: ["labels"] as const,
   saved: ["filters"] as const,
   // Under "tasks" so that every task change refreshes the results.
   run: (query: string) => ["tasks", "filter", query] as const,
@@ -18,7 +19,13 @@ export function useSavedFilters() {
 }
 
 export function useLabels() {
-  return useQuery({ queryKey: ["labels"], queryFn: () => unwrap(api.GET("/api/v1/labels")) });
+  return useQuery({ queryKey: filterKeys.labels, queryFn: () => unwrap(api.GET("/api/v1/labels")) });
+}
+
+/** Whether a query names this label; a wildcard such as `@home*` does not count. */
+export function usesLabel(query: string, name: string): boolean {
+  const terms = query.split(/[&|!(),]/).map((term) => term.trim());
+  return terms.some((term) => term.startsWith("@") && term.slice(1).trim().toLowerCase() === name.toLowerCase());
 }
 
 export const runFilter = (query: string) => unwrap(api.GET("/api/v1/views/filter", { params: { query: { query } } }));

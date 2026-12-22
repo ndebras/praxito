@@ -120,6 +120,80 @@ describe("filters", () => {
     expect(await screen.findByRole("heading", { name: "Today", level: 1 })).toBeVisible();
   });
 
+  it("adds a label from the sidebar", async () => {
+    let labels: (typeof label)[] = [];
+    fakeApi({
+      "GET /api/v1/me": me,
+      "GET /api/v1/projects": projects,
+      "GET /api/v1/filters": [],
+      "GET /api/v1/labels": () => labels,
+      "GET /api/v1/views/filter": [{ query: "@errand", tasks: [] }],
+      "POST /api/v1/labels": async (request: Request) => {
+        labels = [{ ...label, ...((await request.json()) as object) }];
+        return Response.json(labels[0], { status: 201 });
+      },
+    });
+    renderAt("/today");
+    expect(await screen.findByText("No label yet.")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Add label" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "Name" }), "@errand");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add label" }));
+    expect(await screen.findByRole("heading", { name: "@errand", level: 1 })).toBeVisible();
+    expect(await screen.findByRole("link", { name: "errand" })).toBeVisible();
+  });
+
+  it("renames, recolors and deletes a label", async () => {
+    let labels = [label];
+    const bodies: unknown[] = [];
+    fakeApi({
+      "GET /api/v1/me": me,
+      "GET /api/v1/projects": projects,
+      "GET /api/v1/filters": () => [{ ...urgent, query: `p1, @${labels[0]?.name}` }],
+      "GET /api/v1/labels": () => labels,
+      "GET /api/v1/views/filter": [{ query: "@x", tasks: [] }],
+      "PATCH /api/v1/labels/L1": async (request: Request) => {
+        const body = (await request.json()) as { name: string };
+        bodies.push(body);
+        if (body.name === "taken") return Response.json({ error: { message: "label 'taken' already exists", field: "name" } }, { status: 422 });
+        labels = [{ ...label, ...body }];
+        return labels[0];
+      },
+      "DELETE /api/v1/labels/L1": () => {
+        labels = [];
+        return new Response(null, { status: 204 });
+      },
+      "GET /api/v1/views/today": { day: "2027-01-06", overdue: [], today: [], completed: [] },
+    });
+    localStorage.setItem("praxis.view.label:phone", JSON.stringify({ layout: "table" }));
+    renderAt("/labels/phone");
+    await userEvent.click(await screen.findByRole("button", { name: "Label actions" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Edit label" }));
+    const dialog = await screen.findByRole("dialog");
+    const name = within(dialog).getByRole("textbox", { name: "Name" });
+    await userEvent.clear(name);
+    await userEvent.type(name, "taken");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await within(dialog).findByText("label 'taken' already exists")).toBeVisible();
+
+    await userEvent.clear(name);
+    await userEvent.type(name, "calls");
+    await userEvent.click(within(dialog).getByRole("combobox", { name: "Color" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Red" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("heading", { name: "@calls", level: 1 })).toBeVisible();
+    expect(bodies.at(-1)).toEqual({ name: "calls", color: "red" });
+    expect(localStorage.getItem("praxis.view.label:calls")).toContain("table");
+    expect(localStorage.getItem("praxis.view.label:phone")).toBeNull();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Label actions" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete label" }));
+    expect(await screen.findByText(/will stop working: “Urgent”/)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(await screen.findByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+    expect(await screen.findByText("No label yet.")).toBeVisible();
+  });
+
   it("searches words, runs a typed filter and saves it", async () => {
     fakeApi({
       "GET /api/v1/me": me,
