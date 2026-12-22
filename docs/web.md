@@ -8,7 +8,7 @@ React 19 + Vite + TypeScript in `web/`, built into `web/dist` and served by the 
 | Concern | Choice |
 | --- | --- |
 | Components, theme | MUI 9, light and dark color schemes following the system (`src/app/theme.ts`) |
-| Routing | React Router (`/inbox`, `/today`, `/projects/:id`; `/` opens Today) |
+| Routing | React Router (`/inbox`, `/today`, `/projects/:id`…, all in `src/App.tsx`; `/` opens Today) |
 | Server state | TanStack Query (`["me"]`, `["projects"]`, …) |
 | API client | `openapi-fetch` typed by `src/api/schema.d.ts` |
 
@@ -212,10 +212,16 @@ journal of Claude's tool calls, errors flagged). Times are in the user's zone. C
 ## Settings
 
 `/settings` (bottom of the sidebar) has one card per subject (`SettingsSection`), with links to
-them at the side on wide screens. It manages personal API tokens (name, lifetime,
-read-only or not; the value is shown once with a copy button; Revoke asks first) and
-offers the JSON and CSV exports as downloads. **Notifications** turns Web Push on or off
-for this device and sends a test (see `docs/notifications.md`). Code: `src/settings/`.
+them at the side on wide screens. Code: `src/settings/`.
+
+| Card | What it does |
+| --- | --- |
+| Notifications | Turns Web Push on or off for this device, sends a test, sets the automatic reminder and the reminders by email ([notifications.md](notifications.md)) |
+| Vacation | Plans or ends a [vacation](#vacation) |
+| Appointments | Connects [other agendas](#appointments-of-other-agendas) |
+| iCal feeds | Creates and deletes the [links of the feeds](#ical-feeds-tasks-in-another-calendar-app) |
+| API tokens | Creates tokens (name, lifetime, read-only or not; the value is shown once with a copy button) and revokes them; shows how to install the [`praxito` command](cli.md) |
+| Export | Downloads everything as JSON, or the tasks as CSV |
 
 ## Undo (ORG-11)
 
@@ -317,8 +323,8 @@ comment** also removes or adds files.
 ## Trash
 
 The bin icon in the task panel moves the task (and its sub-tasks) to the trash, with Undo.
-**Trash** in the sidebar lists deleted tasks, latest first, with **Restore**. Emptying the
-trash after 30 days comes with the worker (V1.1).
+**Trash** in the sidebar lists deleted tasks, latest first, with **Restore**. A task
+leaves the trash for good after 30 days ([notifications.md](notifications.md#the-worker)).
 
 ## Projects
 
@@ -437,7 +443,7 @@ the first view's data has arrived. After 10 seconds, or on a script error, it sh
 error and a Reload button. The API serves the hashed files
 under `/assets/` with a one-year immutable cache, so later launches load no code from
 the network (the build splits the code into a few files: React, MUI, MUI icons, other
-libraries and the app); `index.html`, `sw.js` and the manifest are revalidated each time. On Android, Chrome offers *Install app*; on
+libraries and the app, plus the calendar and the text editor, loaded when first needed); `index.html`, `sw.js` and the manifest are revalidated each time. On Android, Chrome offers *Install app*; on
 iPhone, Safari's *Share > Add to Home Screen*. Praxito still needs the network.
 
 ## Sign-in

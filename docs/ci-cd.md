@@ -8,7 +8,7 @@ environment runs as a systemd service with its own Python venv, behind Apache.
 
 | Trigger | Workflow | What happens |
 | --- | --- | --- |
-| Pull request | `ci.yml` | ruff, mypy, pytest (coverage ≥ 90 %), ESLint, tsc, Vitest, pip-audit, npm audit, gitleaks, Playwright against the API serving the built web app, `praxito-deploy` test (deploy, redeploy, rollback) |
+| Pull request | `ci.yml` | ruff and mypy (the API and `cli/`), pytest (coverage ≥ 90 %), ESLint, tsc, Vitest, pip-audit, npm audit, gitleaks, Playwright against the API serving the built web app, `praxito-deploy` test (deploy, redeploy, rollback) |
 | `@claude` by the owner | `claude.yml` | Claude answers or works on the issue / PR |
 | Merge into `main` | `deploy-dev.yml` | CI again, release archive built **once** (`praxis-<sha>.tar.gz`, kept 90 days as a workflow artifact), deployed to dev |
 | Tag `vX.Y.Z` pushed by the owner | `deploy-prod.yml` | Checks the tag author and that the commit is on `main`, fetches the same archive (no rebuild), deploys it to production |

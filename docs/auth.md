@@ -24,7 +24,7 @@ signed-in user with the `current_actor` dependency, which also checks the token.
 | Variable | Where | Notes |
 | --- | --- | --- |
 | `PRAXIS_GITHUB_CLIENT_ID`, `PRAXIS_GITHUB_CLIENT_SECRET` | SOPS secrets | OAuth app of the environment; sign-in answers 503 until set |
-| `PRAXIS_SESSION_SECRET` | SOPS secrets | Also encrypts the agendas connected in Settings (changing it means connecting them again). Without it, a random key is used and sessions end at each restart |
+| `PRAXIS_SESSION_SECRET` | SOPS secrets | Signs the session cookie and the MCP consent requests, and encrypts the agendas connected in Settings and the links of iCal feeds (changing it means connecting the agendas again). Without it, a random key is used and sessions end at each restart |
 | `PRAXIS_ALLOWED_GITHUB_IDS` | `/etc/praxis/<env>.conf` on the VPS | JSON list of GitHub user ids, e.g. `[1234567]`. Required to sign in; local development and tests use a placeholder account |
 | `PRAXIS_BASE_URL` | `/etc/praxis/<env>.conf` on the VPS | Public URL, e.g. `https://tasks.example.com`. Required in dev and prod (the app refuses to start without it); `http://localhost:8000` otherwise |
 
@@ -39,7 +39,8 @@ dev or prod.
 
 ## API tokens
 
-Besides the session, every `/api/v1` route accepts a personal API token as
+Besides the session, almost every `/api/v1` route accepts a personal API token as
 `Authorization: Bearer praxis_…` (see `docs/api.md`). `praxis.auth.current_actor` checks
 it first; such a request carries no cookie, so it needs no CSRF token. Routes that manage
-tokens use `web_actor`, which refuses token requests.
+tokens, connected agendas and iCal feeds use `web_actor`, which refuses token requests, and
+`GET /api/v1/me` only reads the session.

@@ -30,37 +30,41 @@ Protocol.
   `Pay the rent every 1st of the month p2 #Home` gives a P2 task in project Home that
   repeats monthly. Dates, times, priorities, projects, sections, labels, deadlines and
   durations all fit in one line.
-- Paste several lines to create several tasks, or a web address to get a link with its title. Descriptions and comments have a small
-  text editor (bold, links, titles, lists, checkboxes) and are kept in Markdown.
+- Paste several lines to create several tasks, or a web address to get a link with the
+  title of its page.
+- Descriptions and comments have a small text editor (bold, links, titles, lists,
+  checkboxes) and are kept in Markdown.
 
 **Organize**
 - Inbox, projects, sections, sub-tasks with a progress counter, labels, four priorities.
 - Recurring tasks with a rich grammar (`every other week`, `every last friday`,
   `tous les lundis`), from the due date or from completion (`every! 2 weeks`).
-- Drag and drop, undo, and a trash you can restore from.
-
-**Plan**
-- Today, Upcoming (two weeks at a glance, overdue first), deadlines, durations.
-- One-click rescheduling, a bar to sort, group and filter each view.
-- Each view as a list, a table with sortable columns, a board or a calendar.
-- Productivity: what was completed by day, week and project, and Karma: points, levels,
-  daily and weekly goals, streaks; progress and tasks at risk of each project.
+- Comments on tasks and projects, with attached files.
 - Project templates: save a project, create it again from a start date, share it as a file.
-- Vacation mode: no reminders, streaks kept, and the tasks missed rescheduled on return.
-- Kanban boards: by section in projects, by priority, date or label elsewhere; cards move by
-  drag and drop, columns can be hidden.
-- A calendar by day, week or month: drag tasks to plan them, stretch them to set their duration,
-  next to the appointments of your other agendas (iCal links, Exchange).
-- iCal feeds, to see the tasks of a project or a filter in any calendar app.
-- Comments in Markdown on tasks and projects, with attached files.
+- Bulk actions on several tasks, drag and drop, undo, and a trash you can restore from.
 - A short reference on each task (`T-42`), to find it or name it to Claude.
-- Bulk actions on several tasks at once, with undo.
+
+**See and plan**
+- Today, Upcoming (two weeks at a glance, overdue first), deadlines, durations, one-click
+  rescheduling.
+- Each view as a list, a table with sortable columns, a board or a calendar, with a bar to
+  sort, group and filter it.
+- Kanban boards by section, priority, date or label: cards move by drag and drop, columns
+  can be hidden.
+- A calendar by day, week or month: drag tasks to plan them, stretch them to set their
+  duration, next to the appointments of your other agendas (iCal links, Exchange).
+- iCal feeds, to see the tasks of a project or a filter in any calendar app.
 - A filter language (`today & p1`, `#Work & @calls`, `overdue | no date`), saved
   filters and full-text search.
 
 **Get reminded**
 - Reminders by Web Push on desktop, Android and iPhone (installable PWA), or by email.
 - An automatic reminder before every task with a time, 30 minutes by default.
+- Vacation mode: no reminders, streaks kept, and the tasks missed rescheduled on return.
+
+**Follow your progress**
+- What was completed by day, week and project; progress and tasks at risk of each project.
+- Karma: points, levels, daily and weekly goals, streaks.
 
 **Work with Claude**
 - A built-in MCP server with OAuth 2.1: add it to claude.ai as a custom connector and
@@ -68,9 +72,11 @@ Protocol.
 - Ready-made prompts: *Plan my day*, *Weekly review*, *Triage the Inbox*.
 - Every change made through Claude is recorded in the activity log.
 
-**Own your data**
-- REST API with personal API tokens, JSON export, activity log and completed history.
-- SQLite database, nightly backups to Google Drive (attached files included), one-command restore.
+**Script it, and own your data**
+- A `praxito` command to add, list and complete tasks from a terminal.
+- REST API with personal API tokens, JSON and CSV export, activity log.
+- SQLite database, nightly backups to Google Drive (attached files included), one-command
+  restore.
 - European defaults: weeks start on Monday, 24-hour clock, day/month dates.
 
 ## How it works
@@ -79,6 +85,7 @@ Protocol.
 | --- | --- |
 | `api/` | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, SQLite, managed with `uv` |
 | `web/` | React 19, Vite, TypeScript, MUI, TanStack Query, served by the API |
+| `cli/` | The `praxito` command: one Python file, standard library only |
 | MCP | Official Python SDK, Streamable HTTP at `/mcp`, or stdio with `praxito-mcp` |
 | `deploy/` | Release archive, SOPS-encrypted secrets, systemd units, Apache example |
 
@@ -99,7 +106,7 @@ cd api && uv sync
 uv run alembic upgrade head
 uv run uvicorn praxis.main:app --reload
 
-# Web app on http://localhost:5173 (proxies /api, /auth, /mcp and /health to the API)
+# Web app on http://localhost:5173 (proxies /api, /auth, /ical, /mcp and /health to the API)
 cd web && npm ci && npm run dev
 ```
 
@@ -145,7 +152,8 @@ procedure is in [docs/ci-cd.md](docs/ci-cd.md); in short:
 
 ## Status
 
-Version 1.1 is in daily use by its author. It is a personal project: it is built for one
+Version 1.4 is in daily use by its author; version 1.5 is complete on `main` and not
+released yet. It is a personal project: it is built for one
 user per installation, and new features follow the author's needs.
 
 | Version | Content |
@@ -159,12 +167,12 @@ user per installation, and new features follow the author's needs.
 
 ## Contributing
 
-Issues and pull requests are welcome. Before opening a pull request, run the checks that
-CI runs:
+Issues and pull requests are welcome. Before opening a pull request, run the main
+checks of CI ([docs/ci-cd.md](docs/ci-cd.md) lists them all):
 
 ```sh
-cd api && uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
-cd web && npm run lint && npm run typecheck && npm test && npm run build
+cd api && uv sync && uv run ruff check . ../cli && uv run ruff format --check . ../cli && uv run mypy && uv run pytest
+cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build
 ```
 
 Workflows on pull requests from forks run only once the maintainer approves them. A
