@@ -22,6 +22,7 @@ import { useSelection } from "../selection/selection";
 import { useTaskActions } from "./TaskActions";
 import { ROW_ACTIONS, TaskRowContent } from "./TaskList";
 import { taskKeys, type TaskNode } from "./useTasks";
+import { plainTitle } from "./format";
 
 type Props = {
   tasks: TaskNode[];
@@ -61,7 +62,7 @@ function SortableRow({ task, today, depth, dragging }: { task: TaskNode; today: 
         className="drag-handle"
         {...attributes}
         {...listeners}
-        aria-label={`Move ${task.content}`}
+        aria-label={`Move ${plainTitle(task.content)}`}
         sx={{ cursor: "grab", touchAction: "none", color: "text.secondary", display: "flex", alignItems: "center", mt: 0.75, ml: -0.5, mr: 0.5 }}
       >
         <DragIndicatorIcon fontSize="small" />

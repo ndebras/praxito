@@ -21,6 +21,8 @@ type TaskActions = {
   remove: (task: Task, onDone?: () => void) => void;
   /** Shows `message` with an Undo button (and Ctrl+Z) that runs `undo`. */
   offerUndo: (message: string, undo: () => Promise<unknown>) => void;
+  /** Shows an error that has no other place to go, as when its panel is closed. */
+  fail: (message: string) => void;
   /** Id of the task whose completion is on its way, if any. */
   completingId: string | null;
 };
@@ -135,7 +137,7 @@ export function TaskActionsProvider({ children }: { children: ReactNode }) {
     setCompleted.isPending && setCompleted.variables.completed ? setCompleted.variables.task.id : null;
 
   return (
-    <Context.Provider value={{ complete, reopen, completeAndReset, remove, offerUndo, completingId }}>
+    <Context.Provider value={{ complete, reopen, completeAndReset, remove, offerUndo, fail: setError, completingId }}>
       {children}
       <Snackbar
         open={last !== null}

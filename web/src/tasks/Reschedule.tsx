@@ -3,7 +3,7 @@ import { IconButton, ListItemText, Menu, MenuItem } from "@mui/material";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap, type Task } from "../api/client";
-import { quickDates, shortDay } from "./format";
+import { quickDates, shortDay, plainTitle } from "./format";
 import { useTaskActions } from "./TaskActions";
 import { taskKeys } from "./useTasks";
 
@@ -51,7 +51,7 @@ export function RescheduleButton({ task, today }: { task: Task; today: string })
       <IconButton
         className="row-action"
         size="small"
-        aria-label={`Reschedule ${task.content}`}
+        aria-label={`Reschedule ${plainTitle(task.content)}`}
         onClick={(e) => setAnchor(e.currentTarget)}
         sx={{ alignSelf: "flex-start", mt: 0.25, color: "text.secondary" }}
       >

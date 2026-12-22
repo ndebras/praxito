@@ -28,6 +28,7 @@ import { useSelection } from "../selection/selection";
 import { ROW_ACTIONS, TaskRowContent } from "../tasks/TaskList";
 import { boardKeyboardCoordinates, COLUMN } from "./keyboard";
 import { columnOf, moveCard, type BoardOrder } from "./order";
+import { plainTitle } from "../tasks/format";
 
 export type BoardColumn = {
   id: string;
@@ -117,7 +118,7 @@ function Card({ id, task, today, project, fixed }: CardProps & { id: string; fix
               ref={setActivatorNodeRef}
               className="drag-handle"
               {...attributes}
-              aria-label={`Move ${task.content}`}
+              aria-label={`Move ${plainTitle(task.content)}`}
               sx={{ color: "text.secondary", display: "flex", mt: 0.75, width: 0, overflow: "hidden", "&:focus-visible": { width: "auto" } }}
             >
               <DragIndicatorIcon fontSize="small" />
@@ -296,7 +297,7 @@ export function Board({
     void onDrop({ task, from, to: column, column: final[column].map(taskId) }).finally(() => setMoved(null));
   };
 
-  const name = (id: UniqueIdentifier) => tasks.get(String(id))?.content ?? "";
+  const name = (id: UniqueIdentifier) => plainTitle(tasks.get(String(id))?.content ?? "");
   const place = (id: UniqueIdentifier) => columns.find((c) => c.id === target(id)?.column)?.title ?? "";
   const announcements: Announcements = {
     onDragStart: ({ active: card }) => `Picked up ${name(card.id)}.`,

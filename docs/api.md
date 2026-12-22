@@ -78,6 +78,7 @@ the faulty part.
 | `GET /api/v1/mcp-calls?before_id=&limit=100` | Journal of MCP tool calls (MCP-13), latest first |
 | `GET/POST /api/v1/tasks/{id}/reminders`, `DELETE /api/v1/reminders/{id}` | Reminders (PLA-06): `{minutes_before}` or `{remind_at}`, at most 10 per task |
 | `GET /api/v1/push/config`, `POST /api/v1/push/subscriptions`, `/push/unsubscribe`, `/push/test` | Web Push devices and test notification (see `docs/notifications.md`) |
+| `POST /api/v1/links/title` | `{url}`: the title of a public web page (SAI-06), null when it cannot be read (see below) |
 | `GET /api/v1/views/trash` | Deleted tasks, latest first (`deleted_at` set); sub-tasks deleted with their parent are left out |
 
 A task's `section_id` must be a section of its project: setting it also sets the project,
@@ -98,3 +99,12 @@ null a floating time.
 
 The smart sort orders by day and time in the user's zone (tasks with a time first),
 then priority, deadline, manual order and creation date.
+
+## Titles of links
+
+`POST /api/v1/links/title` (`src/praxis/links.py`) makes the server read an address that
+someone gives it, so it is kept out of its own network: only `http` and `https` on ports 80 and 443,
+only hosts whose every address is public, and the connection goes to the address that was checked.
+Redirects (5 at most) are checked in the same way. It reads 1 MB at most, within about 5 seconds, and
+only the title comes back, 200 characters at most. A page that redirects to a sign-in page
+has no title. The addresses are not logged.

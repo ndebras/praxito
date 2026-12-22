@@ -310,7 +310,8 @@ Rows and cards show the number of comments of their task.
 
 **Attach files** adds files to a comment (ORG-09), at most 5 MB each; an image can also be
 pasted in the text box. Each file is sent as soon as it is chosen, and the comment may have
-no text. Images are shown small and open in place; other files are downloaded. **Edit
+no text. What was written or attached but not sent when the panel closes becomes a comment, with
+**Undo**; closing the browser tab asks first. Images are shown small and open in place; other files are downloaded. **Edit
 comment** also removes or adds files.
 
 ## Trash
@@ -352,6 +353,15 @@ Titles accept a safe subset of Markdown (SAI-05, `src/tasks/Markdown.tsx`): `**b
 `*italic*`, `` `code` ``, `[link](https://…)` and bare URLs. Nothing is injected as HTML. In the
 lists, links show as underlined text (the row itself opens the task), and the first line of
 the description shows without the signs of its title or list.
+
+### Titles of pasted links
+
+An address pasted alone (SAI-06) in quick add, in a title or in the text editor becomes a link
+with the title of its page (`src/tasks/linkTitles.ts`). Enter right after the paste waits for the
+title. The address stays as it is when the page does not answer within a few seconds, needs an
+account or is not a web page. Quick add reads no date, priority, project or label inside a link or
+an address. Where Markdown cannot show (calendar, notifications, feeds), only the text of the link is
+left. The API reads the page: see [api.md](api.md#titles-of-links).
 
 ### Editor of the descriptions and comments
 

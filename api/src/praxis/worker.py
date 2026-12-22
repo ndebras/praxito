@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from praxis import notify
 from praxis.db import get_session_factory, utcnow
 from praxis.domain import attachments, comments, reminders, tasks
+from praxis.domain.text import plain_title
 from praxis.models import UserSettings
 from praxis.settings import Settings
 
@@ -27,7 +28,7 @@ def _message(due: reminders.Due, settings: Settings) -> notify.Message:
     task = due.task
     at = f" at {task.due_time:%H:%M}" if task.due_time else ""
     return notify.Message(
-        title=task.content,
+        title=plain_title(task.content),
         body=f"Reminder{at}" + (f": {task.description[:120]}" if task.description else ""),
         url=f"{settings.base_url.rstrip('/')}/today?task={task.id}",
         tag=f"reminder-{due.reminder.id if due.reminder else task.id}",

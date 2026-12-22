@@ -171,3 +171,18 @@ def test_french_series_start_with_des() -> None:
     result = parse("Vitamines tous les jours dès lundi", today=TODAY)
     assert result.content == "Vitamines"
     assert result.due_date == date(2027, 1, 11)
+
+
+def test_nothing_is_read_inside_a_link() -> None:
+    text = "Read [10 things : to do tomorrow p1 @home #1](https://a.be/2027-01-20/x) friday p2 @web"
+    result = parse(text, today=TODAY)
+    assert (
+        result.content == "Read [10 things : to do tomorrow p1 @home #1](https://a.be/2027-01-20/x)"
+    )
+    assert (result.priority, result.labels) == (2, ["web"])
+    assert result.due_date is not None and result.due_date.isoweekday() == 5
+    assert [text[t.start : t.end] for t in result.tokens] == [t.text for t in result.tokens]
+
+    result = parse("https://a.be/monday/@x/p1 tomorrow https://b.be", today=TODAY)
+    assert result.content == "https://a.be/monday/@x/p1 https://b.be"
+    assert result.priority is None and not result.labels

@@ -126,6 +126,58 @@ describe("comments", () => {
     await waitFor(() => expect(sent[1]).toEqual({ content: "Photos!", attachment_ids: [] }));
   });
 
+  it("keeps an unsent comment and its files when the panel closes, with Undo", async () => {
+    const photo = { id: "F1", name: "wall.png", mime_type: "image/png", size: 2048, created_at: "2026-12-20T10:00:00Z" };
+    const sent: unknown[] = [];
+    let uploaded = () => {};
+    const { calls } = fakeApi({
+      ...base,
+      "GET /api/v1/tasks/T/comments": [comment("C1", "Old")],
+      "POST /api/v1/attachments": () => new Promise<Response>((resolve) => (uploaded = () => resolve(Response.json(photo)))),
+      "POST /api/v1/tasks/T/comments": async (request: Request) => {
+        sent.push(await request.clone().json());
+        return comment("C2", "");
+      },
+      "DELETE /api/v1/comments/C2": () => new Response(null, { status: 204 }),
+    });
+    renderAt("/projects/HOME?task=T");
+    const panel = within(await screen.findByRole("region", { name: "Comments" }));
+    await userEvent.upload(await panel.findByLabelText("Files to attach"), [new File(["x"], "wall.png", { type: "image/png" })]);
+    // Closed while the file is still on its way.
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Comments" })).not.toBeInTheDocument());
+    expect(sent).toEqual([]);
+    uploaded();
+    await waitFor(() => expect(sent).toEqual([{ content: "", attachment_ids: ["F1"] }]));
+    expect(await screen.findByText("Comment added")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Undo", hidden: true }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.url.endsWith("/comments/C2"))).toBe(true));
+  });
+
+  it("drops a cancelled change, and keeps one left open", async () => {
+    const sent: unknown[] = [];
+    fakeApi({
+      ...base,
+      "GET /api/v1/tasks/T/comments": [comment("C1", "Old")],
+      "PATCH /api/v1/comments/C1": async (request: Request) => {
+        sent.push(await request.clone().json());
+        return comment("C1", "Old new");
+      },
+    });
+    renderAt("/projects/HOME?task=T");
+    const panel = within(await screen.findByRole("region", { name: "Comments" }));
+    const edit = async () => {
+      await userEvent.click(await panel.findByRole("button", { name: "Edit comment" }));
+      paste(await panel.findByRole("textbox", { name: "Edit comment" }), " new");
+    };
+    await edit();
+    await userEvent.click(panel.getByRole("button", { name: "Cancel" }));
+    await edit();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(await screen.findByText("Comment saved")).toBeInTheDocument();
+  });
+
   it("shows the number of comments on a task and those of the project", async () => {
     fakeApi({ ...base, "GET /api/v1/projects/HOME/comments": [comment("P1", "Budget: 500", { task_id: null, project_id: "HOME" })] });
     renderAt("/projects/HOME");

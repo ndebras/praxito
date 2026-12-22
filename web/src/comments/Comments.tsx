@@ -2,7 +2,7 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import { Alert, Box, Button, CircularProgress, IconButton, Stack, Typography } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { localMoment } from "../activity/ActivityPage";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
@@ -36,14 +36,39 @@ export function useComments(on: CommentTarget) {
 
 const NO_FILES: Attachment[] = [];
 
-/** A text box to write a comment, with files; Ctrl+Enter sends it. */
-function CommentForm({ initial = "", initialFiles = NO_FILES, label, submit, onSubmit, onCancel }: { initial?: string; initialFiles?: Attachment[]; label: string; submit: string; onSubmit: (draft: Draft) => Promise<unknown>; onCancel?: () => void }) {
+/** A text box to write a comment, with files; Ctrl+Enter sends it. What was not sent when
+ * its panel closes goes to `onLeave`, so that nothing is lost without a word. */
+function CommentForm({ initial = "", initialFiles = NO_FILES, label, submit, onSubmit, onLeave, onCancel }: { initial?: string; initialFiles?: Attachment[]; label: string; submit: string; onSubmit: (draft: Draft) => Promise<unknown>; onLeave: (draft: Draft) => Promise<unknown>; onCancel?: () => void }) {
   const [text, setText] = useState(initial);
   const files = useFiles(initialFiles);
   const save = useMutation({
     mutationFn: () => onSubmit({ content: text.trim(), attachment_ids: files.files.map((f) => f.id) }),
     onSuccess: () => (setText(initial), files.reset()),
   });
+  // Sent, on its way or given up: there is nothing left to keep.
+  const done = useRef(false);
+  const leave = useRef({ text, initial, files, onLeave, sending: false });
+  useEffect(() => {
+    leave.current = { text, initial, files, onLeave, sending: save.isPending };
+  });
+  const unsent = () => {
+    const now = leave.current;
+    return !done.current && !now.sending && (now.text.trim() !== now.initial.trim() || now.files.changed());
+  };
+  const check = useRef(unsent);
+  useEffect(() => {
+    const isUnsent = check.current;
+    const warn = (event: BeforeUnloadEvent) => isUnsent() && event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      if (!isUnsent()) return;
+      const { text: written, files: chosen, onLeave: keep } = leave.current;
+      void chosen.settled().then((all) => {
+        if (written.trim() || all.length > 0) return keep({ content: written.trim(), attachment_ids: all.map((f) => f.id) });
+      });
+    };
+  }, []);
   const ready = (text.trim() !== "" || files.files.length > 0) && files.pending === 0 && !save.isPending;
   return (
     <Stack component="form" spacing={1} onSubmit={(e) => (e.preventDefault(), ready && save.mutate())}>
@@ -52,7 +77,7 @@ function CommentForm({ initial = "", initialFiles = NO_FILES, label, submit, onS
       {save.isError && <Alert severity="error">Not saved: {save.error.message}</Alert>}
       <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
         {onCancel && (
-          <Button size="small" color="inherit" onClick={onCancel}>
+          <Button size="small" color="inherit" onClick={() => ((done.current = true), onCancel())}>
             Cancel
           </Button>
         )}
@@ -64,12 +89,12 @@ function CommentForm({ initial = "", initialFiles = NO_FILES, label, submit, onS
   );
 }
 
-function CommentItem({ comment, when, onEdit, onDelete }: { comment: Comment; when: string; onEdit: (draft: Draft) => Promise<unknown>; onDelete: () => void }) {
+function CommentItem({ comment, when, onEdit, onLeave, onDelete }: { comment: Comment; when: string; onEdit: (draft: Draft) => Promise<unknown>; onLeave: (draft: Draft) => Promise<unknown>; onDelete: () => void }) {
   const [editing, setEditing] = useState(false);
   if (editing) {
     return (
       <li>
-        <CommentForm initial={comment.content} initialFiles={comment.attachments} label="Edit comment" submit="Save" onCancel={() => setEditing(false)} onSubmit={(draft) => onEdit(draft).then(() => setEditing(false))} />
+        <CommentForm initial={comment.content} initialFiles={comment.attachments} label="Edit comment" submit="Save" onCancel={() => setEditing(false)} onSubmit={(draft) => onEdit(draft).then(() => setEditing(false))} onLeave={onLeave} />
       </li>
     );
   }
@@ -99,18 +124,19 @@ export function Comments({ on }: { on: CommentTarget }) {
   const client = useQueryClient();
   const timezone = useMe().data?.timezone ?? "Europe/Brussels";
   const today = isoToday(timezone);
-  const { offerUndo } = useTaskActions();
+  const { offerUndo, fail } = useTaskActions();
   const list = useComments(on);
   // A task's list row shows its number of comments.
   const refresh = () => client.invalidateQueries({ queryKey: "taskId" in on ? taskKeys.all : keyOf(on) });
   const byId = (id: string) => ({ params: { path: { comment_id: id } } });
   const add = async (body: Draft) => {
-    await unwrap(
+    const added = await unwrap(
       "taskId" in on
         ? api.POST("/api/v1/tasks/{task_id}/comments", { params: { path: { task_id: on.taskId } }, body })
         : api.POST("/api/v1/projects/{project_id}/comments", { params: { path: { project_id: on.projectId } }, body }),
     );
     await refresh();
+    return added;
   };
   const edit = async (id: string, body: Draft) => {
     await unwrap(api.PATCH("/api/v1/comments/{comment_id}", { ...byId(id), body }));
@@ -125,6 +151,15 @@ export function Comments({ on }: { on: CommentTarget }) {
       }),
     onSettled: refresh,
   });
+  /** Keeps what was written when the panel closes, with Undo. */
+  const keep = (sending: Promise<unknown>, message: string, undo: () => Promise<unknown>) =>
+    sending.then(() => offerUndo(message, () => undo().then(refresh))).catch((e: Error) => fail(`Comment not kept: ${e.message}`));
+  const addOnLeave = (draft: Draft) => {
+    const adding = add(draft);
+    return keep(adding, "Comment added", async () => unwrap(api.DELETE("/api/v1/comments/{comment_id}", byId((await adding).id))));
+  };
+  const editOnLeave = (comment: Comment) => (draft: Draft) =>
+    keep(edit(comment.id, draft), "Comment saved", () => edit(comment.id, { content: comment.content, attachment_ids: comment.attachments.map((f) => f.id) }));
   const when = (comment: Comment) => {
     const { day, time } = localMoment(comment.created_at, timezone);
     return `${dayLabel(day, today)} ${time}${comment.updated_at > comment.created_at ? " · edited" : ""}`;
@@ -141,11 +176,11 @@ export function Comments({ on }: { on: CommentTarget }) {
       {(list.data ?? []).length > 0 && (
         <Stack component="ul" spacing={1} sx={{ listStyle: "none", p: 0, m: 0, mb: 2 }}>
           {(list.data ?? []).map((comment) => (
-            <CommentItem key={comment.id} comment={comment} when={when(comment)} onEdit={(draft) => edit(comment.id, draft)} onDelete={() => remove.mutate(comment.id)} />
+            <CommentItem key={comment.id} comment={comment} when={when(comment)} onEdit={(draft) => edit(comment.id, draft)} onLeave={editOnLeave(comment)} onDelete={() => remove.mutate(comment.id)} />
           ))}
         </Stack>
       )}
-      <CommentForm label="Add a comment" submit="Comment" onSubmit={add} />
+      <CommentForm label="Add a comment" submit="Comment" onSubmit={add} onLeave={addOnLeave} />
     </Box>
   );
 }

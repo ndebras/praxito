@@ -13,6 +13,7 @@ import { Slice } from "@tiptap/pm/model";
 import { EditorContent, useEditor, useEditorState, type Editor as Tiptap } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { linkTitle, soleUrl } from "../tasks/linkTitles";
 import { isSafeLink, toDoc, toMarkdown, type DocNode } from "./doc";
 import { proseStyles } from "./styles";
 
@@ -186,11 +187,16 @@ export default function Editor(props: EditorProps) {
         latest.current.onSubmit();
         return true;
       },
-      handlePaste: (_, event) => {
+      handlePaste: (view, event) => {
         const files = [...(event.clipboardData?.files ?? [])];
-        if (files.length === 0 || !latest.current.onFiles) return false;
-        latest.current.onFiles(files);
-        return true;
+        if (files.length > 0 && latest.current.onFiles) {
+          latest.current.onFiles(files);
+          return true;
+        }
+        const url = soleUrl(event.clipboardData?.getData("text/plain") ?? "");
+        // Pasted on a selection, the address makes it a link.
+        if (url && view.state.selection.empty) void linkTitle(url).then((title) => title && nameLink(url, title));
+        return false;
       },
       // Pasted Markdown takes its shape; a plain text stays as it is.
       clipboardTextParser: (text, _context, _plain, view) => {
@@ -208,6 +214,21 @@ export default function Editor(props: EditorProps) {
       if (!popup.current) flush(e);
     },
   });
+
+  /** Gives the link pasted alone the title of its page (SAI-06). */
+  const nameLink = (url: string, title: string) => {
+    if (editor.isDestroyed) return;
+    const { state, view } = editor;
+    const { link } = state.schema.marks;
+    let done = false;
+    state.doc.descendants((node, pos) => {
+      const mark = link.isInSet(node.marks);
+      if (done || !mark || node.text !== url || mark.attrs.href !== url) return;
+      done = true;
+      view.dispatch(state.tr.replaceWith(pos, pos + node.nodeSize, state.schema.text(title, node.marks)));
+    });
+    if (done && !editor.isFocused && !popup.current) flush(editor);
+  };
 
   useEffect(() => {
     latest.current = props;

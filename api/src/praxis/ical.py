@@ -10,6 +10,7 @@ from praxis.api.deps import Db
 from praxis.appointments.ics import OWN_UID_SUFFIX
 from praxis.domain import feeds, views
 from praxis.domain.actor import Actor
+from praxis.domain.text import plain_title
 from praxis.models import Feed
 from praxis.settings import Settings
 
@@ -32,7 +33,7 @@ def document(session: Session, feed: Feed, base_url: str) -> bytes:
         # The due date keeps its id when the task moves; the later dates have their own.
         suffix = f"-{entry.day:%Y%m%d}" if entry.projected else ""
         event.add("uid", f"{task.id}{suffix}{OWN_UID_SUFFIX}")
-        event.add("summary", task.content)
+        event.add("summary", plain_title(task.content))
         event.add("dtstamp", task.updated_at)
         event.add("last-modified", task.updated_at)
         if entry.time is None:

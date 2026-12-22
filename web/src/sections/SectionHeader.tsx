@@ -16,8 +16,9 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Section } from "../api/client";
+import { useLinkTitles } from "../tasks/linkTitles";
 import { useSectionChange } from "./sections";
 
 /** A one-line field opened by a button: Enter submits, Escape closes. */
@@ -39,6 +40,16 @@ export function InlineAdd({
   const [open, setOpen] = useState(startOpen);
   const [text, setText] = useState(initial);
   const [error, setError] = useState<string | null>(null);
+  const sending = useRef(false);
+  // The text as it is now, for what waits for the title of a pasted link.
+  const latest = useRef(text);
+  useEffect(() => {
+    latest.current = text;
+  }, [text]);
+  const links = useLinkTitles((change) => {
+    latest.current = change(latest.current);
+    setText(latest.current);
+  });
   const close = () => {
     setOpen(false);
     setText(initial);
@@ -48,13 +59,19 @@ export function InlineAdd({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!text.trim()) return close();
+    if (sending.current) return;
+    sending.current = true;
     try {
-      await onSubmit(text.trim());
+      await links.settled();
+      if (!latest.current.trim()) return; // closed meanwhile
+      await onSubmit(latest.current.trim());
       setText("");
       setError(null);
       if (initial) close();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      sending.current = false;
     }
   };
   if (!open) {
@@ -74,6 +91,7 @@ export function InlineAdd({
         placeholder={placeholder}
         value={text}
         onChange={(e) => setText(e.target.value)}
+        onPaste={links.onPaste}
         onKeyDown={(e) => e.key === "Escape" && close()}
         onBlur={() => !text.trim() && close()}
         error={error !== null}

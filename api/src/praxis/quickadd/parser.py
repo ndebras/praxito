@@ -16,6 +16,9 @@ from dateutil.rrule import rrulestr
 from praxis.quickadd import dates, recurrence
 
 MASK = "\x00"
+# Stands for a link while parsing: nothing is read inside it.
+LINK_START, LINK_REST = "\x01", "\x02"
+LINK = re.compile(r"\[[^\]\n]+\]\((?:https?://|mailto:)[^)\s]+\)|https?://\S+", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -52,9 +55,14 @@ class _Text:
 
     def __init__(self, text: str, ignored: list[tuple[int, int]]):
         self.original = text
-        self.masked = text
+        self.links: list[str] = []
+        self.masked = LINK.sub(self._shield, text)
         self.tokens: list[Token] = []
         self.ignored = ignored
+
+    def _shield(self, match: re.Match[str]) -> str:
+        self.links.append(match[0])
+        return LINK_START + LINK_REST * (len(match[0]) - 1)
 
     def is_ignored(self, start: int, end: int) -> bool:
         return any(start < i_end and i_start < end for i_start, i_end in self.ignored)
@@ -72,7 +80,9 @@ class _Text:
         # Masked spans become a single space, then spaces are collapsed.
         kept = re.sub(f"{MASK}+", " ", self.masked)
         kept = re.sub(r"\s+", " ", kept).strip()
-        return re.sub(r"\s+([,.;:!?])", r"\1", kept).strip(" ,;:-")
+        kept = re.sub(r"\s+([,.;:!?])", r"\1", kept).strip(" ,;:-")
+        links = iter(self.links)
+        return re.sub(f"{LINK_START}{LINK_REST}*", lambda _: next(links, ""), kept)
 
 
 DEADLINE = re.compile(r"\{([^{}]+)\}")
