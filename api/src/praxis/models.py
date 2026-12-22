@@ -317,7 +317,9 @@ class ActivityEvent(IdMixin, Base):
 class Reminder(IdMixin, TimestampMixin, Base):
     """A reminder of a task (PLA-06): at a fixed moment, or some minutes before the
     task's date and time. `sent_for` is the moment it last went off for: a reminder
-    before a recurring task goes off again once the task moves to its next date."""
+    before a recurring task goes off again once the task moves to its next date.
+    `occurrence` is set on a reminder put off: the date of the recurring task it was put
+    off for, after which it is over."""
 
     __tablename__ = "reminders"
     __table_args__ = (
@@ -331,6 +333,7 @@ class Reminder(IdMixin, TimestampMixin, Base):
     remind_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     minutes_before: Mapped[int | None] = mapped_column(Integer)
     sent_for: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    occurrence: Mapped[date | None] = mapped_column(Date)
 
 
 class PushSubscription(IdMixin, TimestampMixin, Base):

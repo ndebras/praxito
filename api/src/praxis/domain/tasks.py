@@ -8,7 +8,7 @@ import re
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from praxis import recurrence
@@ -17,7 +17,7 @@ from praxis.domain import activity, labels, projects, sections, views
 from praxis.domain.actor import Actor
 from praxis.domain.common import check_timezone, clean_name
 from praxis.domain.errors import InvalidError, NotFoundError
-from praxis.models import PRIORITY_DEFAULT, Task
+from praxis.models import PRIORITY_DEFAULT, Reminder, Task
 
 MAX_SUBTASK_DEPTH = 4
 CONTENT_MAX = 1000
@@ -254,7 +254,7 @@ def update_task(session: Session, actor: Actor, task_id: str, **fields: Any) -> 
     """Updates the given fields; a field set to None is cleared."""
     task = get_task(session, actor, task_id)
     fields = _check(fields)
-    before = task_snapshot(task)
+    before, old_date = task_snapshot(task), task.due_date
     if "parent_id" in fields and fields["parent_id"] is None:
         fields.pop("parent_id")
         task.parent_id = None
@@ -263,6 +263,8 @@ def update_task(session: Session, actor: Actor, task_id: str, **fields: Any) -> 
         # A sub-task moved to another project leaves its parent.
         task.parent_id = None
     _apply(session, actor, task, fields)
+    if old_date is not None and task.due_date not in (None, old_date):
+        _move_occurrence(session, task, old_date)
     # Sub-tasks always live in their parent's project and section.
     for child in _descendants(session, task):
         child.project_id = task.project_id
@@ -272,6 +274,16 @@ def update_task(session: Session, actor: Actor, task_id: str, **fields: Any) -> 
     if new:
         activity.record(actor, task, "updated", before=old, after=new)
     return task
+
+
+def _move_occurrence(session: Session, task: Task, old_date: date) -> None:
+    """The reminders put off for an occurrence follow it when its date is changed by hand.
+    Those of an occurrence already done stay behind, so that Undo brings them back."""
+    session.execute(
+        update(Reminder)
+        .where(Reminder.task_id == task.id, Reminder.occurrence >= old_date)
+        .values(occurrence=task.due_date)
+    )
 
 
 def _advance(session: Session, actor: Actor, task: Task, reset_subtasks: bool) -> bool:
