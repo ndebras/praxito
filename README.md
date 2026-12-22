@@ -30,7 +30,8 @@ Protocol.
   `Pay the rent every 1st of the month p2 #Home` gives a P2 task in project Home that
   repeats monthly. Dates, times, priorities, projects, sections, labels, deadlines and
   durations all fit in one line.
-- Paste several lines to create several tasks. Descriptions support Markdown.
+- Paste several lines to create several tasks. Descriptions and comments have a small
+  text editor (bold, links, titles, lists, checkboxes) and are kept in Markdown.
 
 **Organize**
 - Inbox, projects, sections, sub-tasks with a progress counter, labels, four priorities.

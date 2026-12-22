@@ -15,6 +15,8 @@ export default defineConfig({
             { name: "mui", test: /node_modules[\\/](@mui|@emotion|@popperjs|stylis)/ },
             // Loaded only by the pages that show a calendar.
             { name: "calendar", test: /node_modules[\\/](@fullcalendar|@full-ui|temporal-)/ },
+            // Loaded only where a description or a comment is written.
+            { name: "editor", test: /node_modules[\\/](@tiptap|prosemirror-|linkifyjs|orderedmap|rope-sequence|w3c-keyname)/ },
             { name: "vendor", test: /node_modules/ },
           ],
         },

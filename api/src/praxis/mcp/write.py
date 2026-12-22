@@ -49,7 +49,10 @@ class NewTask(BaseModel):
         "the other fields override what it says",
     )
     content: str | None = Field(None, description="Title, when text is not given")
-    description: str | None = None
+    description: Annotated[
+        str | None,
+        Field(description="Markdown: bold, italic, links, code, titles, lists, - [ ] boxes"),
+    ] = None
     project: str | None = Field(None, description="Project id or exact name; Inbox if absent")
     section: str | None = Field(None, description="Section id or exact name in that project")
     parent_id: str | None = Field(None, description="Create as a sub-task of this task")
@@ -67,7 +70,10 @@ class TaskChange(BaseModel):
 
     id: str
     content: str | None = None
-    description: str | None = None
+    description: Annotated[
+        str | None,
+        Field(description="Markdown: bold, italic, links, code, titles, lists, - [ ] boxes"),
+    ] = None
     priority: Priority = None
     due: DuePhrase = None
     labels: list[str] | None = Field(None, description="Replaces the labels")

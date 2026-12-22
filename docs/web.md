@@ -304,8 +304,8 @@ it too.
 ## Comments
 
 The task panel ends with the comments of the task; the bubble next to a project's title
-opens those of the project (ORG-08, `src/comments/`). They use the same Markdown as
-descriptions. Ctrl+Enter sends one; a deleted comment can be brought back with **Undo**.
+opens those of the project (ORG-08, `src/comments/`). They use the same editor as
+descriptions, and the boxes of a comment can be ticked without editing it. Ctrl+Enter sends one; a deleted comment can be brought back with **Undo**.
 Rows and cards show the number of comments of their task.
 
 **Attach files** adds files to a comment (ORG-09), at most 5 MB each; an image can also be
@@ -348,10 +348,29 @@ keeps a single sentence.
 
 ## Markdown
 
-Titles and descriptions accept a safe subset of Markdown (SAI-05, `src/tasks/Markdown.tsx`):
-`**bold**`, `*italic*`, `` `code` ``, `[link](https://…)` and bare URLs. Nothing is injected
-as HTML. In the lists, links show as underlined text (the row itself opens the task); the
-task panel previews the description with clickable links.
+Titles accept a safe subset of Markdown (SAI-05, `src/tasks/Markdown.tsx`): `**bold**`,
+`*italic*`, `` `code` ``, `[link](https://…)` and bare URLs. Nothing is injected as HTML. In the
+lists, links show as underlined text (the row itself opens the task), and the first line of
+the description shows without the signs of its title or list.
+
+### Editor of the descriptions and comments
+
+Descriptions and comments are written in a small WYSIWYG editor (`src/markdown/`) and kept in
+Markdown, which Claude, the API and the feeds read and write.
+
+- Its bar has bold, italic, code, link, heading (1 to 3), bulleted list, numbered list and
+  checklist. Markdown typed or pasted takes its shape too (`- `, `## `, `**bold**`, `[ ] `).
+- A description is saved when it loses the focus, and a ticked box at once, both with Undo. A
+  ticked box changes the text only: it is not a sub-task. A text that is only read is never
+  saved again.
+- A click on a link opens it; the link button changes or removes it. Only `http`, `https` and
+  `mailto` links are links.
+- `doc.ts` converts Markdown to the documents of the editor and back. Line breaks count. What the
+  editor has no button for is kept: quotes, code blocks, rules and struck text with their shape;
+  tables, images and HTML as the text they are. Characters are escaped only when they would
+  read as something else, so `snake_case` stays `snake_case`.
+- `MarkdownView` shows a text to read, as React elements. The editor (Tiptap 3, MIT) is a file
+  of its own that loads with the first description opened; meanwhile the text can be read.
 
 ## Sub-tasks in date lists
 
