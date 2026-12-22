@@ -1,9 +1,20 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from "vite";
+import { readFileSync } from "node:fs";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
+/** The praxis command, downloaded from the app itself at /cli/praxis. */
+const cli: Plugin = {
+  name: "praxis-cli",
+  apply: "build",
+  generateBundle() {
+    const source = readFileSync(new URL("../cli/praxis.py", import.meta.url));
+    this.emitFile({ type: "asset", fileName: "cli/praxis", source });
+  },
+};
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), cli],
   build: {
     rolldownOptions: {
       output: {
