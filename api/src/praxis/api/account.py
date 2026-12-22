@@ -16,7 +16,7 @@ from praxis.api.filters import FilterOut
 from praxis.api.schemas import LabelOut, ProjectOut, SectionOut, TaskOut
 from praxis.auth import web_actor
 from praxis.db import utcnow
-from praxis.domain import sync, tokens
+from praxis.domain import sync, templates, tokens
 from praxis.domain.actor import Actor
 
 router = APIRouter(tags=["account"])
@@ -76,6 +76,12 @@ class Deleted(BaseModel):
     id: str
 
 
+class TemplateFullOut(BaseModel):
+    id: str
+    name: str
+    content: templates.Content
+
+
 class SyncOut(BaseModel):
     cursor: str = Field(description="Send it back as `since` next time")
     full: bool = Field(description="True: everything is listed; replace the local copy")
@@ -85,6 +91,7 @@ class SyncOut(BaseModel):
     filters: list[FilterOut]
     tasks: list[TaskOut] = Field(description="Open and completed tasks, not deleted ones")
     comments: list[CommentOut] = Field(description="Of tasks and projects, not deleted ones")
+    templates: list[TemplateFullOut] = Field(description="Project templates, with their content")
     deleted: list[Deleted] = Field(description="Objects gone since the cursor (trash included)")
 
 
@@ -98,6 +105,10 @@ def _sync_out(db: Session, found: sync.Changes) -> SyncOut:
         filters=[FilterOut.model_validate(f) for f in found.filters],
         tasks=TaskOut.many(db, found.tasks),
         comments=[CommentOut.model_validate(c) for c in found.comments],
+        templates=[
+            TemplateFullOut(id=t.id, name=t.name, content=templates.content(t))
+            for t in found.templates
+        ],
         deleted=[Deleted(type=kind, id=object_id) for kind, object_id in found.deleted],
     )
 

@@ -9,7 +9,17 @@ from sqlalchemy.orm import Session
 from praxis.db import Base
 from praxis.domain.actor import Actor
 from praxis.domain.errors import InvalidError
-from praxis.models import ActivityEvent, Comment, Filter, Label, McpCall, Project, Section, Task
+from praxis.models import (
+    ActivityEvent,
+    Comment,
+    Filter,
+    Label,
+    McpCall,
+    Project,
+    Section,
+    Task,
+    Template,
+)
 
 Snapshot = dict[str, Any]
 OBJECT_TYPES = {
@@ -19,6 +29,7 @@ OBJECT_TYPES = {
     "sections": "section",
     "filters": "filter",
     "comments": "comment",
+    "templates": "template",
 }
 
 
@@ -93,6 +104,7 @@ def titles(session: Session, events: list[ActivityEvent]) -> dict[str, str | Non
         "label": (Label.id, Label.name),
         "filter": (Filter.id, Filter.name),
         "comment": (Comment.id, Comment.content),
+        "template": (Template.id, Template.name),
     }
     for kind, ids in missing.items():
         key, name = columns[kind]

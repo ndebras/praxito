@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from praxis.db import utcnow
 from praxis.domain.actor import Actor
 from praxis.domain.errors import InvalidError
-from praxis.models import ActivityEvent, Comment, Filter, Label, Project, Section, Task
+from praxis.models import ActivityEvent, Comment, Filter, Label, Project, Section, Task, Template
 
 OVERLAP = timedelta(seconds=10)
 MODELS: dict[str, Any] = {
@@ -27,6 +27,7 @@ MODELS: dict[str, Any] = {
     "filter": Filter,
     "task": Task,
     "comment": Comment,
+    "template": Template,
 }
 
 TRASHABLE = (Task, Comment)
@@ -42,6 +43,7 @@ class Changes:
     filters: list[Filter] = field(default_factory=list)
     tasks: list[Task] = field(default_factory=list)
     comments: list[Comment] = field(default_factory=list)
+    templates: list[Template] = field(default_factory=list)
     deleted: list[tuple[str, str]] = field(default_factory=list)
 
 

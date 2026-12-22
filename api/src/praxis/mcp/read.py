@@ -22,6 +22,7 @@ from praxis.domain import (
     reminders,
     sections,
     tasks,
+    templates,
     views,
 )
 from praxis.mcp import oauth
@@ -36,6 +37,7 @@ from praxis.mcp.common import (
     project_json,
     section_json,
     task_json,
+    template_json,
     transaction,
 )
 
@@ -230,6 +232,15 @@ def find_filters() -> CallToolResult:
         found = filters.list_filters(session, actor)
         data = {"filters": [filter_json(f) for f in found]}
     return answer(f"{len(found)} saved filter(s).", data)
+
+
+def find_templates() -> CallToolResult:
+    """Lists the project templates. Create a project from one with instantiate_template;
+    `dated` says whether its tasks have dates, which count from a start date."""
+    with transaction(oauth.SCOPE_READ) as (session, actor):
+        found = templates.list_templates(session, actor)
+        data = {"templates": [template_json(t) for t in found]}
+    return answer(f"{len(found)} template(s).", data)
 
 
 def run_filter(

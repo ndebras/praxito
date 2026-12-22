@@ -7,7 +7,16 @@ from mcp_types import CallToolResult
 from pydantic import Field
 from sqlalchemy.orm import Session
 
-from praxis.domain import comments, filters, labels, projects, reminders, sections
+from praxis.domain import (
+    comments,
+    filters,
+    labels,
+    projects,
+    quick_add,
+    reminders,
+    sections,
+    templates,
+)
 from praxis.domain import tasks as task_service
 from praxis.domain.actor import Actor
 from praxis.mcp import oauth
@@ -76,6 +85,33 @@ def manage_project(
         return f"{verb} project {done.name!r}.", project_json(done)
 
     return write(oauth.SCOPE_WRITE, "manage_project", idempotency_key, change)
+
+
+def instantiate_template(
+    template: Annotated[str, Field(description="Template id or exact name")],
+    name: Annotated[
+        str | None, Field(description="Name of the new project; the template's by default")
+    ] = None,
+    start: Annotated[
+        str | None,
+        Field(
+            description="Day the project starts, e.g. 'next monday' or '15/01' (today by "
+            "default): the template's earliest date falls on it, the others follow"
+        ),
+    ] = None,
+    idempotency_key: IdempotencyKey = None,
+) -> CallToolResult:
+    """Creates a project from a template, with its sections, tasks, sub-tasks, labels,
+    recurrences and reminders. find_templates lists the templates."""
+
+    def change(session: Session, actor: Actor) -> tuple[str, Any]:
+        found = templates.resolve_template(session, actor, template)
+        day = quick_add.parse_due(session, actor, start)["due_date"] if start else None
+        done = templates.instantiate(session, actor, found.id, name=name, start_date=day)
+        summary = f"Created project {done.name!r} from the template {found.name!r}."
+        return summary, project_json(done) | {"tasks": templates.task_count(found)}
+
+    return write(oauth.SCOPE_WRITE, "instantiate_template", idempotency_key, change)
 
 
 def manage_label(

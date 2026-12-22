@@ -160,6 +160,16 @@ class Filter(IdMixin, TimestampMixin, Base):
     is_favorite: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class Template(IdMixin, TimestampMixin, Base):
+    """A project template (ORG-09); see `praxis.domain.templates` for its content."""
+
+    __tablename__ = "templates"
+
+    owner_id: Mapped[str] = owner_fk()
+    name: Mapped[str] = mapped_column(String(200))
+    content: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+
 class Task(IdMixin, TimestampMixin, Base):
     """A task. Its date is split into a day and an optional time of day.
 

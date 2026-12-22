@@ -1,4 +1,5 @@
 import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DateRangeIcon from "@mui/icons-material/DateRange";
 import AddIcon from "@mui/icons-material/Add";
 import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
@@ -42,6 +43,7 @@ import { isoToday } from "../tasks/format";
 import { QuickAdd, type QuickAddDefaults } from "../tasks/QuickAdd";
 import { BULK_BAR_HEIGHT, BulkBar } from "../selection/BulkBar";
 import { SelectionProvider, useSelection } from "../selection/selection";
+import { TemplatesDialog } from "../templates/TemplatesDialog";
 import { TaskDetail } from "../tasks/TaskDetail";
 import { projectTree, useProjects } from "./projects";
 import { signOut } from "./session";
@@ -137,6 +139,7 @@ function Sidebar() {
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   const [archived, setArchived] = useState(false);
+  const [templates, setTemplates] = useState(false);
   return (
     <Box component="nav" aria-label="Main" sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0 }}>
       {/* Settings stay in sight below what scrolls. */}
@@ -182,6 +185,12 @@ function Sidebar() {
             No project yet.
           </Typography>
         )}
+        <ListItemButton onClick={() => setTemplates(true)} sx={{ pl: 2 }}>
+          <ListItemIcon sx={{ minWidth: 36 }}>
+            <ContentCopyIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText primary="Templates" slotProps={{ primary: { variant: "body2", color: "text.secondary" } }} />
+        </ListItemButton>
         <NavItem to="/trash" icon={<DeleteOutlinedIcon fontSize="small" />} label="Trash" />
         <ListItemButton onClick={() => setArchived(true)} sx={{ pl: 2 }}>
           <ListItemIcon sx={{ minWidth: 36 }}>
@@ -201,6 +210,7 @@ function Sidebar() {
         <NavItem to="/settings" icon={<SettingsOutlinedIcon fontSize="small" />} label="Settings" />
       </List>
       <ProjectDialog open={adding} onClose={() => setAdding(false)} onSaved={(p) => navigate(`/projects/${p.id}`)} />
+      <TemplatesDialog open={templates} onClose={() => setTemplates(false)} onCreated={(p) => navigate(`/projects/${p.id}`)} />
       <ArchivedProjects open={archived} onClose={() => setArchived(false)} />
     </Box>
   );
