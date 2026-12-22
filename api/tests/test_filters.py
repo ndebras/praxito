@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from praxis import filters, search
 from praxis.domain import filters as saved_filters
-from praxis.domain import projects, quick_add, sections, tasks, views
+from praxis.domain import labels, projects, quick_add, sections, tasks, views
 from praxis.domain.actor import Actor
 from praxis.domain.errors import InvalidError, NotFoundError
 from praxis.domain.users import ensure_user
@@ -276,3 +276,25 @@ def test_completed_view(client: TestClient) -> None:
     found = client.get("/api/v1/views/completed").json()
     assert [t["content"] for t in found] == ["Done today"]
     assert client.get("/api/v1/views/completed", params={"start": "2020-01-01"}).json() == []
+
+
+def test_renamed_label_is_followed_by_the_saved_filters(session: Session, actor: Actor) -> None:
+    phone = labels.create_label(session, actor, "phone")
+    labels.create_label(session, actor, "phones")
+    used = saved_filters.create_filter(
+        session, actor, "Used", "(@Phone | @phones) & !@phone, @phone*, search: @phone"
+    )
+    broken = saved_filters.create_filter(session, actor, "Broken", "@phone & !@phones")
+    broken.query = "@phone & #Gone"  # its project was deleted since
+    other = saved_filters.create_filter(session, actor, "Other", "today")
+
+    labels.update_label(session, actor, phone.id, color="red")
+    assert used.query.startswith("(@Phone |")
+    labels.update_label(session, actor, phone.id, name="calls")
+    assert used.query == "(@calls | @phones) & !@calls, @phone*, search: @phone"
+    assert broken.query == "@calls & #Gone"
+    assert other.query == "today"
+
+    # The filter language cannot name this label: the queries stay readable.
+    labels.update_label(session, actor, phone.id, name="a&b")
+    assert broken.query == "@calls & #Gone"

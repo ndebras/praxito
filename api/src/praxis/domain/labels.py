@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from praxis.domain import activity
+from praxis.domain import activity, filters
 from praxis.domain.actor import Actor
 from praxis.domain.common import clean_name
 from praxis.domain.errors import InvalidError, NotFoundError
@@ -88,12 +88,14 @@ def ensure_labels(session: Session, actor: Actor, names: Iterable[str]) -> list[
 
 
 def update_label(session: Session, actor: Actor, label_id: str, **fields: Any) -> Label:
+    """Changes a label; the saved filters that name it follow a new name."""
     label = get_label(session, actor, label_id)
     fields = _clean(fields)
     if "name" in fields:
         existing = find_label(session, actor, fields["name"])
         if existing is not None and existing.id != label.id:
             raise InvalidError(f"label {fields['name']!r} already exists", field="name")
+    old_name = label.name
     before = activity.snapshot(label)
     for key, value in fields.items():
         setattr(label, key, value)
@@ -101,6 +103,8 @@ def update_label(session: Session, actor: Actor, label_id: str, **fields: Any) -
     old, new = activity.diff(before, activity.snapshot(label))
     if new:
         activity.record(actor, label, "updated", before=old, after=new)
+    if label.name != old_name:
+        filters.rename_label(session, actor, old_name, label.name)
     return label
 
 

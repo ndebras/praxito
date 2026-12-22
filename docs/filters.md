@@ -34,7 +34,8 @@ tighter than `|`. Commas separate independent filters, shown as separate lists:
 
 Names compare without case, and `*` is a wildcard (`#Client*`, `@home*`). A name that
 matches nothing, without a wildcard, is an error, so that a typo does not quietly give
-an empty list. Dates are read by the quick add parser (`tomorrow`, `next monday`,
+an empty list. Renaming a label updates the saved filters that name it (wildcards are
+left as they are). Dates are read by the quick add parser (`tomorrow`, `next monday`,
 `3/1`, `15 janvier`); for `created` and `completed`, a date without a year that falls
 after today means last year's.
 

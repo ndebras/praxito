@@ -1,9 +1,8 @@
-import CircleIcon from "@mui/icons-material/Circle";
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from "@mui/material";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api, unwrap } from "../api/client";
-import { PROJECT_COLORS } from "../projects/colors";
+import { ColorField } from "../projects/ColorField";
 import { filterKeys, queryProblem, type SavedFilter } from "./filters";
 import { QueryProblemText } from "./QueryProblemText";
 
@@ -70,15 +69,7 @@ function FilterForm({ filter, initialQuery, onClose, onSaved }: Omit<Props, "ope
               {QUERY_HELP}
             </Typography>
           )}
-          <TextField select label="Color" value={color} onChange={(e) => setColor(e.target.value)}>
-            {Object.entries(PROJECT_COLORS).map(([key, hex]) => (
-              <MenuItem key={key} value={key}>
-                <CircleIcon fontSize="small" sx={{ color: hex, mr: 1 }} />
-                {key[0].toUpperCase() + key.slice(1)}
-              </MenuItem>
-            ))}
-            {!(color in PROJECT_COLORS) && <MenuItem value={color}>{color}</MenuItem>}
-          </TextField>
+          <ColorField value={color} onChange={setColor} />
           {save.isError && !problem && <Alert severity="error">{save.error.message}</Alert>}
         </Stack>
       </DialogContent>
