@@ -169,6 +169,9 @@ class TaskOut(BaseModel):
     auto_reminder: bool = Field(
         description="Whether the automatic reminder of the settings applies, if the task has a time"
     )
+    auto_sent_for: datetime | None = Field(
+        description="The moment the automatic reminder last went off, or was put off, for"
+    )
     labels: list[str]
     is_completed: bool
     completed_at: datetime | None
@@ -212,6 +215,7 @@ class TaskOut(BaseModel):
             deadline_date=task.deadline_date,
             duration_minutes=task.duration_minutes,
             auto_reminder=task.auto_reminder,
+            auto_sent_for=task.auto_sent_for,
             labels=sorted(label.name for label in task.labels),
             is_completed=task.is_completed,
             completed_at=task.completed_at,

@@ -84,7 +84,8 @@ the faulty part.
 | `GET /api/v1/sync?since=` | Incremental sync (API-03): without `since`, every project, section, label, filter, template, comment and task (open and completed; `full: true`); with the previous `cursor`, only the objects changed since then and `deleted: [{type, id}]` (trash included). Changes come from the activity log, with a 10-second overlap, so an object may come twice |
 | `GET /api/v1/export?format=json\|csv` | Export (API-07): everything as one JSON file, or the tasks as CSV (UTF-8 with BOM, one row per task, labels space-separated), as a download |
 | `GET /api/v1/mcp-calls?before_id=&limit=100` | Journal of MCP tool calls (MCP-13), latest first |
-| `GET/POST /api/v1/tasks/{id}/reminders`, `DELETE /api/v1/reminders/{id}` | Reminders (PLA-06): `{minutes_before}` or `{remind_at}`, at most 10 per task |
+| `GET/POST /api/v1/tasks/{id}/reminders`, `PATCH/DELETE /api/v1/reminders/{id}` | Reminders (PLA-06): `{minutes_before}` or `{remind_at}`, at most 10 per task |
+| `POST /api/v1/tasks/{id}/reminders/postpone` | Puts a reminder off (see `docs/notifications.md`) |
 | `GET /api/v1/push/config`, `POST /api/v1/push/subscriptions`, `/push/unsubscribe`, `/push/test` | Web Push devices and test notification (see `docs/notifications.md`) |
 | `POST /api/v1/links/title` | `{url}`: the title of a public web page (SAI-06), null when it cannot be read (see below) |
 | `GET /api/v1/views/trash` | Deleted tasks, latest first (`deleted_at` set); sub-tasks deleted with their parent are left out |

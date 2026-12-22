@@ -44,12 +44,9 @@ describe("task details", () => {
   it("turns the automatic reminder off and on again for one task", async () => {
     const { patches } = setup({ due_date: "2026-12-21", due_time: "15:00:00" }, { "GET /api/v1/tasks/T1/reminders": [] });
     renderAt("/inbox?task=T1");
-    const chip = (await screen.findByText("30 min before (automatic)")).closest(".MuiChip-root") as HTMLElement;
-    await userEvent.click(within(chip).getByTestId("CancelIcon"));
-    await vi.waitFor(() => expect(screen.queryByText("30 min before (automatic)")).toBeNull());
-    await userEvent.click(screen.getByRole("combobox", { name: "Add a reminder" }));
-    await userEvent.click(await screen.findByRole("option", { name: "30 min before (automatic)" }));
-    expect(await screen.findByText("30 min before (automatic)")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Remove: 30 min before (automatic)" }));
+    await userEvent.click(await screen.findByRole("button", { name: "30 min before (automatic)" }));
+    expect(await screen.findByRole("button", { name: "Remove: 30 min before (automatic)" })).toBeInTheDocument();
     expect(patches).toEqual([{ auto_reminder: false }, { auto_reminder: true }]);
   });
 

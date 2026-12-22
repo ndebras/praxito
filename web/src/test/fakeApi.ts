@@ -71,6 +71,7 @@ export function task(fields: Record<string, unknown>) {
     deadline_date: null,
     duration_minutes: null,
     auto_reminder: true,
+    auto_sent_for: null,
     labels: [],
     is_completed: false,
     completed_at: null,

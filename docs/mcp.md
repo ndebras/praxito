@@ -74,6 +74,7 @@ and the expected value.
 | `move_tasks` | `tasks:write` | To a project or section (an empty string leaves the section), under a task, or back to the top level |
 | `reschedule_tasks` | `tasks:write` | New date (today by default); a recurring task keeps its series, and a task keeps its time unless the phrase gives one. `all_overdue` moves every overdue task |
 | `add_reminder` | `tasks:write` | A reminder at a moment (`at`: "tomorrow 9:00") or `minutes_before` the task's time (see `docs/notifications.md`) |
+| `postpone_reminder` | `tasks:write` | Puts a reminder off until a moment (`at`) or for some `minutes`; the task keeps its date |
 | `add_comment` | `tasks:write` | A Markdown comment on a task or a project |
 | `add_attachment` | `tasks:write` | A file on a task or a project, in a new comment: see [Files](#files) |
 | `manage_project` | `tasks:write` | Create, update, archive or restore a project (3 levels) |

@@ -5,7 +5,7 @@ Every tool takes an optional idempotency key, so that a retried call is not appl
 twice.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated, Any
 
 from mcp.server.mcpserver.exceptions import ToolError
@@ -13,6 +13,7 @@ from mcp_types import CallToolResult
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from praxis.db import utcnow
 from praxis.domain import comments, projects, quick_add, reminders, sections, views
 from praxis.domain import tasks as task_service
 from praxis.domain.actor import Actor
@@ -320,6 +321,19 @@ def reschedule_tasks(
     return write(oauth.SCOPE_WRITE, "reschedule_tasks", idempotency_key, change)
 
 
+def _moment(session: Session, actor: Actor, phrase: str) -> datetime:
+    """A phrase such as "tomorrow 9:00" as an instant."""
+    fields = quick_add.parse_due(session, actor, phrase)
+    if fields["due_time"] is None or fields["recurrence_rule"] is not None:
+        raise InvalidError(
+            f"{phrase!r} is not one moment",
+            field="at",
+            expected="a date and time, e.g. 'tomorrow 9:00'",
+        )
+    zone = views.user_zone(session, actor)
+    return datetime.combine(fields["due_date"], fields["due_time"], zone)
+
+
 def add_reminder(
     task_id: Annotated[str, Field(description="Task id")],
     at: Annotated[
@@ -339,17 +353,7 @@ def add_reminder(
     """
 
     def change(session: Session, actor: Actor) -> tuple[str, Any]:
-        remind_at = None
-        if at is not None:
-            fields = quick_add.parse_due(session, actor, at)
-            if fields["due_time"] is None or fields["recurrence_rule"] is not None:
-                raise InvalidError(
-                    f"{at!r} is not one moment",
-                    field="at",
-                    expected="a date and time, e.g. 'tomorrow 9:00'",
-                )
-            zone = views.user_zone(session, actor)
-            remind_at = datetime.combine(fields["due_date"], fields["due_time"], zone)
+        remind_at = _moment(session, actor, at) if at is not None else None
         reminder = reminders.add_reminder(
             session, actor, task_id, remind_at=remind_at, minutes_before=minutes_before
         )
@@ -364,6 +368,52 @@ def add_reminder(
         return f"Reminder set for {task.content!r}: {when}.", data
 
     return write(oauth.SCOPE_WRITE, "add_reminder", idempotency_key, change)
+
+
+def postpone_reminder(
+    task_id: Annotated[str, Field(description="Task id")],
+    at: Annotated[
+        str | None,
+        Field(description="Until when, as a date and time phrase: 'today 18:00', 'friday 9:00'"),
+    ] = None,
+    minutes: Annotated[
+        int | None,
+        Field(ge=1, le=reminders.MAX_MINUTES_BEFORE, description="Minutes from now"),
+    ] = None,
+    reminder_id: Annotated[
+        str | None,
+        Field(description="Id given by get_task; by default the last to go off, else the next"),
+    ] = None,
+    idempotency_key: IdempotencyKey = None,
+) -> CallToolResult:
+    """Puts a reminder of a task off, until a moment or for some minutes from now; the task
+    keeps its date. A reminder set some minutes before the task, or the automatic one, is
+    skipped this time only and comes back at the next occurrence.
+    """
+
+    def change(session: Session, actor: Actor) -> tuple[str, Any]:
+        if (at is None) == (minutes is None):
+            raise InvalidError("give either at or minutes", field="at", expected="at or minutes")
+        if at is not None:
+            until = _moment(session, actor, at)
+        else:
+            until = utcnow() + timedelta(minutes=minutes or 0)
+        task = task_service.get_task(session, actor, task_id)
+        ref = reminder_id
+        if ref is None:
+            meant = reminders.one_to_postpone(session, actor, task)
+            if meant is None:
+                raise InvalidError(
+                    "the task has no reminder: add one with add_reminder", field="task_id"
+                )
+            ref = meant.reminder.id if meant.reminder else None
+        reminder = reminders.postpone(session, actor, task.id, until, reminder_id=ref)
+        zone = views.user_zone(session, actor)
+        when = f"{until.astimezone(zone):%a %d/%m %H:%M}"
+        data = {"id": reminder.id, "task": task.content, "when": when}
+        return f"Reminder of {task.content!r} put off until {when}.", data
+
+    return write(oauth.SCOPE_WRITE, "postpone_reminder", idempotency_key, change)
 
 
 def add_comment(

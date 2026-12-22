@@ -32,6 +32,7 @@ TOOLS: list[tuple[Callable[..., Any], str, ToolAnnotations]] = [
     (write.move_tasks, "Move tasks", IDEMPOTENT_WRITE),
     (write.reschedule_tasks, "Reschedule tasks", IDEMPOTENT_WRITE),
     (write.add_reminder, "Add a reminder", WRITE),
+    (write.postpone_reminder, "Postpone a reminder", WRITE),
     (write.add_comment, "Add a comment", WRITE),
     (files.add_attachment, "Attach a file", WRITE),
     (manage.manage_project, "Manage a project", WRITE),

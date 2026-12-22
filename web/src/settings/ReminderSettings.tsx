@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { useMe } from "../app/session";
-import { beforeLabel } from "../reminders/Reminders";
+import { beforeLabel } from "../reminders/moments";
 
 type Choice = components["schemas"]["ReminderSettings"];
 

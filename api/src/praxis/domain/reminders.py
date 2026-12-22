@@ -55,16 +55,7 @@ def list_reminders(session: Session, actor: Actor, task_id: str) -> list[Reminde
     return list(session.scalars(query.order_by(Reminder.created_at, Reminder.id)))
 
 
-def add_reminder(
-    session: Session,
-    actor: Actor,
-    task_id: str,
-    *,
-    remind_at: datetime | None = None,
-    minutes_before: int | None = None,
-) -> Reminder:
-    """A reminder at `remind_at` (an instant), or `minutes_before` the task's time."""
-    task = tasks.get_task(session, actor, task_id)
+def _check(task: Task, remind_at: datetime | None, minutes_before: int | None) -> None:
     if (remind_at is None) == (minutes_before is None):
         raise InvalidError(
             "give either a moment or a number of minutes before the task",
@@ -72,14 +63,7 @@ def add_reminder(
             expected="remind_at or minutes_before",
         )
     if remind_at is not None:
-        if remind_at.tzinfo is None:
-            raise InvalidError(
-                "the moment needs a time zone",
-                field="remind_at",
-                expected="an ISO time with offset",
-            )
-        if remind_at <= utcnow():
-            raise InvalidError("this moment is past", field="remind_at", expected="a future time")
+        _check_future(remind_at, "remind_at")
     if minutes_before is not None:
         if not 0 <= minutes_before <= MAX_MINUTES_BEFORE:
             raise InvalidError(
@@ -93,6 +77,28 @@ def add_reminder(
                 field="minutes_before",
                 expected="a task with a date and time",
             )
+
+
+def _check_future(moment: datetime, field: str) -> None:
+    if moment.tzinfo is None:
+        raise InvalidError(
+            "the moment needs a time zone", field=field, expected="an ISO time with offset"
+        )
+    if moment <= utcnow():
+        raise InvalidError("this moment is past", field=field, expected="a future time")
+
+
+def add_reminder(
+    session: Session,
+    actor: Actor,
+    task_id: str,
+    *,
+    remind_at: datetime | None = None,
+    minutes_before: int | None = None,
+) -> Reminder:
+    """A reminder at `remind_at` (an instant), or `minutes_before` the task's time."""
+    task = tasks.get_task(session, actor, task_id)
+    _check(task, remind_at, minutes_before)
     count = len(list_reminders(session, actor, task_id))
     if count >= MAX_PER_TASK:
         raise InvalidError(f"at most {MAX_PER_TASK} reminders per task", field="task_id")
@@ -107,11 +113,101 @@ def add_reminder(
     return reminder
 
 
-def delete_reminder(session: Session, actor: Actor, reminder_id: str) -> None:
+def get_reminder(session: Session, actor: Actor, reminder_id: str) -> Reminder:
     reminder = session.get(Reminder, reminder_id)
     if reminder is None or reminder.owner_id != actor.user_id:
         raise NotFoundError(f"reminder {reminder_id} not found", field="reminder_id")
-    session.delete(reminder)
+    return reminder
+
+
+def change_reminder(
+    session: Session,
+    actor: Actor,
+    reminder_id: str,
+    *,
+    remind_at: datetime | None = None,
+    minutes_before: int | None = None,
+) -> Reminder:
+    """Gives a reminder another moment, of either kind."""
+    reminder = get_reminder(session, actor, reminder_id)
+    _check(tasks.get_task(session, actor, reminder.task_id), remind_at, minutes_before)
+    reminder.remind_at = remind_at
+    reminder.minutes_before = minutes_before
+    session.flush()
+    return reminder
+
+
+def postpone(
+    session: Session,
+    actor: Actor,
+    task_id: str,
+    until: datetime,
+    *,
+    reminder_id: str | None = None,
+    gone_off: bool = False,
+) -> Reminder:
+    """Puts a reminder of the task off until a moment; without `reminder_id`, the automatic
+    one. A reminder at a moment moves. One before the task's time keeps its rule for the next
+    occurrences: it is skipped this time, and a reminder at the new moment is added.
+
+    `gone_off` says that it is the notification just received which is put off: nothing is
+    skipped then, as a recurring task may have moved to its next date since."""
+    task = tasks.get_task(session, actor, task_id)
+    if task.is_completed:
+        raise InvalidError("the task is completed", field="task_id", expected="an open task")
+    _check_future(until, "until")
+    if reminder_id is not None:
+        reminder = get_reminder(session, actor, reminder_id)
+        if reminder.task_id != task.id:
+            raise NotFoundError(f"reminder {reminder_id} not found", field="reminder_id")
+        if reminder.remind_at is not None:
+            reminder.remind_at = until
+            session.flush()
+            return reminder
+    else:
+        reminder = None
+    new = add_reminder(session, actor, task.id, remind_at=until)
+    moment = None if gone_off else _moment(session, actor, task, reminder)
+    if moment is not None:
+        mark_sent(Due(reminder, task, moment))
+        session.flush()
+    return new
+
+
+def _moment(
+    session: Session, actor: Actor, task: Task, reminder: Reminder | None
+) -> datetime | None:
+    """When a reminder goes off, the automatic one without `reminder`."""
+    zone = views.user_zone(session, actor)
+    if reminder is not None:
+        moment = fire_moment(reminder, task, zone)
+    else:
+        minutes, moment = automatic_minutes(session, task), task_moment(task, zone)
+        moment = moment - timedelta(minutes=minutes) if moment and minutes is not None else None
+    return moment.astimezone(UTC) if moment else None
+
+
+def one_to_postpone(session: Session, actor: Actor, task: Task) -> "Due | None":
+    """The reminder meant by "postpone the reminder": the last one that went off in the past
+    day, else the next one to go off, else the last one."""
+    now = utcnow()
+    past, coming = [], []
+    for reminder in [*list_reminders(session, actor, task.id), None]:
+        moment = _moment(session, actor, task, reminder)
+        if moment is None:
+            continue
+        if moment <= now:
+            past.append(Due(reminder, task, moment))
+        elif moment != (reminder.sent_for if reminder else task.auto_sent_for):
+            coming.append(Due(reminder, task, moment))
+    last = max(past, key=lambda due: due.moment, default=None)
+    if last is not None and (not coming or now - last.moment <= timedelta(days=1)):
+        return last
+    return min(coming, key=lambda due: due.moment, default=None)
+
+
+def delete_reminder(session: Session, actor: Actor, reminder_id: str) -> None:
+    session.delete(get_reminder(session, actor, reminder_id))
     session.flush()
 
 

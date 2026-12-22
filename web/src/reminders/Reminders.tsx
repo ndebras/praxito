@@ -1,127 +1,179 @@
-import { Alert, Box, Button, Chip, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
+import CloseIcon from "@mui/icons-material/Close";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import SnoozeIcon from "@mui/icons-material/Snooze";
+import { Alert, Box, Button, Chip, IconButton, List, ListItem, ListItemText, Menu, MenuItem, Stack, Typography } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, unwrap, type Task } from "../api/client";
-import type { components } from "../api/schema";
 import { useMe } from "../app/session";
-import { localMoment } from "../activity/ActivityPage";
-import { dayLabel, isoToday } from "../tasks/format";
+import { isoToday } from "../tasks/format";
+import { ReminderForm } from "./ReminderForm";
+import { beforeLabel, firesAt, instantLabel, laterChoices, momentChoices, type Reminder, type ReminderBody } from "./moments";
 
-type Reminder = components["schemas"]["ReminderOut"];
+const BEFORE = [0, 10, 30, 60, 1440];
 
-const BEFORE = [
-  { label: "At the task's time", minutes: 0 },
-  { label: "10 min before", minutes: 10 },
-  { label: "30 min before", minutes: 30 },
-  { label: "1 hour before", minutes: 60 },
-  { label: "1 day before", minutes: 1440 },
-];
+/** What the form does: add a reminder, change one, or put one off (null: the automatic one). */
+type FormState = { mode: "add" } | { mode: "change"; reminder: Reminder } | { mode: "postpone"; id: string | null; from: number };
 
-/** "30 min before", "2 h before", "1 day before"… */
-export function beforeLabel(minutes: number): string {
-  if (minutes === 0) return "At the task's time";
-  if (minutes % 1440 === 0) return `${minutes / 1440} day${minutes > 1440 ? "s" : ""} before`;
-  if (minutes % 60 === 0) return `${minutes / 60} h before`;
-  return `${minutes} min before`;
-}
-
-export function reminderLabel(reminder: Reminder, timezone: string, today: string): string {
-  if (reminder.remind_at) {
-    const { day, time } = localMoment(reminder.remind_at, timezone);
-    return `${dayLabel(day, today)} ${time}`;
-  }
-  return beforeLabel(reminder.minutes_before ?? 0);
-}
-
-/** A local "YYYY-MM-DDTHH:MM" in a zone, as an ISO instant with its offset. */
-export function zonedInstant(local: string, timezone: string): string {
-  const asUtc = new Date(`${local}:00Z`);
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: timezone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(asUtc);
-  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
-  const shown = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
-  const offset = shown - asUtc.getTime(); // the zone's offset at that moment
-  return new Date(asUtc.getTime() - offset).toISOString();
+/** The current time, in milliseconds, kept up to date. */
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 20_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
 }
 
 /**
  * Reminders of a task (PLA-06): before its time, or at a moment; and the automatic one of
- * the settings, which a task with a time can turn off.
+ * the settings, which a task with a time can turn off. Each can be put off.
  */
 export function Reminders({ task }: { task: Task }) {
   const client = useQueryClient();
   const me = useMe();
+  const now = useNow();
   const timezone = me.data?.timezone ?? "Europe/Brussels";
-  const today = isoToday(timezone);
-  const key = ["tasks", "reminders", task.id];
+  const today = isoToday(timezone, new Date(now));
+  const path = { task_id: task.id };
   const list = useQuery({
-    queryKey: key,
-    queryFn: () => unwrap(api.GET("/api/v1/tasks/{task_id}/reminders", { params: { path: { task_id: task.id } } })),
+    queryKey: ["tasks", "reminders", task.id],
+    queryFn: () => unwrap(api.GET("/api/v1/tasks/{task_id}/reminders", { params: { path } })),
   });
-  const [choice, setChoice] = useState("");
-  const [moment, setMoment] = useState("");
-  const refresh = () => client.invalidateQueries({ queryKey: key });
-  const add = useMutation({
-    mutationFn: (body: { minutes_before?: number; remind_at?: string }) =>
-      unwrap(api.POST("/api/v1/tasks/{task_id}/reminders", { params: { path: { task_id: task.id } }, body })),
-    onSuccess: () => {
-      setChoice("");
-      setMoment("");
-      void refresh();
-    },
+  const [form, setForm] = useState<FormState | null>(null);
+  const [menu, setMenu] = useState<{ anchor: HTMLElement; id: string | null; from: number } | null>(null);
+  // Every change goes through here: one error shown, one refresh.
+  const change = useMutation({
+    mutationFn: (send: () => Promise<unknown>) => send(),
+    onSuccess: () => setForm(null),
+    onSettled: () => client.invalidateQueries({ queryKey: ["tasks"] }),
   });
-  const remove = useMutation({
-    mutationFn: (id: string) => unwrap(api.DELETE("/api/v1/reminders/{reminder_id}", { params: { path: { reminder_id: id } } })),
-    onSuccess: () => void refresh(),
-  });
-  const automatic = task.due_time ? (me.data?.auto_reminder_minutes ?? null) : null;
-  const setAutomatic = useMutation({
-    mutationFn: (on: boolean) => unwrap(api.PATCH("/api/v1/tasks/{task_id}", { params: { path: { task_id: task.id } }, body: { auto_reminder: on } })),
-    onSuccess: () => {
-      setChoice("");
-      return client.invalidateQueries({ queryKey: ["tasks"] });
-    },
-  });
-  const pick = (value: string) => {
-    setChoice(value);
-    if (value === "auto") return setAutomatic.mutate(true);
-    if (value !== "" && value !== "at") add.mutate({ minutes_before: Number(value) });
+  const add = (body: ReminderBody) => change.mutate(() => unwrap(api.POST("/api/v1/tasks/{task_id}/reminders", { params: { path }, body })));
+  const remove = (id: string) => change.mutate(() => unwrap(api.DELETE("/api/v1/reminders/{reminder_id}", { params: { path: { reminder_id: id } } })));
+  const setAutomatic = (on: boolean) => change.mutate(() => unwrap(api.PATCH("/api/v1/tasks/{task_id}", { params: { path }, body: { auto_reminder: on } })));
+  const postpone = (id: string | null, until: string) =>
+    change.mutate(() => unwrap(api.POST("/api/v1/tasks/{task_id}/reminders/postpone", { params: { path }, body: { reminder_id: id, until } })));
+  const save = (body: ReminderBody) => {
+    if (form?.mode === "change") {
+      const { id } = form.reminder;
+      return change.mutate(() => unwrap(api.PATCH("/api/v1/reminders/{reminder_id}", { params: { path: { reminder_id: id } }, body })));
+    }
+    if (form?.mode === "postpone" && body.remind_at) return postpone(form.id, body.remind_at);
+    add(body);
   };
+
+  const automatic = task.due_time ? (me.data?.auto_reminder_minutes ?? null) : null;
+  const reminders = list.data ?? [];
+  const rows = reminders.map((r) => ({
+    id: r.id as string | null,
+    label: r.remind_at ? instantLabel(Date.parse(r.remind_at), timezone, today) : beforeLabel(r.minutes_before ?? 0),
+    before: !r.remind_at,
+    at: firesAt(r, task, timezone),
+    sentFor: r.sent_for,
+    reminder: r as Reminder | null,
+  }));
+  if (automatic !== null && task.auto_reminder) {
+    const at = firesAt({ remind_at: null, minutes_before: automatic }, task, timezone);
+    rows.unshift({ id: null, label: `${beforeLabel(automatic)} (automatic)`, before: true, at, sentFor: task.auto_sent_for, reminder: null });
+  }
+  const detail = ({ at, before, sentFor }: (typeof rows)[number]) => {
+    if (at === null) return "Goes off once the task has a time";
+    const when = before ? instantLabel(at, timezone, today) : "";
+    const state = at <= now ? "Past" : sentFor && Date.parse(sentFor) === at ? "Skipped this time" : "";
+    return [when, state].filter(Boolean).join(" · ");
+  };
+
+  const choices: { label: string; add: () => void }[] = task.due_time
+    ? BEFORE.filter((minutes) => {
+        const at = firesAt({ remind_at: null, minutes_before: minutes }, task, timezone);
+        const known = reminders.some((r) => r.minutes_before === minutes) || (task.auto_reminder && automatic === minutes);
+        return !known && at !== null && (at > now || task.recurrence_rule !== null);
+      }).map((minutes) => ({ label: beforeLabel(minutes), add: () => add({ minutes_before: minutes }) }))
+    : momentChoices(now, timezone).map(({ label, at }) => ({ label, add: () => add({ remind_at: new Date(at).toISOString() }) }));
+
   return (
     <Box component="section" aria-label="Reminders">
-      <Typography variant="subtitle2" component="h3" sx={{ mb: 1 }}>
+      <Typography variant="subtitle2" component="h3">
         Reminders
       </Typography>
-      <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, mb: 1 }}>
-        {automatic !== null && task.auto_reminder && <Chip variant="outlined" label={`${beforeLabel(automatic)} (automatic)`} onDelete={() => setAutomatic.mutate(false)} />}
-        {(list.data ?? []).map((r) => (
-          <Chip key={r.id} label={reminderLabel(r, timezone, today)} onDelete={() => remove.mutate(r.id)} />
+      <List dense disablePadding>
+        {rows.map((row) => (
+          <ListItem key={row.id ?? "automatic"} disableGutters>
+            <ListItemText primary={row.label} secondary={detail(row)} />
+            {!task.is_completed && row.at !== null && (
+              <IconButton
+                size="small"
+                aria-label={`Postpone: ${row.label}`}
+                title="Postpone"
+                onClick={(e) => setMenu({ anchor: e.currentTarget, id: row.id, from: Math.max(row.at ?? now, now) })}
+              >
+                <SnoozeIcon fontSize="small" />
+              </IconButton>
+            )}
+            {row.reminder && (
+              <IconButton size="small" aria-label={`Change: ${row.label}`} title="Change" onClick={() => row.reminder && setForm({ mode: "change", reminder: row.reminder })}>
+                <EditOutlinedIcon fontSize="small" />
+              </IconButton>
+            )}
+            <IconButton size="small" aria-label={`Remove: ${row.label}`} title="Remove" onClick={() => (row.id === null ? setAutomatic(false) : remove(row.id))}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </ListItem>
         ))}
-      </Stack>
-      <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-        <TextField select size="small" label="Add a reminder" value={choice} onChange={(e) => pick(e.target.value)} sx={{ minWidth: 200 }}>
-          {task.due_time ? BEFORE.map((b) => <MenuItem key={b.minutes} value={String(b.minutes)}>{b.label}</MenuItem>) : null}
-          {automatic !== null && !task.auto_reminder && <MenuItem value="auto">{beforeLabel(automatic)} (automatic)</MenuItem>}
-          <MenuItem value="at">At a moment…</MenuItem>
-        </TextField>
-        {choice === "at" && (
-          <>
-            <TextField size="small" type="datetime-local" label="Moment" value={moment} onChange={(e) => setMoment(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
-            <Button disabled={!moment || add.isPending} onClick={() => add.mutate({ remind_at: zonedInstant(moment, timezone) })}>
-              Add
-            </Button>
-          </>
+      </List>
+      <Menu anchorEl={menu?.anchor} open={menu !== null} onClose={() => setMenu(null)}>
+        {menu &&
+          laterChoices(menu.from, timezone).map(({ label, at }) => (
+            <MenuItem
+              key={label}
+              onClick={() => {
+                postpone(menu.id, new Date(at).toISOString());
+                setMenu(null);
+              }}
+            >
+              <ListItemText primary={label} secondary={instantLabel(at, timezone, today)} />
+            </MenuItem>
+          ))}
+        {menu && (
+          <MenuItem
+            onClick={() => {
+              setForm({ mode: "postpone", id: menu.id, from: menu.from });
+              setMenu(null);
+            }}
+          >
+            Choose a date and time…
+          </MenuItem>
         )}
-      </Stack>
-      {setAutomatic.isError && <Alert severity="error" sx={{ mt: 1 }}>Not changed: {setAutomatic.error.message}</Alert>}
-      {add.isError && <Alert severity="error" sx={{ mt: 1 }}>Not added: {add.error.message}</Alert>}
+      </Menu>
+      {form ? (
+        <ReminderForm
+          key={form.mode === "change" ? form.reminder.id : form.mode}
+          title={{ add: "New reminder", change: "Change the reminder", postpone: "Postpone the reminder" }[form.mode]}
+          action={{ add: "Add", change: "Save", postpone: "Postpone" }[form.mode]}
+          task={task}
+          timezone={timezone}
+          now={now}
+          initial={form.mode === "change" ? form.reminder : form.mode === "postpone" ? { remind_at: new Date(form.from).toISOString(), minutes_before: null } : null}
+          momentOnly={form.mode === "postpone"}
+          busy={change.isPending}
+          onSave={save}
+          onCancel={() => setForm(null)}
+        />
+      ) : (
+        <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, mt: 0.5 }}>
+          {automatic !== null && !task.auto_reminder && (
+            <Chip icon={<AddIcon />} variant="outlined" label={`${beforeLabel(automatic)} (automatic)`} onClick={() => setAutomatic(true)} />
+          )}
+          {choices.map((choice) => (
+            <Chip key={choice.label} icon={<AddIcon />} variant="outlined" label={choice.label} disabled={change.isPending} onClick={choice.add} />
+          ))}
+          <Button size="small" onClick={() => setForm({ mode: "add" })}>
+            Other…
+          </Button>
+        </Stack>
+      )}
+      {change.isError && <Alert severity="error" sx={{ mt: 1 }}>Not saved: {change.error.message}</Alert>}
     </Box>
   );
 }

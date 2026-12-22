@@ -99,6 +99,85 @@ def test_due_reminders_follow_the_task(session: Session, actor: Actor) -> None:
     assert due(datetime(2027, 1, 8, 9, 0, tzinfo=UTC)) == []
 
 
+def test_postponed_reminders(session: Session, actor: Actor) -> None:
+    fields = quick_add.parse_due(session, actor, "every day 15:00")
+    task = tasks.create_task(session, actor, "Pills", **fields)
+    task.due_date = date(2030, 1, 6)
+    before = reminders.add_reminder(session, actor, task.id, minutes_before=60)
+    session.flush()
+
+    def due(*when: int) -> list[tuple[str | None, datetime]]:
+        found = reminders.due_reminders(session, datetime(*when, tzinfo=UTC))
+        for item in found:
+            reminders.mark_sent(item)
+        return [(i.reminder and i.reminder.id, i.moment.astimezone(UTC)) for i in found]
+
+    # Before it goes off: 15:00 in Brussels is 14:00 UTC, so 13:00 and 13:30 (automatic).
+    until = datetime(2030, 1, 6, 13, 10, tzinfo=UTC)
+    later = reminders.postpone(session, actor, task.id, until, reminder_id=before.id)
+    assert later.remind_at == until and before.minutes_before == 60
+    evening = datetime(2030, 1, 6, 19, 0, tzinfo=UTC)
+    automatic = reminders.postpone(session, actor, task.ref, evening)
+    assert due(2030, 1, 6, 13, 5) == []
+    assert due(2030, 1, 6, 13, 35) == [(later.id, until)]
+    # The notification again: a reminder at a moment moves, none is added.
+    again = datetime(2030, 1, 6, 13, 45, tzinfo=UTC)
+    moved = reminders.postpone(session, actor, task.id, again, reminder_id=later.id, gone_off=True)
+    assert moved.id == later.id
+    assert due(2030, 1, 6, 13, 46) == [(later.id, again)]
+    assert due(2030, 1, 6, 19, 0) == [(automatic.id, evening)]
+    # The next day, the reminders before the task are back, also when the notification of
+    # the day before is put off after the task was completed.
+    tasks.complete_task(session, actor, task.id)
+    session.delete(automatic)
+    reminders.postpone(session, actor, task.id, evening, reminder_id=before.id, gone_off=True)
+    assert [moment.hour for _, moment in due(2030, 1, 7, 13, 0)] == [13]
+    task.updated_at = datetime(2030, 1, 7, tzinfo=UTC)
+    assert due(2030, 1, 7, 13, 30) == [(None, datetime(2030, 1, 7, 13, 30, tzinfo=UTC))]
+
+
+def test_postponing_is_refused(session: Session, actor: Actor) -> None:
+    task = tasks.create_task(session, actor, "Read")
+    other = tasks.create_task(session, actor, "Write")
+    soon = utcnow() + timedelta(hours=1)
+    reminder = reminders.add_reminder(session, actor, task.id, remind_at=soon)
+    with pytest.raises(NotFoundError):
+        reminders.postpone(session, actor, other.id, soon, reminder_id=reminder.id)
+    with pytest.raises(InvalidError, match="past"):
+        reminders.postpone(session, actor, task.id, utcnow(), reminder_id=reminder.id)
+    with pytest.raises(InvalidError, match="no time"):
+        reminders.change_reminder(session, actor, reminder.id, minutes_before=5)
+    tasks.complete_task(session, actor, task.id)
+    with pytest.raises(InvalidError, match="completed"):
+        reminders.postpone(session, actor, task.id, soon, reminder_id=reminder.id)
+
+
+def test_the_reminder_meant(session: Session, actor: Actor) -> None:
+    now = utcnow()
+    task = tasks.create_task(session, actor, "Read")
+    assert reminders.one_to_postpone(session, actor, task) is None
+
+    def add(hours: float) -> str:
+        reminder = reminders.add_reminder(
+            session, actor, task.id, remind_at=now + timedelta(days=1)
+        )
+        reminder.remind_at = now + timedelta(hours=hours)
+        session.flush()
+        return reminder.id
+
+    def meant() -> str | None:
+        found = reminders.one_to_postpone(session, actor, task)
+        return found.reminder.id if found and found.reminder else None
+
+    old = add(-50)
+    assert meant() == old  # nothing else
+    add(5)
+    coming = add(2)
+    assert meant() == coming
+    recent = add(-1)
+    assert meant() == recent
+
+
 def test_worker_sends_by_push_and_email(
     session: Session, actor: Actor, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -142,6 +221,7 @@ def test_worker_sends_by_push_and_email(
     change_settings(session, actor, reminder_email="always")
     assert worker.send_reminders(config, utcnow() + timedelta(minutes=6)) == 1
     assert len(pushed) == 1 and '"title": "Call Bob"' in pushed[0]["data"]
+    assert f'"task_id": "{task.id}", "reminder_id": "{reminder.id}"' in pushed[0]["data"]
     assert pushed[0]["vapid_private_key"] == "priv"
     sent = smtp.return_value.__enter__.return_value.send_message.call_args.args[0]
     assert sent["Subject"] == "Praxito: Call Bob" and "About the roof" in sent.get_content()
@@ -312,7 +392,19 @@ def test_reminder_and_push_routes(client: TestClient, monkeypatch: pytest.Monkey
     assert created.status_code == 201, created.text
     assert client.post(url, json={"remind_at": "2030-01-06T08:00:00+01:00"}).status_code == 201
     assert [r["minutes_before"] for r in client.get(url).json()] == [15, None]
-    assert client.delete(f"/api/v1/reminders/{created.json()['id']}").status_code == 204
+    one = f"/api/v1/reminders/{created.json()['id']}"
+    assert client.patch(one, json={"minutes_before": 45}).json()["minutes_before"] == 45
+    until = "2030-01-06T14:30:00Z"
+    later = client.post(f"{url}/postpone", json={"until": until}).json()
+    assert later["remind_at"] == until and later["minutes_before"] is None
+    shown = client.get(f"/api/v1/tasks/{task['id']}").json()
+    assert shown["auto_sent_for"] == "2030-01-06T13:30:00Z"  # skipped this time
+    again = client.post(f"{url}/postpone", json={"minutes": 10, "reminder_id": later["id"]})
+    assert again.json()["id"] == later["id"] and again.json()["remind_at"] < until
+    for wrong in [{}, {"minutes": 10, "until": until}, {"minutes": 0}]:
+        assert client.post(f"{url}/postpone", json=wrong).status_code == 422
+    assert client.delete(f"/api/v1/reminders/{later['id']}").status_code == 204
+    assert client.delete(one).status_code == 204
     assert client.post(url, json={}).status_code == 422
 
     assert client.get("/api/v1/push/config").json() == {"public_key": None, "email": False}

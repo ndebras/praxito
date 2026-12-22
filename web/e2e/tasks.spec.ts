@@ -107,14 +107,14 @@ test("!1h in a sentence or in a title adds a reminder before the task's time", a
   await field.fill(`${title} !1h30`);
   await expect(page.getByText("“!1h30” stays in the title")).toBeVisible();
   await field.fill(`${title} !1h30 tomorrow 15:00`);
-  await expect(page.getByText("🔔 90 min before")).toBeVisible();
+  await expect(page.getByText("🔔 1 h 30 before")).toBeVisible();
   await field.press("Enter");
   await page.getByRole("button", { name: "Show" }).click();
 
   const panel = page.getByRole("dialog", { name: "Task details" });
   const name = panel.getByRole("textbox", { name: "Title" });
   await expect(name).toHaveValue(title);
-  await expect(panel.getByText("90 min before")).toBeVisible();
+  await expect(panel.getByText("1 h 30 before")).toBeVisible();
   await name.press("End");
   await name.pressSequentially(" !2 jours");
   await expect(panel.getByRole("button", { name: "Keep “!2 jours” in the title (reminder)" })).toBeVisible();
@@ -144,4 +144,24 @@ test("quick add creates a missing project, and the task shows on Today", async (
   await expect(page.getByText(`Added “${title}” to ${projectName.toLowerCase()}`)).toBeVisible();
   const list = page.getByRole("list", { name: "Tasks due today" });
   await expect(list.getByText(title)).toBeVisible();
+});
+
+test("a reminder is set to the minute, then postponed", async ({ page }) => {
+  const headers = { "X-CSRF-Token": await signIn(page) };
+  const created = await page.request.post("/api/v1/tasks", {
+    headers,
+    data: { content: "Reminders to the minute", due_date: "2090-12-24", due_time: "10:00" },
+  });
+  const { id } = await created.json();
+  await page.goto(`/today?task=${id}`);
+  const area = page.getByRole("region", { name: "Reminders" });
+  await area.getByRole("button", { name: "Other…" }).click();
+  await area.getByLabel("How long").fill("25");
+  await expect(area.getByRole("status")).toContainText("09:35");
+  await area.getByRole("button", { name: "Add" }).click();
+  await area.getByRole("button", { name: "Postpone: 25 min before" }).click();
+  await page.getByRole("menuitem", { name: /^10 min later/ }).click();
+  await expect(area.getByText(/09:35 · Skipped this time$/)).toBeVisible();
+  await expect(area.getByRole("button", { name: /^Postpone: .*09:45$/ })).toBeVisible();
+  await page.request.delete(`/api/v1/tasks/${id}`, { headers });
 });

@@ -18,9 +18,25 @@ ago while the server was stopped is skipped, not sent late. None goes off during
 go off; deleting a task for good deletes its reminders.
 
 Where they are set: in a sentence or the title of a task (`!30min`, see
-[quickadd.md](quickadd.md)), the task panel in the web app (presets before a timed task, or a
-moment), `POST /api/v1/tasks/{id}/reminders`, and the MCP tool `add_reminder` (a phrase
-such as "tomorrow 9:00", or minutes before).
+[quickadd.md](quickadd.md)), the task panel in the web app ([web.md](web.md)),
+`POST /api/v1/tasks/{id}/reminders`, and the MCP tool `add_reminder` (a phrase such as
+"tomorrow 9:00", or minutes before).
+
+## Postponing
+
+A reminder is put off from:
+
+- **the notification**: the buttons "In 10 min" and "In 1 hour". Browsers that show no
+  buttons (iPhone and iPad) open the task, where the next way is at hand;
+- **the task panel**: the clock button of each reminder;
+- **Claude**: the MCP tool `postpone_reminder`, by default for the last reminder that went
+  off in the past day, else the next one.
+
+The task keeps its date. A reminder at a moment moves. One before the task's time, or the
+automatic one, keeps its rule: a reminder at the new moment is added, and the original is
+skipped for this occurrence only (`sent_for` or `auto_sent_for` is set to its moment). When
+it is the notification just received that is put off (`minutes` in the API), nothing is
+skipped: a recurring task may have moved to its next date since.
 
 ## Automatic reminder
 
@@ -65,8 +81,9 @@ keys, push is off and Settings says so.
 In the web app, **Settings › Notifications › Turn on for this device** asks for the
 permission, subscribes with the public key (`GET /api/v1/push/config`) and registers the
 subscription (`POST /api/v1/push/subscriptions`). **Send a test** calls
-`POST /api/v1/push/test`. The service worker (`web/public/sw.js`) shows the notification
-and opens the task when it is tapped.
+`POST /api/v1/push/test`. The service worker (`web/public/sw.js`) shows the notification,
+opens the task when it is tapped, and postpones the reminder from its buttons, with the
+session of the browser; if that fails, it says so in a new notification.
 
 - **Android**: Chrome, in the browser or the installed app.
 - **iPhone and iPad** (iOS 16.4 or later): only from the app added to the Home Screen
@@ -97,6 +114,8 @@ Email is off until host, user, password and recipient are set.
 | Route | Purpose |
 | --- | --- |
 | `GET/POST /api/v1/tasks/{id}/reminders` | A task's reminders; body `{minutes_before}` or `{remind_at}` |
+| `PATCH /api/v1/reminders/{id}` | Change a reminder; same body |
+| `POST /api/v1/tasks/{id}/reminders/postpone` | Put one off: `{until}`, or `{minutes}` from now for one that has just gone off; `reminder_id`, null for the automatic one |
 | `DELETE /api/v1/reminders/{id}` | Delete a reminder |
 | `PATCH /api/v1/settings/reminders` | `{auto_reminder_minutes, reminder_email}`; a field left out is not changed. Read them in `GET /api/v1/me` |
 | `GET /api/v1/push/config` | VAPID public key (null: push off) and whether email is on |
