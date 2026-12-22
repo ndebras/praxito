@@ -152,6 +152,34 @@ describe("task details", () => {
     await vi.waitFor(() => expect(patches.at(-1)).toEqual({ due_date: null, due_time: null, recurrence_rule: null }));
   });
 
+  it("saves a date typed on a keyboard when its field is left, not the years on the way", async () => {
+    const { patches } = setup({ due_date: "2026-12-23", due_time: "15:00:00" });
+    renderAt("/inbox?task=T1");
+    const date = await screen.findByLabelText("Date");
+    const type = (value: string) => {
+      fireEvent.keyDown(date, { key: "2" });
+      fireEvent.change(date, { target: { value } });
+    };
+    for (const value of ["", "0002-12-24", "0020-12-24", "0202-12-24"]) type(value);
+    fireEvent.blur(date);
+    expect(date).toHaveValue("2026-12-23"); // half typed: as it was
+    expect(patches).toEqual([]);
+    type("2026-12-24");
+    expect(patches).toEqual([]);
+    fireEvent.blur(date);
+    await vi.waitFor(() => expect(patches).toEqual([{ due_date: "2026-12-24" }]));
+  });
+
+  it("saves a date being typed when the panel is closed", async () => {
+    const { patches } = setup({ due_date: "2026-12-23" });
+    renderAt("/inbox?task=T1");
+    const date = await screen.findByLabelText("Date");
+    fireEvent.keyDown(date, { key: "4" });
+    fireEvent.change(date, { target: { value: "2026-12-24" } });
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(patches).toEqual([{ due_date: "2026-12-24" }]));
+  });
+
   it("sets a recurrence from words, and clears it", async () => {
     const { patches } = setup(
       {},

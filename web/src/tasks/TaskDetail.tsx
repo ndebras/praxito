@@ -30,6 +30,7 @@ import { Comments } from "../comments/Comments";
 import { Reminders } from "../reminders/Reminders";
 import { MarkdownEditor } from "../markdown/MarkdownEditor";
 import { useLinkTitles } from "./linkTitles";
+import { PickerField } from "./PickerField";
 import { useTaskActions } from "./TaskActions";
 import { TitleField } from "./TitleField";
 import { asTyped, readTitle, type TitleChange as TaskPatch } from "./titleWords";
@@ -335,25 +336,13 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
       <TitleField task={task} onSave={saveTitle} />
       <MarkdownEditor label="Description" value={task.description} onSave={(description) => save({ description })} />
       <Stack direction="row" spacing={1.5}>
-        <TextField
+        <PickerField
           label="Date"
           type="date"
-          size="small"
-          sx={{ flex: 1 }}
           value={task.due_date ?? ""}
-          onChange={(e) => save(e.target.value ? { due_date: e.target.value } : { due_date: null, due_time: null, recurrence_rule: null })}
-          slotProps={{ inputLabel: { shrink: true } }}
+          onSave={(date) => save(date ? { due_date: date } : { due_date: null, due_time: null, recurrence_rule: null })}
         />
-        <TextField
-          label="Time"
-          type="time"
-          size="small"
-          sx={{ flex: 1 }}
-          disabled={!task.due_date}
-          value={task.due_time?.slice(0, 5) ?? ""}
-          onChange={(e) => save({ due_time: e.target.value || null })}
-          slotProps={{ inputLabel: { shrink: true } }}
-        />
+        <PickerField label="Time" type="time" disabled={!task.due_date} value={task.due_time?.slice(0, 5) ?? ""} onSave={(time) => save({ due_time: time || null })} />
       </Stack>
       <RecurrenceField task={task} onSave={save} />
       {task.recurrence_rule && !task.is_completed && !!task.subtasks?.total && (
@@ -362,16 +351,7 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
         </Button>
       )}
       <Stack direction="row" spacing={1.5}>
-        <TextField
-          label="Deadline"
-          type="date"
-          size="small"
-          sx={{ flex: 1 }}
-          value={task.deadline_date ?? ""}
-          onChange={(e) => save({ deadline_date: e.target.value || null })}
-          slotProps={{ inputLabel: { shrink: true } }}
-          helperText="When it must be done"
-        />
+        <PickerField label="Deadline" type="date" value={task.deadline_date ?? ""} onSave={(date) => save({ deadline_date: date || null })} helperText="When it must be done" />
         <BlurField
           label="Duration (min)"
           type="number"

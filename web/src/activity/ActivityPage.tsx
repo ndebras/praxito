@@ -18,7 +18,8 @@ const COMPLETED_DAYS = 30;
 /** Day (YYYY-MM-DD) and time (HH:MM) of an instant in a time zone. */
 export function localMoment(iso: string, timeZone: string): { day: string; time: string } {
   const date = new Date(iso);
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone }).format(date);
+  // A year under 1000 comes without its zeros ("202-12-24"), which no date function reads.
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone }).format(date).padStart(10, "0");
   const time = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
   return { day, time };
 }
