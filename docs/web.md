@@ -395,6 +395,7 @@ Markdown, which Claude, the API and the feeds read and write.
 
 - Its bar has bold, italic, code, link, heading (1 to 3), bulleted list, numbered list and
   checklist. Markdown typed or pasted takes its shape too (`- `, `## `, `**bold**`, `[ ] `).
+  Signs with a space inside stay as typed: `2 * 3 * 4`.
 - A description is saved when it loses the focus, and a ticked box at once, both with Undo. A
   ticked box changes the text only: it is not a sub-task. A text that is only read is never
   saved again.

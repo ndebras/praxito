@@ -55,6 +55,15 @@ describe("MarkdownEditor", () => {
     expect(onFiles).toHaveBeenCalledWith([file]);
   });
 
+  it.each(["2 * 3 * 4", "a ** b ** c", "a _ b _ c", "a ~~ b ~~ c"])("keeps the signs of a pasted %s", async (typed) => {
+    const onChange = vi.fn();
+    render(<MarkdownEditor label="Notes" value="" onChange={onChange} />);
+    const text = await field();
+    paste(text, typed);
+    expect(text).toHaveTextContent(typed);
+    expect(text.querySelector("em, strong, s")).toBeNull();
+  });
+
   it("keeps the text when its panel closes, and shows a value changed elsewhere", async () => {
     const onSave = vi.fn();
     const { rerender, unmount } = render(<MarkdownEditor label="Notes" value="one" onSave={onSave} />);
