@@ -69,6 +69,7 @@ the faulty part.
 | `GET /api/v1/productivity?weeks=4` | Tasks completed by `days`, `weeks` (from Monday, this one included) and `projects` (SUI-04), from the activity log: each completion of a recurring task counts, one that was undone does not, deleted tasks still do |
 | `GET /api/v1/karma` | Points, level, goals, streaks and the points of the last 7 days (SUI-03); the scale is in [web.md](web.md#karma) |
 | `PUT /api/v1/settings/goals` | `{daily, weekly, days_off}`: tasks per day and per week (0: no goal) and days off, 1 (Monday) to 7; from today on |
+| `GET /api/v1/projects/{id}/insights` | Of one project (SUI-05): `completed`, `total` and `percent`, tasks `at_risk` (overdue, or a deadline past or within 48 hours), completions `this_week` and `last_week` |
 | `GET /api/v1/activity` | Activity log, latest first (SUI-01): `object_type`, `object_id`, `origin`, `since`, `until`, `limit` (≤ 500), `before_id` (last id of the previous page). Each event gives `origin`, `client`, `title` and the changed fields `before` and `after` |
 | `GET/POST /api/v1/tokens`, `DELETE /api/v1/tokens/{id}` | Personal API tokens (web session only): list, create (value shown once), revoke |
 | `GET /api/v1/sync?since=` | Incremental sync (API-03): without `since`, every project, section, label, filter and task (open and completed; `full: true`); with the previous `cursor`, only the objects changed since then and `deleted: [{type, id}]` (trash included). Changes come from the activity log, with a 10-second overlap, so an object may come twice |

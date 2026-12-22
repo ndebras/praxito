@@ -43,7 +43,7 @@ Protocol.
 - One-click rescheduling, a bar to sort, group and filter each view.
 - Each view as a list, a table with sortable columns, a board or a calendar.
 - Productivity: what was completed by day, week and project, and Karma: points, levels,
-  daily and weekly goals, streaks.
+  daily and weekly goals, streaks; progress and tasks at risk of each project.
 - Kanban boards: by section in projects, by priority, date or label elsewhere; cards move by
   drag and drop, columns can be hidden.
 - A calendar by day, week or month: drag tasks to plan them, stretch them to set their duration,

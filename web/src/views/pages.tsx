@@ -9,6 +9,7 @@ import { LazyCalendar } from "../calendar/LazyCalendar";
 import { GroupBoard } from "../board/GroupBoard";
 import { ProjectBoard } from "../board/ProjectBoard";
 import { ProjectComments } from "../comments/ProjectComments";
+import { ProjectInsights } from "../projects/ProjectInsights";
 import { ProjectMenu } from "../projects/ProjectMenu";
 import { ProjectTasks } from "../sections/ProjectTasks";
 import { addDays, isoToday, shortDay } from "../tasks/format";
@@ -359,6 +360,7 @@ export function ProjectPage() {
           </>
         }
       >{project.name}</PageTitle>
+      <ProjectInsights key={project.id} projectId={project.id} today={today} />
       <ProjectViewBar project={project} options={options} onChange={setOptions} />
       {isCalendar(project) ? (
         <LazyCalendar key={project.id} label={`${project.name} calendar`} source={{ projectId: project.id }} options={options} onChange={setOptions} />

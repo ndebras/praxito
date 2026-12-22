@@ -168,6 +168,13 @@ the past as it was); the rest is worked out from the activity log, history inclu
 - Levels: Beginner, Novice (100 points), Intermediate (500), Advanced (1,000), Professional
   (2,500), Expert (5,000), Master (10,000), Enlightened (20,000).
 
+### Project insights
+
+Under the title of a project (SUI-05, `src/projects/ProjectInsights.tsx`): the share of its
+tasks and sub-tasks that are completed, the tasks completed this week compared to the last one,
+and **at risk**, which unfolds the open tasks that are overdue or whose deadline is past or
+within 48 hours. Sub-projects have their own.
+
 ## Activity
 
 `/activity` (sidebar, above Trash) has three tabs: Changes (the activity log by day,

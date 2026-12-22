@@ -1,10 +1,20 @@
 from fastapi import APIRouter, status
+from pydantic import BaseModel, Field
 
 from praxis.api.deps import CurrentActor, Db
-from praxis.api.schemas import ProjectIn, ProjectOut, ProjectPatch, patch_fields
-from praxis.domain import projects
+from praxis.api.schemas import ProjectIn, ProjectOut, ProjectPatch, TaskOut, patch_fields
+from praxis.domain import insights, projects
 
 router = APIRouter(prefix="/projects", tags=["projects"])
+
+
+class InsightsOut(BaseModel):
+    completed: int = Field(description="Completed tasks and sub-tasks")
+    total: int
+    percent: int = Field(description="Rounded down: 100 only when everything is completed")
+    at_risk: list[TaskOut] = Field(description="Overdue, or a deadline past or within 48 hours")
+    this_week: int = Field(description="Completed since Monday, recurring tasks included")
+    last_week: int
 
 
 @router.get("")
@@ -24,6 +34,20 @@ def create_project(body: ProjectIn, actor: CurrentActor, db: Db) -> ProjectOut:
 @router.get("/{project_id}")
 def get_project(project_id: str, actor: CurrentActor, db: Db) -> ProjectOut:
     return ProjectOut.model_validate(projects.get_project(db, actor, project_id))
+
+
+@router.get("/{project_id}/insights")
+def project_insights(project_id: str, actor: CurrentActor, db: Db) -> InsightsOut:
+    """Progress, tasks at risk, and completed tasks compared to the last week (SUI-05)."""
+    found = insights.project_insights(db, actor, project_id)
+    return InsightsOut(
+        completed=found.completed,
+        total=found.total,
+        percent=found.percent,
+        at_risk=TaskOut.many(db, found.at_risk),
+        this_week=found.this_week,
+        last_week=found.last_week,
+    )
 
 
 @router.patch("/{project_id}")
