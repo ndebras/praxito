@@ -370,7 +370,7 @@ reported in the dialog, with a button to create that project.
 Typing `@` proposes the existing labels under the field, those that start with what is typed
 first (`src/tasks/LabelSuggestions.tsx`). The arrows choose, **Enter**, **Tab** or a click
 completes, **Escape** closes the list and keeps the text, for a new label. The **Add task**
-fields of sections and boards and the new task of the calendar do the same.
+fields of sections and boards, the new task of the calendar and the title of a task do the same.
 
 Under the field, the sentence is repeated with what was recognised highlighted (SAI-02,
 `src/tasks/Highlighted.tsx`); a click on a highlight keeps that piece in the title (sent
@@ -379,6 +379,14 @@ in the title (`parse_dates: false`). Pasting several lines (SAI-04) asks to crea
 per line with `POST /api/v1/quick-add/many`: bullets and checkboxes are dropped, and an
 indented line becomes a sub-task (`src/tasks/pasteLines.ts`); **Paste as one task**
 keeps a single sentence.
+
+### Title of an existing task
+
+What is added to the title in the task panel is read in the same way (`src/tasks/TitleField.tsx`,
+`titleWords.ts`): "Buy milk" changed to "Buy milk tomorrow p1 @shop" takes that date, priority
+and label, and the title stays "Buy milk". It is highlighted under the field while typing; a
+click keeps a piece in the title. Words that were already in the title are never read again.
+Leaving the field or closing the panel saves, and **Undo** puts everything back.
 
 ## Markdown
 

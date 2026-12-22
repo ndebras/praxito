@@ -30,18 +30,21 @@ export function Highlighted({
   ignored: Span[];
   onToggle: (span: Span) => void;
 }) {
+  // The API counts an emoji as one character, JavaScript as two.
+  const chars = Array.from(text);
+  const slice = (start: number, end?: number) => chars.slice(start, end).join("");
   const marks = [
     ...tokens.map((t) => ({ start: t.start, end: t.end, kind: t.kind, off: false })),
     ...ignored.map(([start, end]) => ({ start, end, kind: "ignored", off: true })),
   ]
-    .filter((m) => m.end <= text.length)
+    .filter((m) => m.end <= chars.length)
     .sort((a, b) => a.start - b.start);
   const parts = [];
   let last = 0;
   for (const mark of marks) {
     if (mark.start < last) continue;
-    if (mark.start > last) parts.push(text.slice(last, mark.start));
-    const piece = text.slice(mark.start, mark.end);
+    if (mark.start > last) parts.push(slice(last, mark.start));
+    const piece = slice(mark.start, mark.end);
     parts.push(
       <Box
         component="button"
@@ -66,7 +69,7 @@ export function Highlighted({
     );
     last = mark.end;
   }
-  if (last < text.length) parts.push(text.slice(last));
+  if (last < chars.length) parts.push(slice(last));
   return (
     <Box aria-label="Recognised" role="group" sx={{ typography: "body2", mt: 1, overflowWrap: "anywhere", color: "text.secondary" }}>
       {parts}

@@ -72,6 +72,32 @@ test("edits a task in the details panel (create, modify, complete)", async ({ pa
   await expect(list.getByText(`${title} edited`)).toBeHidden();
 });
 
+test("a date added to the title of a task changes its date, however the panel is closed", async ({ page }) => {
+  const headers = { "X-CSRF-Token": await signIn(page) };
+  const title = unique("🥛 Lundi soir").replace(/ (\d+) (\d+)$/, " x$1x$2");
+  const task = await (await page.request.post("/api/v1/tasks", { headers, data: { content: title } })).json();
+  const read = async () => await (await page.request.get(`/api/v1/tasks/${task.id}`)).json();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(new Date());
+
+  await page.goto(`/inbox?task=${task.id}`);
+  const panel = page.getByRole("dialog", { name: "Task details" });
+  const field = panel.getByRole("textbox", { name: "Title" });
+  await field.press("End");
+  await field.pressSequentially(" aujourd'hui");
+  await expect(panel.getByRole("button", { name: "Keep “aujourd'hui” in the title (date)" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect.poll(read).toMatchObject({ content: title, due_date: today });
+
+  await page.goto(`/inbox?task=${task.id}`);
+  await field.press("End");
+  await field.pressSequentially(" demain p1");
+  await panel.getByRole("button", { name: "Keep “demain” in the title (date)" }).click();
+  await expect(panel.getByRole("button", { name: "Recognise “demain” again" })).toBeVisible();
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect.poll(read).toMatchObject({ content: `${title} demain`, due_date: today, priority: 1 });
+});
+
 test("quick add creates a missing project, and the task shows on Today", async ({ page }) => {
   await signIn(page);
   const projectName = unique("Maison").replaceAll(" ", "-");

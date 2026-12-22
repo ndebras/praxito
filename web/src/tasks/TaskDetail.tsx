@@ -24,16 +24,17 @@ import { projectTree, useProjects } from "../app/projects";
 import { useSections } from "../sections/sections";
 import { useMe } from "../app/session";
 import { isoToday, priorityColor, plainTitle } from "./format";
+import type { Span } from "./Highlighted";
 import { repeatChoices, repeatPhrases } from "./repeat";
 import { Comments } from "../comments/Comments";
 import { Reminders } from "../reminders/Reminders";
 import { MarkdownEditor } from "../markdown/MarkdownEditor";
 import { useLinkTitles } from "./linkTitles";
 import { useTaskActions } from "./TaskActions";
+import { TitleField } from "./TitleField";
+import { readTitle, type TitleChange as TaskPatch } from "./titleWords";
 import { withDescendants } from "./projection";
 import { fetchProjectTasks, refreshTasksAndLabels, taskKeys, taskTree } from "./useTasks";
-
-type TaskPatch = Partial<Omit<Task, "labels">> & { labels?: string[] };
 
 const fetchTask = (id: string) => unwrap(api.GET("/api/v1/tasks/{task_id}", { params: { path: { task_id: id } } }));
 const filterLabels = createFilterOptions<string>();
@@ -268,20 +269,25 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
   const projects = useProjects();
   const labels = useQuery({ queryKey: ["labels"], queryFn: fetchLabels });
   const update = useMutation({
-    mutationFn: (patch: TaskPatch) =>
-      unwrap(api.PATCH("/api/v1/tasks/{task_id}", { params: { path: { task_id: task.id } }, body: patch as never })),
-    onSuccess: (saved) => {
-      client.setQueryData(taskKeys.detail(task.id), saved);
+    // The patch may take a request to work out; the panel can be closed meanwhile.
+    mutationFn: async ({ before, patch }: { before: Task; patch: TaskPatch | (() => Promise<TaskPatch>) }) => {
+      const send = (body: TaskPatch) => unwrap(api.PATCH("/api/v1/tasks/{task_id}", { params: { path: { task_id: before.id } }, body: body as never }));
+      const change = typeof patch === "function" ? await patch() : patch;
+      const saved = await send(change);
+      return { saved, undo: () => send(previousValues(before, change)) };
+    },
+    onSuccess: ({ saved, undo }) => {
+      client.setQueryData(taskKeys.detail(saved.id), saved);
       void refreshTasksAndLabels(client);
+      offerUndo("Task updated", undo);
     },
   });
-  const save = (patch: TaskPatch) =>
-    update.mutate(patch, {
-      onSuccess: () => {
-        const previous = previousValues(task, patch);
-        offerUndo("Task updated", () => unwrap(api.PATCH("/api/v1/tasks/{task_id}", { params: { path: { task_id: task.id } }, body: previous as never })));
-      },
-    });
+  const save = (patch: TaskPatch) => update.mutate({ before: task, patch });
+  const saveTitle = async (title: string, kept: Span[]) => {
+    // Unread (no answer), the title is saved as it is typed.
+    const patch = () => readTitle(task, title, kept).then((r) => r.change, () => ({ content: title }));
+    return (await update.mutateAsync({ before: task, patch })).saved;
+  };
   const tree = projectTree(projects.data ?? []);
   const inbox = projects.data?.find((p) => p.is_inbox);
 
@@ -306,7 +312,7 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
           Not saved: {update.error.message}
         </Alert>
       )}
-      <BlurField label="Title" fullWidth multiline value={task.content} onSave={(content) => content.trim() && save({ content: content.trim() })} />
+      <TitleField task={task} onSave={saveTitle} />
       <MarkdownEditor label="Description" value={task.description} onSave={(description) => save({ description })} />
       <Stack direction="row" spacing={1.5}>
         <TextField

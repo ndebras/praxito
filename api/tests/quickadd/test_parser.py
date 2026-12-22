@@ -33,6 +33,12 @@ def test_ignored_spans_stay_in_the_title() -> None:
     assert result.priority == 2
 
 
+def test_today_in_french_however_it_is_typed() -> None:
+    for word in ("aujourd'hui", "aujourd\u2019hui", "ajourd'hui"):
+        result = parse(f"Acheter du pain {word}", today=TODAY)
+        assert (result.content, result.due_date) == ("Acheter du pain", TODAY)
+
+
 def test_dates_can_be_switched_off() -> None:
     result = parse(
         "Watch Friday Night Lights every day {monday} p3", today=TODAY, parse_dates=False

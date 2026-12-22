@@ -103,7 +103,7 @@ DATE_PATTERNS: list[tuple[str, Resolver]] = [
     ),
     (rf"{B}(?:the\s+)?day\s+after\s+tomorrow{E}", lambda m, t: t + timedelta(days=2)),
     (rf"{B}apr[eè]s[-\s]demain{E}", lambda m, t: t + timedelta(days=2)),
-    (rf"{B}(?:today|tod|tonight|aujourd'hui|aujourd\u2019hui|auj|ce\s+soir){E}", lambda m, t: t),
+    (rf"{B}(?:today|tod|tonight|au?jourd['\u2019]hui|auj|ce\s+soir){E}", lambda m, t: t),
     (rf"{B}(?:tomorrow|tmrw|tmr|demain){E}", lambda m, t: t + timedelta(days=1)),
     (
         rf"{B}(?:next\s+week|(?:la\s+)?semaine\s+prochaine){E}",
