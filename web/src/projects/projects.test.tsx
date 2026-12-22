@@ -96,7 +96,7 @@ describe("projects", () => {
     await userEvent.click(screen.getByRole("option", { name: "Home" }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Add project" }));
     expect(await screen.findByRole("heading", { name: "Kitchen" })).toBeVisible();
-    expect(bodies).toEqual([{ name: "Kitchen", color: "teal", parent_id: "HOME" }]);
+    expect(bodies).toEqual([{ name: "Kitchen", color: "teal", icon: null, description: "", parent_id: "HOME" }]);
     expect(await within(sidebar()).findByRole("link", { name: "Kitchen" })).toBeVisible();
   });
 
@@ -113,7 +113,32 @@ describe("projects", () => {
     await userEvent.clear(name);
     await userEvent.type(name, "Maison{Enter}");
     expect(await screen.findByRole("heading", { name: "Maison" })).toBeVisible();
-    expect(bodies).toEqual([{ name: "Maison", color: "green", parent_id: null }]);
+    expect(bodies).toEqual([{ name: "Maison", color: "green", icon: null, description: "", parent_id: null }]);
+  });
+
+  it("gives a project an emoji and a description, and makes it a favorite", async () => {
+    const { bodies } = setup();
+    renderAt("/projects/HOME");
+    await userEvent.click(await screen.findByRole("button", { name: "Project actions" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Edit project" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit project" });
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "Description" }), "Works of the house");
+    await userEvent.click(within(dialog).getByRole("button", { name: "🌱" }));
+    expect(within(dialog).getByRole("textbox", { name: "Emoji" })).toHaveValue("🌱");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Works of the house")).toBeVisible();
+    expect(within(await screen.findByRole("navigation", { name: "Main" })).getByText("🌱")).toBeVisible();
+    expect(bodies).toEqual([{ name: "Home", color: "green", icon: "🌱", description: "Works of the house", parent_id: null }]);
+
+    expect(screen.queryByRole("list", { name: "Favorites" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Project actions" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Add to favorites" }));
+    const favorites = await screen.findByRole("list", { name: "Favorites" });
+    expect(within(favorites).getByRole("link", { name: "Home" })).toBeVisible();
+    expect(within(sidebar()).getAllByRole("link", { name: "Home" })).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "Project actions" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Remove from favorites" }));
+    await vi.waitFor(() => expect(screen.queryByRole("list", { name: "Favorites" })).toBeNull());
   });
 
   it("archives a project and restores another", async () => {

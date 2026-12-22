@@ -16,6 +16,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { api, unwrap, type Project } from "../api/client";
+import { FavoriteItem } from "../favorites/FavoriteItem";
 import { SaveTemplateDialog } from "../templates/SaveTemplateDialog";
 import { ProjectDialog } from "./ProjectDialog";
 
@@ -52,6 +53,7 @@ export function ProjectMenu({ project }: { project: Project }) {
       </IconButton>
       <Menu anchorEl={anchor} open={anchor !== null} onClose={close}>
         <MenuItem onClick={() => (close(), setEditing(true))}>Edit project</MenuItem>
+        <FavoriteItem kind="project" item={project} onClose={close} />
         <MenuItem onClick={() => (close(), setSaving(true))}>Save as template</MenuItem>
         <MenuItem onClick={() => (close(), archive.mutate())}>Archive</MenuItem>
         <MenuItem onClick={() => (close(), setConfirming(true))} sx={{ color: "error.main" }}>

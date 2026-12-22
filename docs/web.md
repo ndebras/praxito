@@ -151,6 +151,9 @@ projects), then Productivity and Activity. Settings stay at the bottom, always i
 menu button of the header hides the sidebar on wide screens (remembered in the browser) and
 opens it on phones.
 
+**Add to favorites**, in the menu of a project, a filter or a label, also shows it under
+**Favorites**, right after the views; the group hides when it is empty.
+
 The sidebar lists saved filters (with "Add filter") and labels (with "Add label"). A filter page
 (`/filters/:id`) shows one list per comma-separated part of its query, with Edit and
 Delete in its menu; a label page (`/labels/:name`) runs the filter `@name`, and its menu
@@ -345,8 +348,9 @@ leaves the trash for good after 30 days ([notifications.md](notifications.md#the
 
 ## Projects
 
-The **+** next to *Projects* in the sidebar adds a project: name, color (stored by name,
-see `src/projects/colors.ts`) and parent (sub-projects go three levels deep). On a project
+The **+** next to *Projects* in the sidebar adds a project: name, description
+(shown under its title), color (stored by name, see `src/projects/colors.ts`), emoji (one, shown
+in the sidebar instead of the color) and parent (sub-projects go three levels deep). On a project
 page, the **⋯** menu edits, archives (with its sub-projects) or deletes the project after
 a confirmation (its tasks are deleted for good). *Archived projects* in the sidebar lists
 archived projects with **Restore**.
