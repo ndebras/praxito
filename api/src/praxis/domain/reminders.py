@@ -8,6 +8,8 @@ sent hours late.
 
 Automatic reminders are not rows: every task with a time has one, `auto_reminder_minutes`
 before (user settings), unless the task turns it off. `Task.auto_sent_for` is their memory.
+
+None goes off during a vacation, nor once it is over.
 """
 
 from dataclasses import dataclass
@@ -19,7 +21,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from praxis.db import utcnow
-from praxis.domain import tasks
+from praxis.domain import tasks, vacation, views
 from praxis.domain.actor import Actor
 from praxis.domain.errors import InvalidError, NotFoundError
 from praxis.models import Reminder, Task, UserSettings
@@ -147,8 +149,20 @@ def due_reminders(session: Session, now: datetime | None = None) -> list[Due]:
             mark_sent(item)  # one notification is enough
         else:
             due.append(item)
+    kept = [item for item in due if not _away(session, item)]
     session.flush()
-    return due
+    return kept
+
+
+def _away(session: Session, due: Due) -> bool:
+    """Whether the reminder comes during a vacation; then it is marked as gone off, not to
+    go off on return."""
+    actor = Actor(user_id=due.task.owner_id, origin="system")
+    day = due.moment.astimezone(views.user_zone(session, actor)).date()
+    if not vacation.away(session, actor).on(day):
+        return False
+    mark_sent(due)
+    return True
 
 
 def automatic_minutes(session: Session, task: Task) -> int | None:

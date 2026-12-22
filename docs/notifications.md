@@ -13,8 +13,9 @@ A task has at most 10 reminders (`reminders` table, migration 0010), of one kind
 - **At a moment**: `remind_at`, an instant (UTC in the database).
 
 Rules are in `praxis.domain.reminders`. A reminder whose moment passed more than one hour
-ago while the server was stopped is skipped, not sent late. Reminders of completed or
-deleted tasks never go off; deleting a task for good deletes its reminders.
+ago while the server was stopped is skipped, not sent late. None goes off during a vacation
+([web.md](web.md#vacation)), nor once it is over. Reminders of completed or deleted tasks never
+go off; deleting a task for good deletes its reminders.
 
 Where they are set: the task panel in the web app (presets before a timed task, or a
 moment), `POST /api/v1/tasks/{id}/reminders`, and the MCP tool `add_reminder` (a phrase

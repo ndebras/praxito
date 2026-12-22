@@ -9,7 +9,7 @@ from praxis.domain.actor import Actor
 from praxis.domain.errors import InvalidError
 from praxis.domain.karma import Goal
 from praxis.domain.users import ensure_user
-from praxis.models import ActivityEvent, Goals, Task
+from praxis.models import ActivityEvent, Goals, Task, Vacation
 
 TODAY = date(2021, 1, 15)  # a Friday
 
@@ -168,6 +168,24 @@ def test_a_recurring_task_done_in_time(session: Session, actor: Actor, clock: Cl
     # The date it had is over, the next one is yet to come.
     assert task.due_date is not None and task.due_date > TODAY
     assert karma.late_days(session, actor, TODAY, zone) == []
+
+
+def test_a_vacation_pauses_streaks_and_lateness(
+    session: Session, actor: Actor, clock: Clock
+) -> None:
+    goals(session, actor, Goal(daily=1, weekly=1, days_off=()))
+    late_task(session, actor, clock, due=4, given=1)
+    done(session, actor, clock, 1, 4)
+    done(session, actor, clock, 13, 4)
+    done(session, actor, clock, 14, 4)
+    before = karma.karma(session, actor)
+    assert (before.daily_streak.current, before.weekly_streak.current) == (2, 1)
+    assert before.days[date(2021, 1, 9)].late == 1
+    session.add(Vacation(owner_id=actor.user_id, start=date(2021, 1, 2), end=date(2021, 1, 12)))
+    session.flush()
+    found = karma.karma(session, actor)
+    assert (found.daily_streak.current, found.weekly_streak.current) == (3, 2)
+    assert found.points == before.points + 1
 
 
 def test_new_goals_leave_the_past(session: Session, actor: Actor, clock: Clock) -> None:
