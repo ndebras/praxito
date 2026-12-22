@@ -75,7 +75,7 @@ be undone). Nightly backups to Google Drive and `praxito-restore`: [backups.md](
 ### VPS (as root)
 
 ```sh
-git clone https://github.com/ndebras/praxito /tmp/praxis
+git clone https://github.com/<you>/praxito /tmp/praxis   # your fork
 sudo bash /tmp/praxis/deploy/vps/bootstrap.sh
 ```
 
