@@ -22,7 +22,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from praxis.db import get_session
 from praxis.domain import tokens
-from praxis.domain.actor import Actor
+from praxis.domain.actor import Actor, Origin
 from praxis.domain.users import ensure_user
 from praxis.models import User
 from praxis.settings import Settings, get_settings
@@ -33,6 +33,7 @@ GITHUB_AUTHORIZE_URL = "https://github.com/login/oauth/authorize"
 GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token"  # noqa: S105 (a URL)
 GITHUB_USER_URL = "https://api.github.com/user"
 CSRF_HEADER = "X-CSRF-Token"
+CLIENT_HEADER = "X-Praxis-Client"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 router = APIRouter(tags=["auth"])
@@ -232,7 +233,9 @@ def current_actor(request: Request, db: Annotated[Session, Depends(get_session)]
             )
         if request.method not in SAFE_METHODS and not token.can_write:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "this API token is read-only")
-        return Actor(user_id=token.owner_id, origin="api", client=token.name)
+        # The praxis command names itself, for the activity log only.
+        origin: Origin = "cli" if request.headers.get(CLIENT_HEADER) == "cli" else "api"
+        return Actor(user_id=token.owner_id, origin=origin, client=token.name)
     user = current_user(request, db)
     check_csrf(request)
     return Actor(user_id=user.id, origin="web")

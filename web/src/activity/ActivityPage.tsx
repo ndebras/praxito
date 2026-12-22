@@ -44,7 +44,7 @@ export function describe(event: Event): string {
 }
 
 function origin(event: { origin?: string; client: string | null }): string {
-  const where = event.origin === "mcp" ? "MCP" : event.origin === "api" ? "API" : event.origin ?? "";
+  const where = event.origin === "mcp" ? "MCP" : event.origin === "api" ? "API" : event.origin === "cli" ? "CLI" : event.origin ?? "";
   return event.client ? `${where} · ${event.client}`.replace(/^ · /, "") : where;
 }
 

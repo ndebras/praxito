@@ -78,6 +78,7 @@ describe("settings", () => {
     fakeApi({ "GET /api/v1/me": me, "GET /api/v1/projects": [], "GET /api/v1/labels": [], "GET /api/v1/filters": [], "GET /api/v1/tokens": [] });
     renderAt("/settings");
     expect(await screen.findByText("No token yet.")).toBeVisible();
+    expect(screen.getByLabelText("Installation of the command")).toHaveTextContent(`praxis login ${window.location.origin}`);
   });
 
   it("says when notifications are not set up on the server", async () => {
