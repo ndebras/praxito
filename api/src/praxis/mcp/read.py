@@ -13,6 +13,7 @@ from praxis.domain import (
     activity,
     comments,
     filters,
+    insights,
     karma,
     labels,
     productivity,
@@ -345,15 +346,32 @@ def get_completed(
 
 def get_productivity(
     weeks: Annotated[int, Field(ge=1, le=52, description="How many weeks, this one included")] = 4,
+    project: ProjectRef = None,
 ) -> CallToolResult:
     """How many tasks were completed by day, by week (from Monday) and by project. Each
     completion of a recurring task counts. Also gives the Karma: points, level, goals and
-    streaks. Use it for "how was my week?"; get_completed
-    gives the tasks themselves.
+    streaks. With a project, also its insights: progress, tasks at risk (overdue or with a
+    deadline within 48 hours) and this week compared to the last.
+    Use it for "how was my week?"; get_completed gives the tasks themselves.
     """
     with transaction(oauth.SCOPE_READ) as (session, actor):
         found = productivity.productivity(session, actor, weeks)
         score = karma.karma(session, actor)
+        focus = None
+        if project:
+            one = projects.resolve_project(session, actor, project)
+            seen = insights.project_insights(session, actor, one.id)
+            zone = views.user_zone(session, actor)
+            names = object_names(session, actor)
+            focus = {
+                "name": names[one.id],
+                "completed": seen.completed,
+                "total": seen.total,
+                "percent": seen.percent,
+                "at_risk": [task_json(t, names, zone) for t in seen.at_risk],
+                "completed_this_week": seen.this_week,
+                "completed_last_week": seen.last_week,
+            }
     this_week = found.weeks[productivity.monday(found.today)]
     data = {
         "today": found.today.isoformat(),
@@ -370,6 +388,8 @@ def get_productivity(
             "streak_weeks": score.weekly_streak.current,
         },
     }
+    if focus:
+        data["project"] = focus
     return answer(
         f"{found.days[found.today]} task(s) completed today, {this_week} this week, "
         f"{sum(found.weeks.values())} in {weeks} week(s). "

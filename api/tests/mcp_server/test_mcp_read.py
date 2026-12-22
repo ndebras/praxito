@@ -195,6 +195,10 @@ def test_get_productivity(mcp: McpClient, data: dict[str, Any]) -> None:
     assert sum(result["days"].values()) == result["weeks"][0]["count"]
     assert result["karma"]["level"] == "Beginner"
     assert result["karma"]["daily_goal"] == 5
+    assert "project" not in result
+    work = mcp.call("get_productivity", project="Work")["data"]["project"]
+    assert (work["name"], work["completed"]) == ("Work", 1)
+    assert work["total"] > 1
 
 
 def test_get_completed(mcp: McpClient, data: dict[str, Any], session: Session) -> None:

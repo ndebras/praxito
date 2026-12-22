@@ -64,7 +64,7 @@ and the expected value.
 | `find_filters` | `tasks:read` | Saved filters and their queries |
 | `parse_quick_add` | `tasks:read` | How a quick add sentence is understood; creates nothing |
 | `get_completed` | `tasks:read` | Completed tasks, most recent first, by day range and project; paginated |
-| `get_productivity` | `tasks:read` | Tasks completed by day, week and project over the last weeks, and the Karma: points, level, goals, streaks |
+| `get_productivity` | `tasks:read` | Tasks completed by day, week and project over the last weeks, and the Karma: points, level, goals, streaks; with a project, its progress and tasks at risk |
 | `get_activity` | `tasks:read` | What changed, latest first, with origin (web, api, mcp…), client and the fields before and after; by task, object type, origin and days back; paginated |
 | `add_tasks` | `tasks:write` | Quick add sentences or explicit fields (title, project, section, parent, priority, `due` phrase, labels, deadline, duration) |
 | `update_tasks` | `tasks:write` | Only the given fields change; null clears one; `auto_reminder: false` turns off the automatic reminder of a task |

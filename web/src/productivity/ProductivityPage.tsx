@@ -6,18 +6,13 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { shortDay } from "../tasks/format";
 import { Bars, Columns, Tile } from "./charts";
+import { compared } from "./compared";
 import { KarmaSection, useKarma, type KarmaData } from "./Karma";
 import { Section } from "./Section";
 
 type Productivity = components["schemas"]["ProductivityOut"];
 
 const count = (n: number) => `${n} task${n === 1 ? "" : "s"}`;
-
-/** "3 more than last week"; the week in progress is compared to the whole last one. */
-export function compared(current: number, previous: number): string {
-  if (current === previous) return "as many as last week";
-  return current > previous ? `${current - previous} more than last week` : `${previous - current} to reach last week`;
-}
 
 function Days({ days, goal }: { days: Productivity["days"]; goal: number }) {
   const [table, setTable] = useState(false);

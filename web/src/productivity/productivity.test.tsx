@@ -6,7 +6,7 @@ import { AppRoutes, Providers } from "../App";
 import { fakeApi, me } from "../test/fakeApi";
 import { axisTicks } from "./charts";
 import { weekPoints } from "./Karma";
-import { compared } from "./ProductivityPage";
+import { compared } from "./compared";
 
 it("gives round gridlines", () => {
   expect(axisTicks(0)).toEqual([0, 1]);

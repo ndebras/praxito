@@ -84,6 +84,26 @@ export interface paths {
         patch: operations["update_project_api_v1_projects__project_id__patch"];
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project Insights
+         * @description Progress, tasks at risk, and completed tasks compared to the last week (SUI-05).
+         */
+        get: operations["project_insights_api_v1_projects__project_id__insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/archive": {
         parameters: {
             query?: never;
@@ -1724,6 +1744,33 @@ export interface components {
              */
             url: string;
         };
+        /** InsightsOut */
+        InsightsOut: {
+            /**
+             * Completed
+             * @description Completed tasks and sub-tasks
+             */
+            completed: number;
+            /** Total */
+            total: number;
+            /**
+             * Percent
+             * @description Rounded down: 100 only when everything is completed
+             */
+            percent: number;
+            /**
+             * At Risk
+             * @description Overdue, or a deadline past or within 48 hours
+             */
+            at_risk: components["schemas"]["TaskOut"][];
+            /**
+             * This Week
+             * @description Completed since Monday, recurring tasks included
+             */
+            this_week: number;
+            /** Last Week */
+            last_week: number;
+        };
         /** KarmaOut */
         KarmaOut: {
             /** Points */
@@ -2787,6 +2834,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_insights_api_v1_projects__project_id__insights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightsOut"];
                 };
             };
             /** @description Validation Error */

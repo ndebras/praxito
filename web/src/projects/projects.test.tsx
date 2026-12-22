@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, Providers } from "../App";
-import { fakeApi, me, project } from "../test/fakeApi";
+import { fakeApi, me, project, task } from "../test/fakeApi";
 import { projectColor } from "./colors";
 
 function renderAt(path: string) {
@@ -17,7 +17,7 @@ function renderAt(path: string) {
 }
 
 /** A fake project store behind the projects routes. */
-function setup() {
+function setup(routes: Record<string, unknown> = {}) {
   let projects = [
     project({ id: "INBOX", name: "Inbox", is_inbox: true }),
     project({ id: "HOME", name: "Home", color: "green" }),
@@ -57,6 +57,7 @@ function setup() {
       projects = projects.filter((p) => p.id !== "HOME" && p.id !== "GARDEN");
       return new Response(null, { status: 204 });
     },
+    ...routes,
   });
   return { ...api, bodies };
 }
@@ -65,6 +66,17 @@ const sidebar = () => screen.getByRole("navigation", { name: "Main" });
 
 describe("projects", () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it("shows the insights of a project, and its tasks at risk on request", async () => {
+    const insights = { completed: 3, total: 8, percent: 37, this_week: 1, last_week: 3, at_risk: [task({ id: "LATE", content: "Late", due_date: "2020-01-01" })] };
+    setup({ "GET /api/v1/projects/HOME/insights": insights });
+    renderAt("/projects/HOME");
+    const section = await screen.findByRole("region", { name: "Insights" });
+    expect(section).toHaveTextContent("37% (3 of 8)1 completed this week, 2 to reach last week");
+    expect(within(section).queryByText("Late")).not.toBeInTheDocument();
+    await userEvent.click(within(section).getByRole("button", { name: "1 at risk" }));
+    expect(within(section).getByRole("list", { name: "Tasks at risk" })).toHaveTextContent("Late");
+  });
 
   it("maps color names", () => {
     expect(projectColor("green")).toBe("#299438");
