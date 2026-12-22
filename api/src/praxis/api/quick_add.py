@@ -27,6 +27,9 @@ class QuickAddIn(BaseModel):
         None, description="Section used when the sentence names no project nor section"
     )
     due_date: date | None = Field(None, description="Date used when the sentence gives none")
+    due_time: time | None = Field(
+        None, description="Time used when the sentence gives neither a date nor a time"
+    )
 
 
 class TokenOut(BaseModel):
@@ -114,6 +117,7 @@ def create(body: QuickAddIn, actor: CurrentActor, db: Db) -> TaskOut:
         default_project_id=body.project_id,
         default_section_id=body.section_id,
         default_due_date=body.due_date,
+        default_due_time=body.due_time,
     )
     db.commit()
     return TaskOut.of(task)

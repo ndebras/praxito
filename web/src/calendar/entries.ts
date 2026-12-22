@@ -42,8 +42,37 @@ export type CalendarEvent = {
   color: string;
   startEditable: boolean;
   durationEditable: boolean;
-  extendedProps: { task: Task; projected: boolean; barColor: string };
+  extendedProps: { task: Task; projected: boolean; deadline: boolean; barColor: string };
 };
+
+/** Where a task is being added: a day, and a time unless it is for the whole day. */
+export type Slot = { day: string; time: string | null };
+
+/** The block where the title of a new task is typed. */
+export function toDraftEvent({ day, time }: Slot) {
+  const start = time ? `${day}T${time}` : day;
+  return {
+    id: `draft:${start}`,
+    title: "",
+    start,
+    end: time ? addMinutes(start, DEFAULT_MINUTES) : undefined,
+    allDay: time === null,
+    color: "color-mix(in srgb, var(--mui-palette-primary-main) 16%, var(--mui-palette-background-default))",
+    startEditable: false,
+    durationEditable: false,
+    extendedProps: { draft: true },
+  };
+}
+
+/** A description in Markdown as one line of plain text, for the inside of a block. */
+export function plainText(markdown: string): string {
+  return markdown
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[*_`#>~]+|-{3,}/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 300);
+}
 
 export type AppointmentEvent = Omit<CalendarEvent, "extendedProps"> & { extendedProps: { appointment: Appointment } };
 
@@ -72,16 +101,16 @@ export function toEvents(data: CalendarData, tasks: Task[], by: ColorKey, source
     const barColor = taskColor(task, by, sources);
     return [
       {
-        id: `${task.id}:${entry.projected ? entry.day : "due"}`,
+        id: `${task.id}:${entry.deadline ? "deadline" : entry.projected ? entry.day : "due"}`,
         title: task.content,
         start,
         end: entry.time ? addMinutes(start, task.duration_minutes ?? DEFAULT_MINUTES) : undefined,
         allDay: !entry.time,
-        color: `color-mix(in srgb, ${barColor} 16%, var(--mui-palette-background-default))`,
-        // A later date is not the task's own yet; a completed task is in the past.
-        startEditable: !entry.projected && !task.is_completed,
+        color: entry.deadline ? "var(--mui-palette-background-default)" : `color-mix(in srgb, ${barColor} 16%, var(--mui-palette-background-default))`,
+        // A deadline is changed in the task. A later date is not the task's own yet; a completed task is in the past.
+        startEditable: !entry.deadline && !entry.projected && !task.is_completed,
         durationEditable: !entry.projected && !task.is_completed && entry.time !== null,
-        extendedProps: { task, projected: entry.projected, barColor },
+        extendedProps: { task, projected: entry.projected, deadline: entry.deadline, barColor },
       },
     ];
   });

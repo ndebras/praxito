@@ -47,7 +47,6 @@ test("plans a task from the panel, moves it and stretches it", async ({ page, is
   await page.goto(`/projects/${project.id}`);
   const calendar = page.getByRole("region", { name: `${project.name} calendar` });
   await calendar.getByRole("button", { name: "Day", exact: true }).click();
-  await calendar.getByRole("button", { name: "To plan" }).click();
 
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(new Date());
   const hour = async (label: string) => (await calendar.getByText(label, { exact: true }).boundingBox())!;
@@ -72,4 +71,40 @@ test("plans a task from the panel, moves it and stretches it", async ({ page, is
 
   await page.getByRole("button", { name: "Undo" }).click();
   await expect.poll(saved).toEqual([today, "12:00:00", null]);
+
+  // Back to the panel: no date nor time any more.
+  const panel = (await page.getByRole("region", { name: "To plan" }).boundingBox())!;
+  await drag(center((await block.boundingBox())!), center(panel));
+  await expect.poll(saved).toEqual([null, null, null]);
+  await expect(page.getByRole("list", { name: "Tasks to plan" }).getByText("Write the report")).toBeVisible();
+});
+
+test("adds a task where the calendar is clicked", async ({ page }) => {
+  const headers = { "X-CSRF-Token": await signIn(page) };
+  const project = await (await page.request.post("/api/v1/projects", { data: { name: unique("E2E add"), view_style: "calendar" }, headers })).json();
+  await page.goto(`/projects/${project.id}`);
+  const calendar = page.getByRole("region", { name: `${project.name} calendar` });
+  await calendar.getByRole("button", { name: "Day", exact: true }).click();
+  const click = async (label: string) => {
+    const box = (await calendar.getByText(label, { exact: true }).boundingBox())!;
+    await page.mouse.click(box.x + 150, box.y + 5);
+  };
+  const tasks = async () =>
+    (await (await page.request.get(`/api/v1/projects/${project.id}/tasks`)).json()).map((t: { content: string; due_time: string; priority: number }) => [t.content, t.due_time, t.priority]);
+
+  await click("10:00");
+  await calendar.getByRole("textbox", { name: "New task" }).fill("Call Ann p1");
+  await page.keyboard.press("Enter");
+  await expect.poll(tasks).toEqual([["Call Ann", "10:00:00", 1]]);
+  await expect(calendar.getByRole("textbox", { name: "New task" })).toHaveCount(0);
+
+  // Escape gives up; a click elsewhere saves what was typed.
+  await click("12:00");
+  await calendar.getByRole("textbox", { name: "New task" }).fill("Never");
+  await page.keyboard.press("Escape");
+  await expect(calendar.getByRole("textbox", { name: "New task" })).toHaveCount(0);
+  await click("13:00");
+  await calendar.getByRole("textbox", { name: "New task" }).fill("Write");
+  await click("15:00");
+  await expect.poll(async () => (await tasks()).map((t: unknown[]) => t[0]).sort()).toEqual(["Call Ann", "Write"]);
 });

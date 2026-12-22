@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, Providers } from "../App";
 import type { Project, Task } from "../api/client";
 import { fakeApi, me, project, task } from "../test/fakeApi";
-import { addMinutes, taskColor, toAppointmentEvents, toEvents, type CalendarData } from "./entries";
-import { planPatch, withPlan } from "./usePlan";
+import { addMinutes, plainText, taskColor, toAppointmentEvents, toEvents, type CalendarData } from "./entries";
+import { inContext } from "./useDraft";
+import { planPatch, unplanned, withPlan } from "./usePlan";
 
 const call = task({ id: "A", content: "Call the bank", priority: 1, project_id: "HOME", labels: ["Phone"], duration_minutes: 45 }) as Task;
 const pay = task({ id: "B", content: "Pay rent" }) as Task;
@@ -22,8 +23,8 @@ describe("calendar entries", () => {
       end: "2027-01-10",
       tasks: [call, pay],
       entries: [
-        { task_id: "B", day: "2027-01-05", time: null, projected: false },
-        { task_id: "A", day: "2027-01-05", time: "23:30:00", projected: true },
+        { task_id: "B", day: "2027-01-05", time: null, projected: false, deadline: false },
+        { task_id: "A", day: "2027-01-05", time: "23:30:00", projected: true, deadline: false },
       ],
     };
     const events = toEvents(data, [call, pay], "priority", sources);
@@ -34,6 +35,15 @@ describe("calendar entries", () => {
     // Only the due date itself can move, and only hours can stretch.
     expect(events.map((e) => [e.startEditable, e.durationEditable])).toEqual([[true, false], [false, false]]);
     expect(toEvents(data, [pay], "priority", sources)).toHaveLength(1);
+  });
+
+  it("shows a deadline that does not move", () => {
+    const data: CalendarData = { start: "2027-01-04", end: "2027-01-10", tasks: [call], entries: [{ task_id: "A", day: "2027-01-06", time: null, projected: false, deadline: true }] };
+    expect(toEvents(data, [call], "priority", sources)).toEqual([expect.objectContaining({ id: "A:deadline", start: "2027-01-06", allDay: true, startEditable: false })]);
+  });
+
+  it("shows a description as plain text", () => {
+    expect(plainText("## Plan\n\n- [ ] **Call** [Ann](https://example.com)")).toBe("Plan - [ ] Call Ann");
   });
 
   it("adds minutes across midnight", () => {
@@ -65,14 +75,29 @@ describe("planning", () => {
     expect(planPatch(fixed, { day: "2027-01-05", time: null }, "Europe/Brussels")).toMatchObject({ due_time: null, due_timezone: null });
   });
 
+  it("puts a task back to plan; a recurring one keeps its date", () => {
+    const dated = { ...call, due_date: "2027-01-05", due_time: "09:00:00" };
+    expect(unplanned(dated)).toEqual({ day: null, time: null });
+    expect(unplanned({ ...dated, recurrence_rule: "FREQ=DAILY" })).toEqual({ day: "2027-01-05", time: null });
+    const data: CalendarData = { start: "2027-01-04", end: "2027-01-10", tasks: [dated], entries: [{ task_id: "A", day: "2027-01-05", time: "09:00:00", projected: false, deadline: false }] };
+    expect(withPlan(data, dated, unplanned(dated)).entries).toEqual([]);
+  });
+
+  it("keeps a new task in the view it is added from", () => {
+    expect(inContext("Call Ann", { priority: 1, label: "phone" })).toBe("Call Ann p1 @phone");
+    expect(inContext("Call Ann p2 @phone", { priority: 1, label: "phone" })).toBe("Call Ann p2 @phone");
+    expect(inContext("Call Ann", { priority: null, label: null }, "@phone")).toBe("Call Ann @phone");
+    expect(inContext("Call Ann", { priority: null, label: null }, "today & p1")).toBe("Call Ann");
+  });
+
   it("shows the task at its new place before the server answers", () => {
     const before: CalendarData = {
       start: "2027-01-04",
       end: "2027-01-10",
       tasks: [call],
       entries: [
-        { task_id: "A", day: "2027-01-05", time: "09:00:00", projected: false },
-        { task_id: "A", day: "2027-01-06", time: "09:00:00", projected: true },
+        { task_id: "A", day: "2027-01-05", time: "09:00:00", projected: false, deadline: false },
+        { task_id: "A", day: "2027-01-06", time: "09:00:00", projected: true, deadline: false },
       ],
     };
     const after = withPlan(before, call, { day: "2027-01-07", time: "11:00", minutes: 15 });
@@ -89,7 +114,7 @@ const projects = [project({ id: "INBOX", name: "Inbox", is_inbox: true }), proje
 /** One task without a time on the first day asked for. */
 const oneTask = (request: Request) => {
   const start = new URL(request.url).searchParams.get("start")!;
-  return { start, end: start, tasks: [pay], entries: [{ task_id: "B", day: start, time: null, projected: false }] };
+  return { start, end: start, tasks: [pay], entries: [{ task_id: "B", day: start, time: null, projected: false, deadline: false }] };
 };
 
 function renderAt(path: string) {
@@ -149,7 +174,7 @@ describe("calendar views", () => {
 
   it("lists the tasks to plan, by project or label", async () => {
     renderAt("/calendar");
-    await userEvent.click(await screen.findByRole("button", { name: "To plan" }));
+    // Shown from the start.
     const list = await screen.findByRole("list", { name: "Tasks to plan" });
     await waitFor(() => expect(list).toHaveTextContent("Sort photosInboxPaintMon 6 Jan 2020Home"));
     await userEvent.click(screen.getByRole("combobox", { name: "Project" }));
@@ -158,6 +183,8 @@ describe("calendar views", () => {
     await userEvent.click(screen.getByRole("combobox", { name: "Project" }));
     await userEvent.click(await screen.findByRole("option", { name: "Inbox" }));
     expect(list).toHaveTextContent(/^Sort photos/);
+    await userEvent.click(screen.getByRole("button", { name: "To plan" }));
+    expect(screen.queryByRole("list", { name: "Tasks to plan" })).toBeNull();
   });
 
   it("shows a project kept as a calendar", async () => {

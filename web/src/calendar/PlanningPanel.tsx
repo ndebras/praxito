@@ -1,7 +1,7 @@
 import { Alert, Box, CircularProgress, List, ListItem, ListItemButton, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { Draggable } from "@fullcalendar/react/interaction";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import type { Project, Task } from "../api/client";
 import { projectTree } from "../app/projects";
 import { dueLabel, isOverdue } from "../tasks/format";
@@ -11,10 +11,10 @@ import { DEFAULT_MINUTES } from "./entries";
 const ITEM = "data-plan-task";
 
 /**
- * Tasks without a time (VUE-04), to drag to an hour or a day of the calendar. On a
- * touch screen, a long press starts the drag. A click opens the task.
+ * Tasks without a time (VUE-04), to drag to an hour or a day of the calendar, or back
+ * from it. On a touch screen, a long press starts the drag. A click opens the task.
  */
-export function PlanningPanel({ source, projects, today, onOpen }: { source: CalendarSource; projects: Map<string, Project>; today: string; onOpen: (id: string) => void }) {
+export function PlanningPanel({ source, projects, today, onOpen, ref }: { source: CalendarSource; projects: Map<string, Project>; today: string; onOpen: (id: string) => void; ref?: Ref<HTMLElement> }) {
   const query = useQuery({ queryKey: taskKeys.unscheduled(source), queryFn: () => fetchUnscheduled(source) });
   const [projectId, setProjectId] = useState("");
   const [label, setLabel] = useState("");
@@ -32,7 +32,7 @@ export function PlanningPanel({ source, projects, today, onOpen }: { source: Cal
       eventData: (element) => {
         const task = tasks.current.find((t) => t.id === element.getAttribute(ITEM));
         if (!task) return { create: false };
-        return { title: task.content, duration: { minutes: task.duration_minutes ?? DEFAULT_MINUTES }, extendedProps: { task, projected: false, barColor: "var(--mui-palette-primary-main)" } };
+        return { title: task.content, duration: { minutes: task.duration_minutes ?? DEFAULT_MINUTES }, extendedProps: { task, projected: false, deadline: false, barColor: "var(--mui-palette-primary-main)" } };
       },
     });
     return () => draggable.destroy();
@@ -46,7 +46,7 @@ export function PlanningPanel({ source, projects, today, onOpen }: { source: Cal
   const labels = [...new Set([...all.flatMap((t) => t.labels), ...(label ? [label] : [])])].sort();
 
   return (
-    <Box component="section" aria-label="To plan" sx={{ width: { xs: "100%", md: 260 }, height: { xs: 180, md: "auto" }, flexShrink: 0, display: "flex", flexDirection: "column", border: 1, borderColor: "divider", borderRadius: 1 }}>
+    <Box component="section" ref={ref} aria-label="To plan" sx={{ width: { xs: "100%", md: 260 }, height: { xs: 180, md: "auto" }, flexShrink: 0, display: "flex", flexDirection: "column", border: 1, borderColor: "divider", borderRadius: 1 }}>
       <Stack direction="row" spacing={1} sx={{ p: 1, alignItems: "center" }}>
         {!source.projectId && (
           <TextField select size="small" fullWidth label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
@@ -67,6 +67,9 @@ export function PlanningPanel({ source, projects, today, onOpen }: { source: Cal
           ))}
         </TextField>
       </Stack>
+      <Typography variant="caption" color="text.secondary" sx={{ px: 1.5, pb: 0.5 }}>
+        Tasks without a time. Drag them to the calendar, or back here.
+      </Typography>
       <Box ref={list} sx={{ overflowY: "auto", flexGrow: 1 }}>
         {query.isPending && <CircularProgress size={24} aria-label="Loading tasks to plan" sx={{ display: "block", mx: "auto", my: 2 }} />}
         {query.isError && <Alert severity="error">Could not load tasks: {query.error.message}</Alert>}

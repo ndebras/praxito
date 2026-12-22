@@ -1,8 +1,10 @@
-import { Alert, Box, Button, Chip, List, ListItem, ListItemText, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import AppointmentsIcon from "@mui/icons-material/EventOutlined";
+import { Alert, Box, Button, Chip, List, ListItem, ListItemText, Stack, TextField, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
+import { SettingsSection } from "./SettingsSection";
 
 type Agenda = components["schemas"]["AgendaOut"];
 type Kind = Agenda["kind"];
@@ -94,13 +96,16 @@ export function AgendaSettings() {
     onSuccess: refresh,
   });
   return (
-    <section aria-labelledby="agendas-title">
-      <Typography id="agendas-title" variant="h6" component="h2" sx={{ mt: 4 }}>
-        Appointments
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Show the appointments of your other agendas on the calendar, read-only. Links and passwords are kept encrypted.
-      </Typography>
+    <SettingsSection
+      id="agendas"
+      title="Appointments"
+      icon={<AppointmentsIcon />}
+      description={
+        <>
+          Show the appointments of your other agendas on the calendar, read-only. Links and passwords are kept encrypted.
+        </>
+      }
+    >
       {agendas.isError && <Alert severity="error">Could not load the agendas: {agendas.error.message}</Alert>}
       {agendas.isSuccess && agendas.data.length > 0 && (
         <List aria-label="Connected agendas" disablePadding sx={{ mb: 1 }}>
@@ -130,6 +135,6 @@ export function AgendaSettings() {
         </Alert>
       )}
       <ConnectForm onConnected={refresh} />
-    </section>
+    </SettingsSection>
   );
 }

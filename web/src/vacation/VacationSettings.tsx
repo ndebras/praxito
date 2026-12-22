@@ -1,3 +1,4 @@
+import VacationIcon from "@mui/icons-material/BeachAccessOutlined";
 import { Alert, Button, Stack, TextField, Typography } from "@mui/material";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
@@ -6,6 +7,7 @@ import { useMe } from "../app/session";
 import { isoToday } from "../tasks/format";
 import { taskKeys } from "../tasks/useTasks";
 import { useStopVacation, useVacation, vacationLabel } from "./vacation";
+import { SettingsSection } from "../settings/SettingsSection";
 
 function Days({ start, end, planned, today }: { start: string; end: string; planned: boolean; today: string }) {
   const client = useQueryClient();
@@ -52,13 +54,16 @@ export function VacationSettings() {
   const today = isoToday(me.data?.timezone ?? "Europe/Brussels");
   const current = query.data?.current;
   return (
-    <section aria-labelledby="vacation-title">
-      <Typography id="vacation-title" variant="h6" component="h2" sx={{ mt: 4 }}>
-        Vacation
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        No reminder is sent and no streak is broken meanwhile. On return, Today offers to reschedule the tasks that were due.
-      </Typography>
+    <SettingsSection
+      id="vacation"
+      title="Vacation"
+      icon={<VacationIcon />}
+      description={
+        <>
+          No reminder is sent and no streak is broken meanwhile. On return, Today offers to reschedule the tasks that were due.
+        </>
+      }
+    >
       {query.isError && (
         <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => query.refetch()}>Retry</Button>}>
           Could not load the vacation: {query.error.message}
@@ -79,6 +84,6 @@ export function VacationSettings() {
           <Days key={`${current?.start} ${current?.end}`} start={current?.start ?? today} end={current?.end ?? ""} planned={Boolean(current)} today={today} />
         </>
       )}
-    </section>
+    </SettingsSection>
   );
 }

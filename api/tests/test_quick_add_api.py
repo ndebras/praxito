@@ -156,3 +156,20 @@ def test_multi_line_paste_creates_a_tree(client: TestClient) -> None:
     assert all(t["project_id"] == home["id"] for t in created)
     too_many = client.post("/api/v1/quick-add/many", json={"items": [{"text": "x"}] * 201})
     assert too_many.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("text", "day", "time"),
+    [
+        ("Dentist", "2027-01-08", "10:00:00"),
+        ("Dentist 15:00", "2027-01-08", "15:00:00"),
+        ("Dentist tomorrow", "2027-01-07", None),
+        ("Dentist every friday", "2027-01-08", "10:00:00"),
+    ],
+)
+def test_create_at_a_moment_of_the_calendar(
+    client: TestClient, text: str, day: str, time: str | None
+) -> None:
+    slot = {"due_date": "2027-01-08", "due_time": "10:00", "today": "2027-01-06"}
+    task = post(client, "/api/v1/quick-add", 201, text=text, **slot)
+    assert (task["content"], task["due_date"], task["due_time"]) == ("Dentist", day, time)

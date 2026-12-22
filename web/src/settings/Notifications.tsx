@@ -1,8 +1,10 @@
+import NotificationsIcon from "@mui/icons-material/NotificationsOutlined";
 import { Alert, Button, Stack, Typography } from "@mui/material";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, unwrap } from "../api/client";
 import { ReminderSettings } from "./ReminderSettings";
+import { SettingsSection } from "./SettingsSection";
 
 /** The VAPID key as the bytes PushManager.subscribe wants. */
 export function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
@@ -59,13 +61,16 @@ export function Notifications() {
   const test = useMutation({ mutationFn: () => unwrap(api.POST("/api/v1/push/test")) });
 
   return (
-    <section aria-labelledby="notifications-title">
-      <Typography id="notifications-title" variant="h6" component="h2" sx={{ mt: 4 }}>
-        Notifications
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Reminders arrive as notifications on every device turned on here. On an iPhone, add Praxito to the Home Screen first (Share › Add to Home Screen), then open it from there.
-      </Typography>
+    <SettingsSection
+      id="notifications"
+      title="Notifications"
+      icon={<NotificationsIcon />}
+      description={
+        <>
+          Reminders arrive as notifications on every device turned on here. On an iPhone, add Praxito to the Home Screen first (Share › Add to Home Screen), then open it from there.
+        </>
+      }
+    >
       {config.isSuccess && !config.data.public_key && <Alert severity="info">Notifications are not set up on this server yet.</Alert>}
       {config.data?.public_key && !supported() && <Alert severity="info">This browser cannot receive notifications.</Alert>}
       {config.data?.public_key && supported() && (
@@ -97,6 +102,6 @@ export function Notifications() {
         </Typography>
       )}
       <ReminderSettings emailReady={config.data?.email ?? true} />
-    </section>
+    </SettingsSection>
   );
 }

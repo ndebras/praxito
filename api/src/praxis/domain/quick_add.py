@@ -7,7 +7,7 @@ so that `#Name` is only taken as a project when that project exists.
 
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, time
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -91,12 +91,14 @@ def create_task(
     default_project_id: str | None = None,
     default_section_id: str | None = None,
     default_due_date: date | None = None,
+    default_due_time: time | None = None,
 ) -> Task:
     """Creates the task described by `text`; missing labels are created.
 
     `default_project_id`, `default_section_id` and `default_due_date` apply when the
     sentence names no project (or section) or no date, as when adding from a project
-    page, one of its sections or Today.
+    page, one of its sections or Today. A time alone ("Dentist 15:00") is on the default
+    date; `default_due_time` applies when the sentence names neither a date nor a time.
     A time without a zone is floating: it follows the device's zone.
     """
     if default_section_id is not None:
@@ -114,12 +116,18 @@ def create_task(
     section_id = found.section.id if found.section else None
     if found.project is None and section_id is None:
         section_id = default_section_id
+    named = {token.kind for token in r.tokens}
+    due_date, due_time = r.due_date, r.due_time
+    if default_due_date is not None and not named & {"date", "recurrence"}:
+        due_date = default_due_date
+    if default_due_time is not None and not named & {"date", "time"}:
+        due_time = default_due_time
     fields = {
         "project_id": found.project.id if found.project else default_project_id,
         "section_id": section_id,
         "priority": r.priority,
-        "due_date": r.due_date or default_due_date,
-        "due_time": r.due_time,
+        "due_date": due_date,
+        "due_time": due_time,
         "recurrence_text": r.recurrence_text,
         "recurrence_rule": r.recurrence_rule,
         "recurrence_from_completion": r.recurrence_from_completion,

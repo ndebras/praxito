@@ -658,7 +658,8 @@ export interface paths {
          * @description Tasks placed on their day from `start`, in the user's zone (VUE-02).
          *
          *     Open tasks of every project, of one project, or found by a filter query. A recurring
-         *     task also gives its next dates, marked `projected`. Completed tasks come on request,
+         *     task also gives its next dates, marked `projected`; an open task its deadline, marked
+         *     `deadline`. Completed tasks come on request,
          *     except with a query, which chooses by itself.
          */
         get: operations["calendar_view_api_v1_views_calendar_get"];
@@ -1516,6 +1517,11 @@ export interface components {
              * @description A later date of a recurring task, not its due date
              */
             projected: boolean;
+            /**
+             * Deadline
+             * @description The deadline of the task, on a day it does not show already
+             */
+            deadline: boolean;
         };
         /** CalendarOut */
         CalendarOut: {
@@ -1537,7 +1543,7 @@ export interface components {
             tasks: components["schemas"]["TaskOut"][];
             /**
              * Entries
-             * @description By day, then time, whole days first
+             * @description Deadlines, then the rest by day and time, whole days first
              */
             entries: components["schemas"]["CalendarEntry"][];
         };
@@ -2123,6 +2129,11 @@ export interface components {
              * @description Date used when the sentence gives none
              */
             due_date?: string | null;
+            /**
+             * Due Time
+             * @description Time used when the sentence gives neither a date nor a time
+             */
+            due_time?: string | null;
         };
         /** QuickAddLine */
         QuickAddLine: {

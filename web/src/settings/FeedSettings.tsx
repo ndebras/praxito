@@ -1,3 +1,4 @@
+import FeedsIcon from "@mui/icons-material/RssFeed";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DeleteIcon from "@mui/icons-material/DeleteOutlined";
 import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel, IconButton, InputAdornment, ListSubheader, MenuItem, Stack, TextField, Tooltip, Typography } from "@mui/material";
@@ -10,6 +11,7 @@ import { useProjects } from "../app/projects";
 import { useMe } from "../app/session";
 import { useSavedFilters } from "../filters/filters";
 import { dayLabel, isoToday } from "../tasks/format";
+import { SettingsSection } from "./SettingsSection";
 
 type Feed = components["schemas"]["FeedOut"];
 
@@ -106,13 +108,16 @@ export function FeedSettings() {
   };
   const error = create.error ?? change.error;
   return (
-    <section aria-labelledby="feeds-title">
-      <Typography id="feeds-title" variant="h6" component="h2" sx={{ mt: 4 }}>
-        iCal feeds
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Show your tasks in another calendar app: subscribe to the link there. Anyone who has the link can read these tasks; delete the feed to cut it off.
-      </Typography>
+    <SettingsSection
+      id="feeds"
+      title="iCal feeds"
+      icon={<FeedsIcon />}
+      description={
+        <>
+          Show your tasks in another calendar app: subscribe to the link there. Anyone who has the link can read these tasks; delete the feed to cut it off.
+        </>
+      }
+    >
       {feeds.isError && <Alert severity="error">Could not load the feeds: {feeds.error.message}</Alert>}
       {feeds.isSuccess && feeds.data.length > 0 && (
         <Stack component="ul" aria-label="iCal feeds" spacing={2} sx={{ listStyle: "none", p: 0, m: 0, mb: 3, maxWidth: 640 }}>
@@ -158,6 +163,6 @@ export function FeedSettings() {
           </Button>
         </DialogActions>
       </Dialog>
-    </section>
+    </SettingsSection>
   );
 }

@@ -130,13 +130,13 @@ describe("task details", () => {
         "POST /api/v1/quick-add/parse": async (request: Request) => {
           const { text } = await request.json();
           return text === "tous les lundis"
-            ? { recurrence_text: "tous les lundis", recurrence_rule: "FREQ=WEEKLY;BYDAY=MO", recurrence_from_completion: false, recurrence_until: null, due_date: "2026-12-28" }
+            ? { content: "", recurrence_text: "tous les lundis", recurrence_rule: "FREQ=WEEKLY;BYDAY=MO", recurrence_from_completion: false, recurrence_until: null, due_date: "2026-12-28" }
             : { recurrence_rule: null };
         },
       },
     );
     renderAt("/inbox?task=T1");
-    const repeat = await screen.findByRole("textbox", { name: "Repeat" });
+    const repeat = await screen.findByRole("combobox", { name: "Repeat" });
     await userEvent.type(repeat, "whenever");
     await userEvent.tab();
     expect(await screen.findByText(/Not understood/)).toBeVisible();

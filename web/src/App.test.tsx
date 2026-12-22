@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -45,7 +45,17 @@ describe("App", () => {
     const nav = screen.getByRole("navigation", { name: "Main" });
     await within(nav).findByRole("link", { name: "Work" });
     const names = within(nav).getAllByRole("link").map((link) => link.textContent);
-    expect(names).toEqual(["Inbox", "Today", "Upcoming", "Calendar", "Search", "Work", "Home", "Garden", "Productivity", "Activity", "Trash", "Settings"]);
+    expect(names).toEqual(["Inbox", "Today", "Upcoming", "Calendar", "Search", "Work", "Home", "Garden", "Trash", "Productivity", "Activity", "Settings"]);
+  });
+
+  it("hides the sidebar on request, and remembers it", async () => {
+    fakeApi({ "GET /api/v1/me": me, "GET /api/v1/projects": projects });
+    renderAt("/today");
+    await userEvent.click(await screen.findByRole("button", { name: "Hide the sidebar" }));
+    await waitFor(() => expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull());
+    expect(localStorage.getItem("praxis.sidebar")).toBe("hidden");
+    await userEvent.click(screen.getByRole("button", { name: "Show the sidebar" }));
+    expect(await screen.findByRole("navigation", { name: "Main" })).toBeVisible();
   });
 
   it("navigates to a project", async () => {
