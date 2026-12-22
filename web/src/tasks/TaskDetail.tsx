@@ -26,7 +26,7 @@ import { isoToday, priorityColor } from "./format";
 import { repeatChoices, repeatPhrases } from "./repeat";
 import { Comments } from "../comments/Comments";
 import { Reminders } from "../reminders/Reminders";
-import { Markdown } from "./Markdown";
+import { MarkdownEditor } from "../markdown/MarkdownEditor";
 import { useTaskActions } from "./TaskActions";
 import { withDescendants } from "./projection";
 import { fetchProjectTasks, taskKeys, taskTree } from "./useTasks";
@@ -291,12 +291,7 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
         </Alert>
       )}
       <BlurField label="Title" fullWidth multiline value={task.content} onSave={(content) => content.trim() && save({ content: content.trim() })} />
-      <BlurField label="Description" fullWidth multiline minRows={3} value={task.description} onSave={(description) => save({ description })} helperText="Markdown: **bold**, *italic*, `code`, [link](https://…)" />
-      {/[*_`[]|https?:\/\//.test(task.description) && (
-        <Box role="note" aria-label="Description preview" sx={{ typography: "body2", px: 1.5, py: 1, borderRadius: 1, bgcolor: "action.hover", overflowWrap: "anywhere" }}>
-          <Markdown text={task.description} />
-        </Box>
-      )}
+      <MarkdownEditor label="Description" value={task.description} onSave={(description) => save({ description })} />
       <Stack direction="row" spacing={1.5}>
         <TextField
           label="Date"

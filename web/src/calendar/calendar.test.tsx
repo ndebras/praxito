@@ -43,7 +43,7 @@ describe("calendar entries", () => {
   });
 
   it("shows a description as plain text", () => {
-    expect(plainText("## Plan\n\n- [ ] **Call** [Ann](https://example.com)")).toBe("Plan - [ ] Call Ann");
+    expect(plainText("## Plan\n\n- [ ] **Call** [Ann](https://example.com)")).toBe("Plan Call Ann");
   });
 
   it("adds minutes across midnight", () => {

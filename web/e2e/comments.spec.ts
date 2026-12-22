@@ -10,9 +10,11 @@ test("comments on a task, found by search, and on its project", async ({ page })
 
   await page.goto(`/projects/${project.id}?task=${task.id}`);
   const comments = page.getByRole("region", { name: "Comments" });
-  await comments.getByRole("textbox", { name: "Add a comment" }).fill(`**Blue** ${word}`);
+  // Markdown typed by hand takes its shape too.
+  await comments.getByRole("textbox", { name: "Add a comment" }).pressSequentially(`**Blue** ${word}`);
   await comments.getByRole("button", { name: "Comment", exact: true }).click();
   await expect(comments.getByRole("listitem")).toContainText(word);
+  await expect(comments.getByRole("listitem").locator("strong")).toHaveText("Blue");
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByLabel("1 comment")).toBeVisible();
 

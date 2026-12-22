@@ -19,5 +19,10 @@ if (!window.matchMedia) {
     }) as MediaQueryList;
 }
 
+// jsdom has no layout; the text editor asks where the cursor is.
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+document.elementFromPoint ??= () => null;
+
 // On a busy CI runner the first render of the app can take more than the default second.
 configure({ asyncUtilTimeout: 4000 });

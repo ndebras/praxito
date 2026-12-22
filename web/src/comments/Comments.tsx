@@ -1,6 +1,6 @@
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
-import { Alert, Box, Button, CircularProgress, IconButton, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, IconButton, Stack, Typography } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { localMoment } from "../activity/ActivityPage";
@@ -8,7 +8,8 @@ import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { useMe } from "../app/session";
 import { dayLabel, isoToday } from "../tasks/format";
-import { Markdown } from "../tasks/Markdown";
+import { MarkdownEditor } from "../markdown/MarkdownEditor";
+import { MarkdownView } from "../markdown/MarkdownView";
 import { useTaskActions } from "../tasks/TaskActions";
 import { taskKeys } from "../tasks/useTasks";
 import { type Attachment, FileList, FilePicker, useFiles } from "./attachments";
@@ -46,28 +47,7 @@ function CommentForm({ initial = "", initialFiles = NO_FILES, label, submit, onS
   const ready = (text.trim() !== "" || files.files.length > 0) && files.pending === 0 && !save.isPending;
   return (
     <Stack component="form" spacing={1} onSubmit={(e) => (e.preventDefault(), ready && save.mutate())}>
-      <TextField
-        label={label}
-        size="small"
-        multiline
-        minRows={2}
-        autoFocus={onCancel !== undefined}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onPaste={(e) => {
-          const pasted = [...e.clipboardData.files];
-          if (pasted.length > 0) {
-            e.preventDefault();
-            void files.add(pasted);
-          }
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && ready) {
-            e.preventDefault();
-            save.mutate();
-          }
-        }}
-      />
+      <MarkdownEditor label={label} value={text} onChange={setText} onSubmit={() => ready && save.mutate()} onFiles={(pasted) => void files.add(pasted)} autoFocus={onCancel !== undefined} minHeight={40} />
       <FilePicker state={files} />
       {save.isError && <Alert severity="error">Not saved: {save.error.message}</Alert>}
       <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
@@ -106,8 +86,8 @@ function CommentItem({ comment, when, onEdit, onDelete }: { comment: Comment; wh
           <DeleteOutlineIcon sx={{ fontSize: 16 }} />
         </IconButton>
       </Stack>
-      <Typography variant="body2" sx={{ overflowWrap: "anywhere", pr: 1 }}>
-        <Markdown text={comment.content} />
+      <Typography variant="body2" component="div" sx={{ pr: 1 }}>
+        <MarkdownView text={comment.content} onChange={(content) => void onEdit({ content, attachment_ids: comment.attachments.map((f) => f.id) })} />
       </Typography>
       <FileList files={comment.attachments} />
     </Box>

@@ -10,6 +10,7 @@ import RepeatIcon from "@mui/icons-material/Repeat";
 import { Box, ButtonBase, Checkbox, List, ListItem, Stack, Typography } from "@mui/material";
 import type { Project, Task } from "../api/client";
 import { dayLabel, deadlineState, dueLabel, durationLabel, isOverdue, priorityColor } from "./format";
+import { firstLine } from "../markdown/doc";
 import { Markdown } from "./Markdown";
 import { RescheduleButton } from "./Reschedule";
 import { useTaskActions } from "./TaskActions";
@@ -162,7 +163,7 @@ export function TaskRowContent({ task, today, project, nested }: { task: Task; t
         </Typography>
         {task.description && (
           <Typography variant="body2" color="text.secondary" noWrap>
-            <Markdown text={task.description.split("\n")[0]} links={false} />
+            <Markdown text={firstLine(task.description)} links={false} />
           </Typography>
         )}
         <Meta task={task} today={today} project={project} nested={nested} />

@@ -77,7 +77,7 @@ describe("task details", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Open Buy milk" }));
     const panel = await screen.findByRole("dialog", { name: "Task details" });
     expect(await within(panel).findByRole("textbox", { name: "Title" })).toHaveValue("Buy milk");
-    expect(within(panel).getByRole("textbox", { name: "Description" })).toHaveValue("Semi-skimmed");
+    expect(await within(panel).findByRole("textbox", { name: "Description" })).toHaveTextContent("Semi-skimmed");
     await userEvent.click(within(panel).getByRole("button", { name: "Close" }));
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
@@ -95,7 +95,7 @@ describe("task details", () => {
     const patch = calls.find((c) => c.method === "PATCH");
     expect(patch?.headers.get("X-CSRF-Token")).toBe("csrf-1");
 
-    const description = screen.getByRole("textbox", { name: "Description" });
+    const description = await screen.findByRole("textbox", { name: "Description" });
     await userEvent.click(description);
     await userEvent.tab();
     expect(patches).toHaveLength(1); // unchanged: nothing sent

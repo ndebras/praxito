@@ -1,9 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, Providers } from "../App";
 import { fakeApi, me, project, task } from "../test/fakeApi";
+import { paste } from "../test/paste";
 
 const comment = (id: string, content: string, fields = {}) => ({
   id,
@@ -65,14 +66,15 @@ describe("comments", () => {
     expect((await panel.findByText("Blue")).tagName).toBe("STRONG");
     const send = panel.getByRole("button", { name: "Comment" });
     expect(send).toBeDisabled();
-    await userEvent.type(panel.getByRole("textbox", { name: "Add a comment" }), "Ask Ann{Control>}{Enter}{/Control}");
+    const text = await panel.findByRole("textbox", { name: "Add a comment" });
+    paste(text, "Ask Ann");
+    fireEvent.keyDown(text, { key: "Enter", ctrlKey: true });
     expect(await panel.findByText("Ask Ann")).toBeInTheDocument();
-    expect(panel.getByRole("textbox", { name: "Add a comment" })).toHaveValue("");
+    expect(panel.getByRole("textbox", { name: "Add a comment" })).toHaveTextContent(/^$/);
 
     await userEvent.click(panel.getAllByRole("button", { name: "Edit comment" })[0]);
-    const field = panel.getByRole("textbox", { name: "Edit comment" });
-    await userEvent.clear(field);
-    await userEvent.type(field, "Red");
+    const field = await panel.findByRole("textbox", { name: "Edit comment" });
+    paste(field, "Red");
     await userEvent.click(panel.getByRole("button", { name: "Save" }));
     expect(await panel.findByText("Red")).toBeInTheDocument();
     expect(panel.getByText(/edited/)).toBeInTheDocument();
@@ -119,7 +121,7 @@ describe("comments", () => {
     comments = [comment("C1", "Photos", { attachments: [photo, quote] })];
     await userEvent.click(panel.getByRole("button", { name: "Edit comment" }));
     await userEvent.click(panel.getByLabelText("Remove wall.png"));
-    await userEvent.type(panel.getByRole("textbox", { name: "Edit comment" }), "!");
+    paste(await panel.findByRole("textbox", { name: "Edit comment" }), "!");
     await userEvent.click(panel.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(sent[1]).toEqual({ content: "Photos!", attachment_ids: [] }));
   });

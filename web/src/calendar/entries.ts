@@ -68,6 +68,7 @@ export function toDraftEvent({ day, time }: Slot) {
 export function plainText(markdown: string): string {
   return markdown
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s*[-*+]\s+(\[[ xX]\]\s+)?/gm, "")
     .replace(/[*_`#>~]+|-{3,}/g, " ")
     .replace(/\s+/g, " ")
     .trim()
