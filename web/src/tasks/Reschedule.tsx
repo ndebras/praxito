@@ -1,5 +1,5 @@
 import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
-import { IconButton, ListItemText, Menu, MenuItem } from "@mui/material";
+import { Dialog, DialogTitle, IconButton, ListItemText, Menu, MenuItem, MenuList } from "@mui/material";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap, type Task } from "../api/client";
@@ -38,6 +38,31 @@ export function useReschedule() {
   });
 }
 
+/** Today, tomorrow, this weekend, next week, no date: the items of a menu. */
+const choices = (today: string, choose: (patch: DuePatch) => void) => [
+  ...quickDates(today).map(({ label, date }) => (
+    <MenuItem key={label} onClick={() => choose({ due_date: date })}>
+      <ListItemText primary={label} secondary={shortDay(date)} />
+    </MenuItem>
+  )),
+  <MenuItem key="none" onClick={() => choose({ due_date: null, due_time: null, recurrence_rule: null })}>
+    <ListItemText primary="No date" />
+  </MenuItem>,
+];
+
+/** The same choices after a swipe, which has no button to open a menu from. */
+export function RescheduleDialog({ task, today, onClose }: { task: Task; today: string; onClose: () => void }) {
+  const { fail } = useTaskActions();
+  const reschedule = useReschedule();
+  const choose = (patch: DuePatch) => reschedule.mutate({ task, patch }, { onError: (e) => fail(e.message), onSettled: onClose });
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="xs" aria-labelledby="reschedule-title">
+      <DialogTitle id="reschedule-title">Reschedule “{plainTitle(task.content)}”</DialogTitle>
+      <MenuList>{choices(today, choose)}</MenuList>
+    </Dialog>
+  );
+}
+
 /** Calendar button of a task row: today, tomorrow, this weekend, next week, no date. */
 export function RescheduleButton({ task, today }: { task: Task; today: string }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -58,14 +83,7 @@ export function RescheduleButton({ task, today }: { task: Task; today: string })
         <EventOutlinedIcon fontSize="small" />
       </IconButton>
       <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
-        {quickDates(today).map(({ label, date }) => (
-          <MenuItem key={label} onClick={() => choose({ due_date: date })}>
-            <ListItemText primary={label} secondary={shortDay(date)} />
-          </MenuItem>
-        ))}
-        <MenuItem onClick={() => choose({ due_date: null, due_time: null, recurrence_rule: null })}>
-          <ListItemText primary="No date" />
-        </MenuItem>
+        {choices(today, choose)}
       </Menu>
     </>
   );
