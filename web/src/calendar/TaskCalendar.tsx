@@ -1,6 +1,7 @@
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import EventIcon from "@mui/icons-material/EventOutlined";
+import FlagIcon from "@mui/icons-material/FlagOutlined";
 import RepeatIcon from "@mui/icons-material/Repeat";
 import { Alert, Box, Button, IconButton, LinearProgress, Popover, Stack, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
@@ -13,7 +14,7 @@ import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/classic/theme.css";
 import "@fullcalendar/react/themes/classic/palette.css";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useProjects } from "../app/projects";
 import { useMe } from "../app/session";
 import { useLabels } from "../filters/filters";
@@ -22,9 +23,11 @@ import { fetchCalendar, taskKeys, type CalendarSource } from "../tasks/useTasks"
 import { filterTasks, type CalendarSpan, type ViewOptions } from "../views/viewOptions";
 import { isoToday } from "../tasks/format";
 import { fetchAppointments } from "./appointments";
-import { toAppointmentEvents, toEvents, type Appointment, type CalendarEvent } from "./entries";
+import { DraftField } from "./DraftField";
+import { plainText, toAppointmentEvents, toDraftEvent, toEvents, type Appointment, type CalendarEvent } from "./entries";
 import { PlanningPanel } from "./PlanningPanel";
-import { usePlan, type Plan } from "./usePlan";
+import { useDraft } from "./useDraft";
+import { unplanned, usePlan, type Plan } from "./usePlan";
 import "./calendar.css";
 
 const plugins = [dayGridPlugin, timeGridPlugin, interactionPlugin, classicTheme];
@@ -38,7 +41,8 @@ function viewName(span: CalendarSpan, phone: boolean): string {
 }
 
 const appointmentOf = (event: EventApi) => (event.extendedProps as { appointment?: Appointment }).appointment;
-/** Of a task; appointments are told apart first. */
+const isDraft = (event: EventApi) => "draft" in event.extendedProps;
+/** Of a task; appointments and the task being added are told apart first. */
 const propsOf = (event: EventApi) => event.extendedProps as CalendarEvent["extendedProps"];
 
 /** Where a block is now, in the calendar's zone: its strings hold local times. */
@@ -61,20 +65,31 @@ function Block({ info }: { info: EventDisplayInfo }) {
       </span>
     );
   }
-  const { task, projected, barColor } = propsOf(info.event);
+  const { task, projected, deadline, barColor } = propsOf(info.event);
+  const text = line ? "" : plainText(task.description);
   return (
     <span className={line ? "praxis-block praxis-block-line" : "praxis-block"} style={{ borderColor: barColor }}>
+      {deadline && <FlagIcon titleAccess="Deadline" sx={{ fontSize: 12, mr: 0.5, verticalAlign: "middle" }} />}
       {info.timeText && <span className="praxis-block-time">{info.timeText}</span>}
       <span className={task.is_completed ? "praxis-block-done" : undefined}>{info.event.title}</span>
       {projected && <RepeatIcon titleAccess="Later date of a recurring task" sx={{ fontSize: 12, ml: 0.5, verticalAlign: "middle" }} />}
+      {text && <span className="praxis-block-text">{text}</span>}
     </span>
   );
+}
+
+/** Whether a drag ended inside an element. */
+function endedIn(event: MouseEvent | TouchEvent, element: HTMLElement | null): boolean {
+  const point = "changedTouches" in event ? event.changedTouches[0] : event;
+  const box = element?.getBoundingClientRect();
+  return Boolean(box && point) && point.clientX >= box!.left && point.clientX <= box!.right && point.clientY >= box!.top && point.clientY <= box!.bottom;
 }
 
 /**
  * Tasks on a calendar (VUE-02): a day, a week (three days on phones) or a month. The
  * next dates of recurring tasks show faded. A click opens the task; dragging a block
- * changes its day and time, stretching it changes its duration (VUE-03).
+ * changes its day and time, stretching it changes its duration (VUE-03). A click on an
+ * empty place adds a task there.
  */
 export default function TaskCalendar({ label, source = {}, options, onChange }: { label: string; source?: CalendarSource; options: ViewOptions; onChange: (change: Partial<ViewOptions>) => void }) {
   const theme = useTheme();
@@ -107,6 +122,10 @@ export default function TaskCalendar({ label, source = {}, options, onChange }: 
 
   const plan = usePlan(timeZone);
   const today = isoToday(timeZone);
+  const planning = options.planPanel ?? !phone;
+  const panel = useRef<HTMLElement>(null);
+  const draft = useDraft(source, options);
+  const added = draft.create.variables;
 
   const show = (span: CalendarSpan) => {
     onChange({ span });
@@ -129,7 +148,7 @@ export default function TaskCalendar({ label, source = {}, options, onChange }: 
         <Typography variant="subtitle1" component="h2" aria-live="polite" sx={{ fontWeight: 600, flexGrow: 1 }}>
           {controller.view?.title}
         </Typography>
-        <ToggleButton value="planning" size="small" selected={options.planning} onChange={() => onChange({ planning: !options.planning })} sx={{ py: 0.5, textTransform: "none" }}>
+        <ToggleButton value="planning" size="small" selected={planning} onChange={() => onChange({ planPanel: !planning })} sx={{ py: 0.5, textTransform: "none" }}>
           To plan
         </ToggleButton>
         {(agenda.data?.configured || !options.appointments) && (
@@ -158,8 +177,13 @@ export default function TaskCalendar({ label, source = {}, options, onChange }: 
           Not changed: {plan.error.message}
         </Alert>
       )}
+      {draft.create.isError && (
+        <Alert severity="error" sx={{ mb: 1 }} onClose={() => draft.create.reset()}>
+          “{added?.text}” was not added: {draft.create.error.message}
+        </Alert>
+      )}
       <Box sx={{ height: 4 }}>{query.isFetching && <LinearProgress aria-label="Loading tasks" />}</Box>
-      <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, gap: 1, height: { xs: "calc(100dvh - 260px)", sm: "calc(100dvh - 240px)" }, minHeight: options.planning ? { xs: 560, md: 420 } : 420 }}>
+      <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, gap: 1, height: { xs: "calc(100dvh - 260px)", sm: "calc(100dvh - 240px)" }, minHeight: planning ? { xs: 560, md: 420 } : 420 }}>
         <Box sx={{ flexGrow: 1, minWidth: 0, minHeight: 0 }}>
         <FullCalendar
           // Turning a phone, or resizing the window, swaps the week and the three days.
@@ -185,10 +209,17 @@ export default function TaskCalendar({ label, source = {}, options, onChange }: 
           slotHeaderFormat={HOURS}
           displayEventEnd={false}
           scopeClass="praxis-calendar"
-          eventClass={(info) => (appointmentOf(info.event) ? "praxis-appointment" : propsOf(info.event).projected ? "praxis-projected" : "")}
-          eventContent={(info) => <Block info={info} />}
-          events={[...events, ...appointments]}
+          eventClass={(info) => (appointmentOf(info.event) ? "praxis-appointment" : propsOf(info.event).deadline ? "praxis-deadline" : propsOf(info.event).projected ? "praxis-projected" : "")}
+          eventContent={(info) =>
+            draft.slot && isDraft(info.event) ? (
+              <DraftField onSave={(text) => draft.create.mutateAsync({ slot: draft.slot!, text })} onCancel={() => draft.close(draft.slot!)} />
+            ) : (
+              <Block info={info} />
+            )
+          }
+          events={[...events, ...appointments, ...(draft.slot ? [toDraftEvent(draft.slot)] : [])]}
           eventClick={(info) => {
+            if (isDraft(info.event)) return;
             info.jsEvent.preventDefault();
             const appointment = appointmentOf(info.event);
             if (appointment) {
@@ -201,6 +232,11 @@ export default function TaskCalendar({ label, source = {}, options, onChange }: 
           droppable
           snapDuration="00:15"
           longPressDelay={300}
+          dateClick={({ dateStr, allDay }) => draft.open({ day: dateStr.slice(0, 10), time: allDay ? null : dateStr.slice(11, 16) })}
+          eventDragStop={({ event, jsEvent }) => {
+            const { task } = propsOf(event);
+            if (endedIn(jsEvent, panel.current) && (task.due_time || !task.recurrence_rule)) plan.mutate({ task, plan: unplanned(task) });
+          }}
           eventDrop={({ event }) => plan.mutate({ task: propsOf(event).task, plan: placeOf(event) })}
           eventResize={({ event }) => plan.mutate({ task: propsOf(event).task, plan: { ...placeOf(event), minutes: minutesOf(event) } })}
           eventReceive={({ event, revert }) => {
@@ -220,7 +256,7 @@ export default function TaskCalendar({ label, source = {}, options, onChange }: 
           }}
         />
         </Box>
-        {options.planning && <PlanningPanel source={source} projects={projects} today={today} onOpen={openTask} />}
+        {planning && <PlanningPanel ref={panel} source={source} projects={projects} today={today} onOpen={openTask} />}
       </Box>
       <Popover open={details !== null} anchorEl={details?.anchor} onClose={() => setDetails(null)} anchorOrigin={{ vertical: "bottom", horizontal: "left" }} slotProps={{ paper: { role: "dialog", "aria-label": "Appointment", sx: { p: 2, maxWidth: 320 } } }}>
         <Typography sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>{details?.appointment.title}</Typography>

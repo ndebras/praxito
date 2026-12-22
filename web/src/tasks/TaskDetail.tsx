@@ -16,12 +16,14 @@ import {
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { useSearchParams } from "react-router";
 import { api, unwrap, type Task } from "../api/client";
 import { projectTree, useProjects } from "../app/projects";
 import { useSections } from "../sections/sections";
-import { priorityColor } from "./format";
+import { useMe } from "../app/session";
+import { isoToday, priorityColor } from "./format";
+import { repeatChoices, repeatPhrases } from "./repeat";
 import { Comments } from "../comments/Comments";
 import { Reminders } from "../reminders/Reminders";
 import { Markdown } from "./Markdown";
@@ -85,38 +87,71 @@ function BlurField({
   );
 }
 
+/** How the task repeats: a choice, or a few words in English or French (PLA-02). */
 function RecurrenceField({ task, onSave }: { task: Task; onSave: (patch: TaskPatch) => void }) {
+  const today = isoToday(useMe().data?.timezone ?? "Europe/Brussels");
+  const value = task.recurrence_text ?? task.recurrence_rule ?? "";
+  const [draft, setDraft] = useState(value);
+  const [seen, setSeen] = useState(value);
   const [error, setError] = useState<string | null>(null);
+  // Choosing or Enter saves, then the field loses the focus: once is enough.
+  const sent = useRef(value);
+  if (seen !== value) {
+    setSeen(value);
+    setDraft(value);
+  }
+  useEffect(() => {
+    sent.current = value;
+  }, [value]);
   const save = async (text: string) => {
+    if (text.trim() === sent.current) return;
+    sent.current = text.trim();
     setError(null);
     if (!text.trim()) return onSave({ recurrence_rule: null });
     try {
-      const parsed = await unwrap(api.POST("/api/v1/quick-add/parse", { body: { text, parse_dates: true } }));
-      if (!parsed.recurrence_rule) {
-        setError("Not understood: try “every monday” or “tous les 1er du mois”.");
-        return;
+      for (const phrase of repeatPhrases(text)) {
+        const parsed = await unwrap(api.POST("/api/v1/quick-add/parse", { body: { text: phrase, parse_dates: true } }));
+        // Words left over mean that it was read as something else.
+        if (!parsed.recurrence_rule || parsed.content.trim()) continue;
+        return onSave({
+          recurrence_text: parsed.recurrence_text,
+          recurrence_rule: parsed.recurrence_rule,
+          recurrence_from_completion: parsed.recurrence_from_completion,
+          recurrence_until: parsed.recurrence_until,
+          due_date: task.due_date ?? parsed.due_date,
+        });
       }
-      onSave({
-        recurrence_text: parsed.recurrence_text,
-        recurrence_rule: parsed.recurrence_rule,
-        recurrence_from_completion: parsed.recurrence_from_completion,
-        recurrence_until: parsed.recurrence_until,
-        due_date: task.due_date ?? parsed.due_date,
-      });
+      setError("Not understood. Try “3 days”, “2 semaines”, “monday, thursday” or “1er du mois”.");
     } catch (e) {
+      sent.current = value;
       setError((e as Error).message);
     }
   };
   return (
-    <BlurField
-      label="Repeat"
+    <Autocomplete
+      freeSolo
       size="small"
-      fullWidth
-      placeholder="every monday"
-      value={task.recurrence_text ?? (task.recurrence_rule ? task.recurrence_rule : "")}
-      onSave={save}
-      error={error !== null}
-      helperText={error ?? "In English or French; empty to stop repeating."}
+      options={repeatChoices(task.due_date ?? today, draft === value ? "" : draft)}
+      // The saved value would hide every other choice.
+      filterOptions={draft === value ? (options) => options : undefined}
+      value={value}
+      inputValue={draft}
+      onInputChange={(_, text, reason) => reason !== "reset" && setDraft(text)}
+      onChange={(event, text, reason) => {
+        setDraft(text ?? "");
+        // Emptying the field to type something else does not stop the repetition yet.
+        if (reason !== "clear" || event.type === "click") void save(text ?? "");
+      }}
+      onBlur={() => void save(draft)}
+      renderInput={(params) => (
+        <TextField
+          {...params}
+          label="Repeat"
+          placeholder="Does not repeat"
+          error={error !== null}
+          helperText={error ?? "Choose, or type how often: 3 days, 2 semaines, monday, 1er du mois. Empty to stop."}
+        />
+      )}
     />
   );
 }

@@ -17,6 +17,7 @@ import {
   AppBar,
   Box,
   Button,
+  Divider,
   Drawer,
   IconButton,
   List,
@@ -47,6 +48,28 @@ import { signOut } from "./session";
 import { Shortcuts } from "./Shortcuts";
 
 const DRAWER_WIDTH = 264;
+
+const SIDEBAR_KEY = "praxis.sidebar";
+
+/** Whether the sidebar shows on wide screens, remembered in this browser. */
+function useSidebar(): [boolean, () => void] {
+  const [shown, setShown] = useState(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_KEY) !== "hidden";
+    } catch {
+      return true;
+    }
+  });
+  const toggle = () => {
+    setShown(!shown);
+    try {
+      localStorage.setItem(SIDEBAR_KEY, shown ? "hidden" : "shown");
+    } catch {
+      // Private browsing: the choice lasts for the session only.
+    }
+  };
+  return [shown, toggle];
+}
 
 function NavItem({ to, icon, label, depth = 0 }: { to: string; icon: ReactNode; label: string; depth?: number }) {
   return (
@@ -115,7 +138,9 @@ function Sidebar() {
   const [adding, setAdding] = useState(false);
   const [archived, setArchived] = useState(false);
   return (
-    <Box component="nav" aria-label="Main">
+    <Box component="nav" aria-label="Main" sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0 }}>
+      {/* Settings stay in sight below what scrolls. */}
+      <Box sx={{ flexGrow: 1, overflowY: "auto" }}>
       <List>
         <NavItem to="/inbox" icon={<InboxIcon color="primary" />} label="Inbox" />
         <NavItem to="/today" icon={<TodayIcon color="success" />} label="Today" />
@@ -123,6 +148,9 @@ function Sidebar() {
         <NavItem to="/calendar" icon={<CalendarMonthIcon color="info" />} label="Calendar" />
         <NavItem to="/search" icon={<SearchIcon />} label="Search" />
       </List>
+      <Divider />
+      <FiltersAndLabels />
+      <Divider />
       <List
         subheader={
           <ListSubheader sx={{ display: "flex", alignItems: "center", pr: 1 }}>
@@ -154,10 +182,7 @@ function Sidebar() {
             No project yet.
           </Typography>
         )}
-        <NavItem to="/productivity" icon={<InsightsIcon fontSize="small" />} label="Productivity" />
-        <NavItem to="/activity" icon={<HistoryIcon fontSize="small" />} label="Activity" />
         <NavItem to="/trash" icon={<DeleteOutlinedIcon fontSize="small" />} label="Trash" />
-        <NavItem to="/settings" icon={<SettingsOutlinedIcon fontSize="small" />} label="Settings" />
         <ListItemButton onClick={() => setArchived(true)} sx={{ pl: 2 }}>
           <ListItemIcon sx={{ minWidth: 36 }}>
             <ArchiveOutlinedIcon fontSize="small" />
@@ -165,7 +190,16 @@ function Sidebar() {
           <ListItemText primary="Archived projects" slotProps={{ primary: { variant: "body2", color: "text.secondary" } }} />
         </ListItemButton>
       </List>
-      <FiltersAndLabels />
+      <Divider />
+      <List>
+        <NavItem to="/productivity" icon={<InsightsIcon fontSize="small" />} label="Productivity" />
+        <NavItem to="/activity" icon={<HistoryIcon fontSize="small" />} label="Activity" />
+      </List>
+      </Box>
+      <Divider />
+      <List disablePadding>
+        <NavItem to="/settings" icon={<SettingsOutlinedIcon fontSize="small" />} label="Settings" />
+      </List>
       <ProjectDialog open={adding} onClose={() => setAdding(false)} onSaved={(p) => navigate(`/projects/${p.id}`)} />
       <ArchivedProjects open={archived} onClose={() => setArchived(false)} />
     </Box>
@@ -181,6 +215,7 @@ export function Layout({ me }: { me: Me }) {
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up("md"));
   const [open, setOpen] = useState(false);
+  const [shown, toggleSidebar] = useSidebar();
   const location = useLocation();
   // Close the mobile drawer after navigation.
   const [path, setPath] = useState(location.pathname);
@@ -208,12 +243,17 @@ export function Layout({ me }: { me: Me }) {
     <Box sx={{ display: "flex", minHeight: "100dvh" }}>
       <AppBar position="fixed" color="default" elevation={0} sx={{ zIndex: (t) => t.zIndex.drawer + 1, borderBottom: 1, borderColor: "divider" }}>
         <Toolbar>
-          {!wide && (
-            <IconButton edge="start" aria-label="Open menu" onClick={() => setOpen(true)} sx={{ mr: 1 }}>
-              <MenuIcon />
-            </IconButton>
-          )}
-          <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
+          <IconButton
+            edge="start"
+            aria-label={!wide ? "Open menu" : shown ? "Hide the sidebar" : "Show the sidebar"}
+            aria-expanded={wide ? shown : open}
+            onClick={wide ? toggleSidebar : () => setOpen(true)}
+            sx={{ mr: 1 }}
+          >
+            <MenuIcon />
+          </IconButton>
+          <Box component="img" src="/icon.svg" alt="" sx={{ width: 28, height: 28, mr: 1, flexShrink: 0 }} />
+          <Typography variant="h6" component="div" noWrap sx={{ flexGrow: 1 }}>
             Praxito ToDo List
           </Typography>
           <QuickAdd timezone={me.timezone} compact={!wide} defaults={defaults} />
@@ -223,10 +263,10 @@ export function Layout({ me }: { me: Me }) {
         </Toolbar>
       </AppBar>
       <Drawer
-        variant={wide ? "permanent" : "temporary"}
-        open={wide || open}
+        variant={wide ? "persistent" : "temporary"}
+        open={wide ? shown : open}
         onClose={() => setOpen(false)}
-        sx={{ width: DRAWER_WIDTH, flexShrink: 0, "& .MuiDrawer-paper": { width: DRAWER_WIDTH, boxSizing: "border-box" } }}
+        sx={{ width: wide && shown ? DRAWER_WIDTH : 0, flexShrink: 0, "& .MuiDrawer-paper": { width: DRAWER_WIDTH, boxSizing: "border-box" } }}
       >
         <Toolbar />
         <Sidebar />

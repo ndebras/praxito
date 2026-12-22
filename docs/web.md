@@ -76,14 +76,21 @@ the names of the tasks stay in place.
   the server, as the board is), a saved filter or a label (kept in the browser).
 - **Day**, **Week** (three days on phones) and **Month**, in the user's time zone, weeks from
   Monday. A click on a day's name opens that day; a click on a task opens its panel.
-- A task without a time is at the top of its day; one without a duration takes 30 minutes.
+- A task without a time is at the top of its day (*All-day*); one without a duration takes 30
+  minutes. A block with enough room shows the start of the description. A **deadline** shows
+  at the top of its day too, with a flag and a dashed border; it does not move.
+- **Click an empty slot** to add a task there: type its title in the block, then Enter or a
+  click elsewhere saves it, and Escape gives up. It takes the day, the time and the project (or
+  the priority and label) of the view; the title is a quick add sentence, so what it says wins.
 - A recurring task shows on its due date; its next dates are faded, with a repeat icon.
 - **Drag** a task to change its day and time, in steps of 15 minutes; **stretch** its bottom
   edge to change its duration (VUE-03). The top of the day takes the time off. On a touch
   screen, a long press starts it. Undo puts everything back. Moving a recurring task
   keeps its series; its faded dates do not move. A fixed time stays fixed, in the user's zone.
-- **To plan** (VUE-04) opens a panel of the open tasks without a time, overdue ones
-  first, by project or label: drag one to an hour or a day, or click it to open it.
+- **To plan** (VUE-04) shows or hides a panel of the open tasks without a time, overdue ones
+  first, by project or label: drag one to an hour or a day, or click it to open it. It is
+  open by default, except on phones. Drag a task back onto it to take its date and time off
+  (a recurring task keeps its date and loses its time).
 - **Appointments** (PLA-09) of other agendas (Exchange, Google Calendar...) show hatched,
   read-only, once connected in Settings (below); the button hides them.
 - **Color** (VUE-06): by priority, project or first label. The filters and **Show completed**
@@ -129,6 +136,11 @@ tasks without a time are in it, as whole days.
   read** shows when it did.
 
 ## Filters, labels and search
+
+The sidebar groups the views, the filters and labels, the projects (with Trash and archived
+projects), then Productivity and Activity. Settings stay at the bottom, always in sight. The
+menu button of the header hides the sidebar on wide screens (remembered in the browser) and
+opens it on phones.
 
 The sidebar lists saved filters (with "Add filter") and labels. A filter page
 (`/filters/:id`) shows one list per comma-separated part of its query, with Edit and
@@ -191,7 +203,7 @@ or another day, with Undo; or to leave them overdue.
 
 ## Activity
 
-`/activity` (sidebar, above Trash) has three tabs: Changes (the activity log by day,
+`/activity` (sidebar) has three tabs: Changes (the activity log by day,
 each change with its origin and client, "Show older changes" pages by 100), Completed
 (tasks completed in the last 30 days, by completion day, SUI-02) and MCP calls (the
 journal of Claude's tool calls, errors flagged). Times are in the user's zone. Code:
@@ -199,7 +211,8 @@ journal of Claude's tool calls, errors flagged). Times are in the user's zone. C
 
 ## Settings
 
-`/settings` (sidebar, under Trash) manages personal API tokens (name, lifetime,
+`/settings` (bottom of the sidebar) has one card per subject (`SettingsSection`), with links to
+them at the side on wide screens. It manages personal API tokens (name, lifetime,
 read-only or not; the value is shown once with a copy button; Revoke asks first) and
 offers the JSON and CSV exports as downloads. **Notifications** turns Web Push on or off
 for this device and sends a test (see `docs/notifications.md`). Code: `src/settings/`.
@@ -353,8 +366,9 @@ any depth); dated sub-tasks show on their own day.
 Clicking a task (or Enter on it) opens a side panel (VUE-08), full screen on phones. The
 open task is in the URL (`?task=<id>`), so a reload or a shared link reopens it. Every
 field saves on its own with `PATCH /api/v1/tasks/{id}`: title and description when they
-lose focus, the others on change. **Repeat** takes words in English or French, read by
-`POST /api/v1/quick-add/parse`; a task without a date takes the first occurrence.
+lose focus, the others on change. **Repeat** offers common choices around the task's date
+and takes words in English or French, short ones included: "3 days", "2 semaines", "lundi",
+"1er du mois" (`src/tasks/repeat.ts` completes them, `POST /api/v1/quick-add/parse` reads them); a task without a date takes the first occurrence.
 Clearing the date also clears the time and the recurrence.
 
 Date and time use the browser's native pickers, so their display follows the browser's

@@ -125,3 +125,21 @@ def test_lists_the_tasks_to_plan(client: TestClient) -> None:
     assert names() == ["Paint", "Someday"]
     assert names(project_id=home["id"]) == ["Paint"]
     assert names(query="no date") == ["Someday"]
+
+
+def test_shows_deadlines(client: TestClient) -> None:
+    add(client, "Taxes", deadline_date="2027-01-08")
+    add(client, "Report", due_date="2027-01-05", deadline_date="2027-01-07")
+    add(client, "Same day", due_date="2027-01-06", deadline_date="2027-01-06")
+    done = add(client, "Done", deadline_date="2027-01-08")
+    client.post(f"/api/v1/tasks/{done['id']}/complete")
+    body = client.get(
+        "/api/v1/views/calendar", params={"start": "2027-01-04", "include_completed": True}
+    ).json()
+    names = {t["id"]: t["content"] for t in body["tasks"]}
+    assert {(names[e["task_id"]], e["day"], e["deadline"]) for e in body["entries"]} == {
+        ("Taxes", "2027-01-08", True),
+        ("Report", "2027-01-07", True),
+        ("Report", "2027-01-05", False),
+        ("Same day", "2027-01-06", False),
+    }

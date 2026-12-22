@@ -38,6 +38,25 @@
   color: var(--mui-palette-text-secondary);
 }
 
+.praxis-block-text {
+  display: block;
+  color: var(--mui-palette-text-secondary);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+/* The title of a task being added, typed in its block. */
+.praxis-draft {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
 .praxis-block-done {
   text-decoration: line-through;
 }
@@ -48,7 +67,18 @@
   background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--mui-palette-action-hover) 6px 12px);
 }
 
-/* A date the task has not reached yet: there, but not a block to act on. */
+/* A date the task has not reached yet: a click opens the task, but it cannot be moved. */
 .praxis-projected {
   opacity: 0.55;
+}
+
+/* The deadline of a task: an outline, since the task is not planned there. */
+.praxis-deadline {
+  border: 1px dashed var(--mui-palette-text-disabled);
+}
+
+.praxis-projected,
+.praxis-appointment,
+.praxis-deadline {
+  cursor: pointer;
 }

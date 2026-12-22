@@ -1,3 +1,5 @@
+import TokensIcon from "@mui/icons-material/KeyOutlined";
+import ExportIcon from "@mui/icons-material/FileDownloadOutlined";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import {
   Alert,
@@ -14,6 +16,7 @@ import {
   IconButton,
   List,
   ListItem,
+  ListItemButton,
   ListItemText,
   MenuItem,
   Stack,
@@ -31,6 +34,7 @@ import { AgendaSettings } from "./AgendaSettings";
 import { FeedSettings } from "./FeedSettings";
 import { VacationSettings } from "../vacation/VacationSettings";
 import { Notifications } from "./Notifications";
+import { SettingsSection } from "./SettingsSection";
 
 type Token = components["schemas"]["ApiTokenOut"];
 type NewToken = components["schemas"]["NewApiTokenOut"];
@@ -109,13 +113,16 @@ function Tokens() {
     },
   });
   return (
-    <section aria-labelledby="tokens-title">
-      <Typography id="tokens-title" variant="h6" component="h2" sx={{ mt: 4 }}>
-        API tokens
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        For scripts and other apps: send the token as <code>Authorization: Bearer …</code> to <code>/api/v1</code>. Its changes show under its name in the activity.
-      </Typography>
+    <SettingsSection
+      id="tokens"
+      title="API tokens"
+      icon={<TokensIcon />}
+      description={
+        <>
+          For scripts and other apps: send the token as <code>Authorization: Bearer …</code> to <code>/api/v1</code>. Its changes show under its name in the activity.
+        </>
+      }
+    >
       <NewTokenForm onCreated={(token) => (setCopied(false), setCreated(token))} />
       {list.isPending && <CircularProgress aria-label="Loading tokens" sx={{ mt: 2 }} />}
       {list.isError && <Alert severity="error">Could not load tokens: {list.error.message}</Alert>}
@@ -174,19 +181,22 @@ function Tokens() {
           </Button>
         </DialogActions>
       </Dialog>
-    </section>
+    </SettingsSection>
   );
 }
 
 function Export() {
   return (
-    <section aria-labelledby="export-title">
-      <Typography id="export-title" variant="h6" component="h2" sx={{ mt: 4 }}>
-        Export
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Download everything (projects, sections, labels, filters and tasks) as JSON, or the tasks as a CSV file for a spreadsheet.
-      </Typography>
+    <SettingsSection
+      id="export"
+      title="Export"
+      icon={<ExportIcon />}
+      description={
+        <>
+          Download everything (projects, sections, labels, filters and tasks) as JSON, or the tasks as a CSV file for a spreadsheet.
+        </>
+      }
+    >
       <Stack direction="row" spacing={2}>
         <Button variant="outlined" href="/api/v1/export?format=json" download>
           Export as JSON
@@ -195,9 +205,19 @@ function Export() {
           Export tasks as CSV
         </Button>
       </Stack>
-    </section>
+    </SettingsSection>
   );
 }
+
+/** The cards of the page, in their order. */
+const SUBJECTS = [
+  { id: "notifications", title: "Notifications" },
+  { id: "vacation", title: "Vacation" },
+  { id: "agendas", title: "Appointments" },
+  { id: "feeds", title: "iCal feeds" },
+  { id: "tokens", title: "API tokens" },
+  { id: "export", title: "Export" },
+];
 
 /** Account settings: notifications, vacation, appointments, iCal feeds, API tokens (API-02) and export (API-07). */
 export function SettingsPage() {
@@ -206,12 +226,23 @@ export function SettingsPage() {
       <Typography variant="h5" component="h1" sx={{ fontWeight: 600 }}>
         Settings
       </Typography>
-      <Notifications />
-      <VacationSettings />
-      <AgendaSettings />
-      <FeedSettings />
-      <Tokens />
-      <Export />
+      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 4, mt: 3 }}>
+        <List component="nav" aria-label="Settings" dense sx={{ display: { xs: "none", lg: "block" }, position: "sticky", top: 88, width: 180, flexShrink: 0, py: 0 }}>
+          {SUBJECTS.map(({ id, title }) => (
+            <ListItemButton key={id} component="a" href={`#${id}`} sx={{ borderRadius: 1 }}>
+              <ListItemText primary={title} />
+            </ListItemButton>
+          ))}
+        </List>
+        <Stack spacing={3} sx={{ flexGrow: 1, minWidth: 0, maxWidth: 760 }}>
+          <Notifications />
+          <VacationSettings />
+          <AgendaSettings />
+          <FeedSettings />
+          <Tokens />
+          <Export />
+        </Stack>
+      </Box>
     </>
   );
 }

@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import false, or_, select
 from sqlalchemy.orm import Session
 
 from praxis import recurrence
@@ -22,13 +22,16 @@ class Entry:
     day: date
     time: time | None
     projected: bool
+    deadline: bool = False
 
 
-def dated_tasks(session: Session, actor: Actor, *, include_completed: bool = False) -> list[Task]:
-    """The user's tasks with a date, open ones unless asked otherwise."""
-    query = select(Task).where(
-        Task.owner_id == actor.user_id, Task.deleted_at.is_(None), Task.due_date.is_not(None)
-    )
+def dated_tasks(
+    session: Session, actor: Actor, *, include_completed: bool = False, deadlines: bool = False
+) -> list[Task]:
+    """The user's tasks with a date, or a deadline too; open ones unless asked otherwise."""
+    has_deadline = Task.deadline_date.is_not(None) if deadlines else false()
+    dated = or_(Task.due_date.is_not(None), has_deadline)
+    query = select(Task).where(Task.owner_id == actor.user_id, Task.deleted_at.is_(None), dated)
     if not include_completed:
         query = query.where(Task.is_completed.is_(False))
     return list(session.scalars(query))
@@ -43,6 +46,22 @@ def unscheduled_tasks(
     zone = views.user_zone(session, actor)
     waiting = [task for task in tasks if task.due_time is None and not task.is_completed]
     return sorted(waiting, key=lambda task: views.smart_key(task, zone))
+
+
+def deadline_entries(
+    entries: Sequence[Entry], tasks: Sequence[Task], first: date, last: date
+) -> list[Entry]:
+    """The deadlines of the open tasks from `first` to `last` (included), except on a day
+    where the task already shows."""
+    taken = {(entry.task_id, entry.day) for entry in entries}
+    return [
+        Entry(task.id, day, None, projected=False, deadline=True)
+        for task in tasks
+        if (day := task.deadline_date) is not None
+        and not task.is_completed
+        and first <= day <= last
+        and (task.id, day) not in taken
+    ]
 
 
 def place(

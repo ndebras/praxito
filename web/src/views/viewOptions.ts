@@ -29,15 +29,15 @@ export type ViewOptions = {
   hidden: string[];
   color: ColorKey;
   span: CalendarSpan;
-  /** The "To plan" panel next to the calendar. */
-  planning: boolean;
+  /** The "To plan" panel next to the calendar; null until chosen: shown, except on phones. */
+  planPanel: boolean | null;
   /** The appointments of the external agenda. */
   appointments: boolean;
   /** The column a table is sorted by; null: the order of the view. */
   tableSort: TableSort | null;
 };
 
-export const DEFAULT_OPTIONS: ViewOptions = { sort: "manual", group: "none", priority: null, label: null, showCompleted: false, layout: "list", board: null, hidden: [], color: "priority", span: "week", planning: false, appointments: true, tableSort: null };
+export const DEFAULT_OPTIONS: ViewOptions = { sort: "manual", group: "none", priority: null, label: null, showCompleted: false, layout: "list", board: null, hidden: [], color: "priority", span: "week", planPanel: null, appointments: true, tableSort: null };
 
 export const SORT_LABELS: Record<SortKey, string> = {
   manual: "Manual",

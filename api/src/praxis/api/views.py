@@ -41,13 +41,18 @@ class CalendarEntry(BaseModel):
     day: date = Field(description="In the user's zone")
     time: time_of_day | None = Field(description="In the user's zone; null for the whole day")
     projected: bool = Field(description="A later date of a recurring task, not its due date")
+    deadline: bool = Field(
+        description="The deadline of the task, on a day it does not show already"
+    )
 
 
 class CalendarOut(BaseModel):
     start: date
     end: date = Field(description="Last day, included")
     tasks: list[TaskOut] = Field(description="The tasks of the entries, once each")
-    entries: list[CalendarEntry] = Field(description="By day, then time, whole days first")
+    entries: list[CalendarEntry] = Field(
+        description="Deadlines, then the rest by day and time, whole days first"
+    )
 
 
 @router.get("/views/inbox")
@@ -158,14 +163,16 @@ def calendar_view(
     """Tasks placed on their day from `start`, in the user's zone (VUE-02).
 
     Open tasks of every project, of one project, or found by a filter query. A recurring
-    task also gives its next dates, marked `projected`. Completed tasks come on request,
+    task also gives its next dates, marked `projected`; an open task its deadline, marked
+    `deadline`. Completed tasks come on request,
     except with a query, which chooses by itself.
     """
     found = _source(db, actor, project_id, query, include_completed)
     if found is None:
-        found = calendar.dated_tasks(db, actor, include_completed=include_completed)
+        found = calendar.dated_tasks(db, actor, include_completed=include_completed, deadlines=True)
     last = date.fromordinal(start.toordinal() + days - 1)
-    entries = calendar.place(db, actor, found, start, last)
+    placed = calendar.place(db, actor, found, start, last)
+    entries = calendar.deadline_entries(placed, found, start, last) + placed
     shown = {entry.task_id for entry in entries}
     return CalendarOut(
         start=start,

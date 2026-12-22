@@ -55,6 +55,7 @@ creates the task (201, same body as `POST /api/v1/tasks`). Both take:
   user's zone.
 - `project_id` and `due_date` (creation only) apply when the sentence names no project
   or no date: the web app sends the open project, or today from the Today view.
+  `due_time` applies when it names neither a date nor a time: the calendar sends the slot clicked.
 
 The preview returns the task fields, the resolved `project_id`, `new_labels` (labels
 that creation would add) and `tokens`: each element found, with `kind`, `start`, `end`
