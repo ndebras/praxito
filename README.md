@@ -56,12 +56,17 @@ tasks, with your consent: plan your day, sort your Inbox, turn an email into tas
 - Your labels are suggested as you type `@`.
 - Paste several lines to create several tasks, or a web address to get a link with the
   title of its page.
+- Share a page from an Android phone to Praxito, or add the one you read on a computer with a
+  bookmark button: quick add opens with its title and its link.
 - Descriptions and comments have a small text editor (bold, links, titles, lists,
   checkboxes) and are kept in Markdown.
 
 **Organize**
-- Inbox, projects, sections, sub-tasks with a progress counter, colored labels, four
-  priorities.
+- Inbox, projects with an emoji and a description, sections, sub-tasks that fold, with a
+  progress counter, colored labels, four priorities.
+- Your favorite projects, filters and labels at the top of the menu.
+- On the phone, swipe a task to complete it or to move it to another project; you choose what
+  each side does.
 - Recurring tasks with a rich grammar (`every other week`, `every last friday`,
   `tous les lundis`), from the due date or from completion (`every! 2 weeks`).
 - Comments on tasks and projects, with attached files.
@@ -184,7 +189,7 @@ procedure is in [docs/ci-cd.md](docs/ci-cd.md); in short, from your own fork:
 
 ## Versions
 
-The current version is 1.5. Praxito is a personal project, in daily use, built for one user
+The current version is 1.6. Praxito is a personal project, in daily use, built for one user
 per installation.
 
 | Version | Content |
@@ -195,6 +200,7 @@ per installation.
 | 1.3 | Calendar, appointments of other agendas, iCal feeds, table view |
 | 1.4 | Productivity, Karma, project insights, vacation mode |
 | 1.5 | Text editor for descriptions and comments, titles of pasted links, project templates, label management, `praxito` command |
+| 1.6 | Pages shared from a phone or a bookmarklet, swipe gestures, folded sub-tasks, favorites, emoji and description of projects, archived sections restored |
 
 ## Contributing
 
@@ -214,8 +220,6 @@ database change comes with an Alembic migration; a REST API change regenerates
 
 These are intentions, not promises: the order and the content may change with use.
 
-- **On the phone every day** (1.6): share a page from the phone to Praxito, a browser
-  extension or bookmarklet to do the same on a computer, and swipe gestures that you choose.
 - **Offline** (1.7): read and add tasks without a network, and find everything in sync when
   it comes back.
 
