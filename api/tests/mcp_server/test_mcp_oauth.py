@@ -52,7 +52,12 @@ def test_full_flow_and_first_tool(mcp: McpClient, session: Session) -> None:
 def test_overview_lists_tasks(mcp: McpClient) -> None:
     created = mcp.http.post(
         "/api/v1/tasks",
-        json={"content": "Pay OVH", "due_date": "2020-01-01", "priority": 2, "labels": ["home"]},
+        json={
+            "content": "Pay electricity bill",
+            "due_date": "2020-01-01",
+            "priority": 2,
+            "labels": ["home"],
+        },
         headers={"X-CSRF-Token": mcp.csrf},
     )
     assert created.status_code == 201, created.text
@@ -61,7 +66,7 @@ def test_overview_lists_tasks(mcp: McpClient) -> None:
     assert task == {
         "id": task["id"],
         "ref": "T-1",
-        "content": "Pay OVH",
+        "content": "Pay electricity bill",
         "project": "Inbox",
         "priority": "p2",
         "due": "2020-01-01",

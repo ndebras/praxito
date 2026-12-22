@@ -238,7 +238,7 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
             multiline
             maxRows={4}
             label="Task"
-            placeholder="Pay the OVH bill every 1st p2 #Home @admin"
+            placeholder="Pay the electricity bill every 1st p2 #Home @admin"
             value={text}
             onChange={(e) => {
               setText(e.target.value);

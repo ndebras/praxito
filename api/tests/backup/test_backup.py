@@ -135,7 +135,7 @@ def settings(tmp_path: Path) -> Settings:
     connection = sqlite3.connect(database)
     connection.execute("PRAGMA journal_mode=WAL")
     connection.execute("CREATE TABLE tasks (title TEXT)")
-    connection.execute("INSERT INTO tasks VALUES ('pay the OVH bill')")
+    connection.execute("INSERT INTO tasks VALUES ('pay the electricity bill')")
     connection.commit()
     connection.close()
     return Settings(environment="prod", database_url=f"sqlite:///{database}")
@@ -160,7 +160,7 @@ def test_backup_uploads_a_compressed_consistent_copy(
     restored = Path(settings.database_url.removeprefix("sqlite:///")).with_name("copy.db")
     restored.write_bytes(gzip.decompress(fake.content[result.uploaded.id]))
     rows = sqlite3.connect(restored).execute("SELECT title FROM tasks").fetchall()
-    assert rows == [("pay the OVH bill",)]
+    assert rows == [("pay the electricity bill",)]
 
 
 def test_folders_are_reused(fake: FakeDrive, drive: DriveClient, settings: Settings) -> None:

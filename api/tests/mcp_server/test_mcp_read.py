@@ -27,7 +27,7 @@ def data(mcp: McpClient) -> dict[str, Any]:
     bill = rest(
         mcp,
         "/api/v1/tasks",
-        content="Pay the OVH bill",
+        content="Pay the electricity bill",
         project_id=home["id"],
         priority=2,
         due_date=(today - timedelta(days=2)).isoformat(),
@@ -93,7 +93,7 @@ def test_tools_are_listed_read_only(mcp: McpClient) -> None:
 def test_find_tasks_criteria(mcp: McpClient, data: dict[str, Any]) -> None:
     every = mcp.call("find_tasks")
     assert titles(every) == [
-        "Pay the OVH bill",
+        "Pay the electricity bill",
         "Call the plumber",
         "Write the report",
         "Find the number",
@@ -102,15 +102,18 @@ def test_find_tasks_criteria(mcp: McpClient, data: dict[str, Any]) -> None:
     assert every["summary"].startswith("5 task(s) found")
     assert titles(mcp.call("find_tasks", text="boiler")) == ["Call the plumber"]
     assert titles(mcp.call("find_tasks", project="maison")) == [
-        "Pay the OVH bill",
+        "Pay the electricity bill",
         "Call the plumber",
         "Find the number",
     ]
     assert titles(mcp.call("find_tasks", project=data["work"]["id"])) == ["Write the report"]
     assert titles(mcp.call("find_tasks", label="Calls")) == ["Call the plumber"]
-    assert titles(mcp.call("find_tasks", priority=2)) == ["Pay the OVH bill"]
-    assert titles(mcp.call("find_tasks", due="today")) == ["Pay the OVH bill", "Call the plumber"]
-    assert titles(mcp.call("find_tasks", due="overdue")) == ["Pay the OVH bill"]
+    assert titles(mcp.call("find_tasks", priority=2)) == ["Pay the electricity bill"]
+    assert titles(mcp.call("find_tasks", due="today")) == [
+        "Pay the electricity bill",
+        "Call the plumber",
+    ]
+    assert titles(mcp.call("find_tasks", due="overdue")) == ["Pay the electricity bill"]
     assert titles(mcp.call("find_tasks", due="upcoming")) == [
         "Call the plumber",
         "Write the report",
@@ -176,17 +179,18 @@ def test_projects_and_labels(mcp: McpClient, data: dict[str, Any]) -> None:
 
 def test_parse_quick_add(mcp: McpClient, data: dict[str, Any]) -> None:
     result = mcp.call(
-        "parse_quick_add", text="payer la facture OVH chaque 1er du mois p2 #Maison @admin @neuf"
+        "parse_quick_add",
+        text="payer la facture d'électricité chaque 1er du mois p2 #Maison @admin @neuf",
     )
     parsed = result["data"]
-    assert parsed["content"] == "payer la facture OVH"
+    assert parsed["content"] == "payer la facture d'électricité"
     assert parsed["priority"] == "p2"
     assert parsed["project"] == "Maison"
     assert parsed["recurrence_rule"] == "FREQ=MONTHLY;BYMONTHDAY=1"
     assert parsed["new_labels"] == ["neuf"]
-    assert result["summary"] == "Understood as 'payer la facture OVH'."
+    assert result["summary"] == 'Understood as "payer la facture d\'électricité".'
     # Nothing is created.
-    assert "payer la facture OVH" not in titles(mcp.call("find_tasks"))
+    assert "payer la facture d'électricité" not in titles(mcp.call("find_tasks"))
 
 
 def test_get_productivity(mcp: McpClient, data: dict[str, Any]) -> None:

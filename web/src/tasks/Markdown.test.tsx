@@ -6,12 +6,12 @@ const html = (text: string, links = true) => render(<Markdown text={text} links=
 
 describe("Markdown", () => {
   it("renders bold, italic, code and links", () => {
-    const out = html("**Pay** the _OVH_ *bill* with `sepa` [here](https://ovh.com) or https://example.org/a.");
+    const out = html("**Pay** the _electricity_ *bill* with `sepa` [here](https://example.com) or https://example.org/a.");
     expect(out).toContain("<strong>Pay</strong>");
-    expect(out).toContain("<em>OVH</em>");
+    expect(out).toContain("<em>electricity</em>");
     expect(out).toContain("<em>bill</em>");
     expect(out).toContain(">sepa</code>");
-    expect(out).toMatch(/<a [^>]*href="https:\/\/ovh.com"[^>]*>here<\/a>/);
+    expect(out).toMatch(/<a [^>]*href="https:\/\/example.com"[^>]*>here<\/a>/);
     expect(out).toMatch(/href="https:\/\/example.org\/a"/);
     expect(out).toMatch(/a<\/a>\.<\/span>$/);
   });

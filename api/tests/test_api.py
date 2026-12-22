@@ -76,7 +76,7 @@ def test_tasks_crud(client: TestClient) -> None:
     task = post(
         client,
         "/api/v1/tasks",
-        content="Pay the OVH bill",
+        content="Pay the electricity bill",
         priority=2,
         due_date="2027-01-01",
         due_time="09:00",
@@ -105,7 +105,7 @@ def test_tasks_crud(client: TestClient) -> None:
 
     assert post(client, f"/api/v1/tasks/{task['id']}/complete")["is_completed"] is True
     assert post(client, f"/api/v1/tasks/{task['id']}/reopen")["is_completed"] is False
-    assert client.get(f"/api/v1/tasks/{task['id']}").json()["content"] == "Pay the OVH bill"
+    assert client.get(f"/api/v1/tasks/{task['id']}").json()["content"] == "Pay the electricity bill"
     assert client.delete(f"/api/v1/tasks/{task['id']}").status_code == 204
     assert client.get(f"/api/v1/tasks/{task['id']}").status_code == 404
 
