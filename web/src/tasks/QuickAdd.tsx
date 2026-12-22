@@ -22,6 +22,7 @@ import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from
 import { useNavigate } from "react-router";
 import { api, unwrap, type QuickAddPreview as Preview, type Task } from "../api/client";
 import { useProjects } from "../app/projects";
+import { beforeLabel } from "../reminders/Reminders";
 import { dayLabel, isoToday, priorityColor, plainTitle } from "./format";
 import { Highlighted, type Span } from "./Highlighted";
 import { isTyping } from "./keys";
@@ -53,6 +54,7 @@ function PreviewChips({ preview, today, defaults }: { preview: Preview; today: s
   }
   if (preview.deadline_date) chips.push({ key: "deadline", label: `Deadline ${dayLabel(preview.deadline_date, today)}` });
   if (preview.duration_minutes) chips.push({ key: "duration", label: `${preview.duration_minutes} min` });
+  for (const minutes of preview.reminders) chips.push({ key: `reminder-${minutes}`, label: `🔔 ${beforeLabel(minutes)}` });
   return (
     <Box aria-label="Preview" role="group" sx={{ mt: 1.5 }}>
       <Typography variant="body2" color="text.secondary">
@@ -206,6 +208,7 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
     navigate(`${page}?task=${added.id}`);
     setAdded(null);
   };
+  const untimed = debounced && preview.data ? preview.data.untimed_reminders : [];
   const unknown = debounced && preview.data ? preview.data.unknown_projects : [];
 
   return (
@@ -244,7 +247,7 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
               if (suggestions.onKeyDown(e)) return;
               if (e.key === "Enter" && !e.shiftKey) submit(e);
             }}
-            helperText="Dates, recurrences, p1–p4, #project, /section and @labels are understood, in English or French. Click a highlight to keep it in the title."
+            helperText="Dates, recurrences, p1–p4, #project, /section, @labels and !30min (a reminder) are understood, in English or French. Click a highlight to keep it in the title."
             slotProps={{ htmlInput: { onSelect: suggestions.track, ...suggestions.aria } }}
             sx={{ mt: 1 }}
           />
@@ -272,6 +275,11 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
               No project “{name}”: “#{name}” stays in the title.
             </Alert>
           ))}
+          {untimed.length > 0 && (
+            <Alert severity="info" sx={{ mt: 1.5 }}>
+              A reminder needs a time, such as 15:00: “{untimed.join(" ")}” stays in the title.
+            </Alert>
+          )}
           {createProject.isError && (
             <Alert severity="error" sx={{ mt: 1.5 }}>
               {createProject.error.message}

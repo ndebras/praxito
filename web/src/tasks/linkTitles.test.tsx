@@ -52,7 +52,7 @@ describe("titles of pasted links", () => {
   it("waits for the title when Enter follows the paste, in quick add", async () => {
     const { calls } = fakeApi({
       ...routes,
-      "POST /api/v1/quick-add/parse": { content: "", labels: [], new_labels: [], unknown_projects: [], tokens: [] },
+      "POST /api/v1/quick-add/parse": { content: "", labels: [], new_labels: [], unknown_projects: [], reminders: [], untimed_reminders: [], tokens: [] },
       "POST /api/v1/quick-add": () => Response.json(task({ id: "N", content: LINK_A, project_id: "INBOX" }), { status: 201 }),
     });
     render(

@@ -173,3 +173,24 @@ def test_create_at_a_moment_of_the_calendar(
     slot = {"due_date": "2027-01-08", "due_time": "10:00", "today": "2027-01-06"}
     task = post(client, "/api/v1/quick-add", 201, text=text, **slot)
     assert (task["content"], task["due_date"], task["due_time"]) == ("Dentist", day, time)
+
+
+def test_reminders_in_the_sentence(client: TestClient) -> None:
+    def add(text: str, **fields: str) -> tuple[str, list[int]]:
+        task = client.post("/api/v1/quick-add", json={"text": text, **fields}).json()
+        found = client.get(f"/api/v1/tasks/{task['id']}/reminders").json()
+        return task["content"], [r["minutes_before"] for r in found]
+
+    assert add("Call Ann tomorrow 15:00 !1h !10min") == ("Call Ann", [60, 10])
+    assert add("Call Ann tomorrow !1h") == ("Call Ann !1h", [])
+    slot = {"due_date": "2027-01-07", "due_time": "09:00"}
+    assert add("Call Ann !1h", **slot) == ("Call Ann", [60])
+    assert add("Call Ann friday !1h", **slot) == ("Call Ann !1h", [])
+
+    def parse(**body: str) -> list[int]:
+        read = client.post("/api/v1/quick-add/parse", json={"text": "Call Ann !1h", **body})
+        result: list[int] = read.json()["reminders"]
+        return result
+
+    assert parse() == []
+    assert parse(due_time="15:00") == [60]

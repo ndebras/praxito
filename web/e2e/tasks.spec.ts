@@ -98,6 +98,34 @@ test("a date added to the title of a task changes its date, however the panel is
   await expect.poll(read).toMatchObject({ content: `${title} demain`, due_date: today, priority: 1 });
 });
 
+test("!1h in a sentence or in a title adds a reminder before the task's time", async ({ page }) => {
+  const headers = { "X-CSRF-Token": await signIn(page) };
+  const title = unique("Dentist").replace(/ (\d+) (\d+)$/, " x$1x$2");
+  await page.goto("/inbox");
+  await page.getByRole("button", { name: "Add task" }).click();
+  const field = page.getByRole("dialog").getByRole("textbox", { name: "Task" });
+  await field.fill(`${title} !1h30`);
+  await expect(page.getByText("“!1h30” stays in the title")).toBeVisible();
+  await field.fill(`${title} !1h30 tomorrow 15:00`);
+  await expect(page.getByText("🔔 90 min before")).toBeVisible();
+  await field.press("Enter");
+  await page.getByRole("button", { name: "Show" }).click();
+
+  const panel = page.getByRole("dialog", { name: "Task details" });
+  const name = panel.getByRole("textbox", { name: "Title" });
+  await expect(name).toHaveValue(title);
+  await expect(panel.getByText("90 min before")).toBeVisible();
+  await name.press("End");
+  await name.pressSequentially(" !2 jours");
+  await expect(panel.getByRole("button", { name: "Keep “!2 jours” in the title (reminder)" })).toBeVisible();
+  await name.press("Tab");
+  await expect(panel.getByText("2 days before")).toBeVisible();
+  await expect(name).toHaveValue(title);
+  const id = new URL(page.url()).searchParams.get("task");
+  const reminders = await (await page.request.get(`/api/v1/tasks/${id}/reminders`, { headers })).json();
+  expect(reminders.map((r: { minutes_before: number }) => r.minutes_before)).toEqual([90, 2880]);
+});
+
 test("quick add creates a missing project, and the task shows on Today", async ({ page }) => {
   await signIn(page);
   const projectName = unique("Maison").replaceAll(" ", "-");

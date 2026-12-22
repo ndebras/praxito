@@ -17,7 +17,8 @@ ago while the server was stopped is skipped, not sent late. None goes off during
 ([web.md](web.md#vacation)), nor once it is over. Reminders of completed or deleted tasks never
 go off; deleting a task for good deletes its reminders.
 
-Where they are set: the task panel in the web app (presets before a timed task, or a
+Where they are set: in a sentence or the title of a task (`!30min`, see
+[quickadd.md](quickadd.md)), the task panel in the web app (presets before a timed task, or a
 moment), `POST /api/v1/tasks/{id}/reminders`, and the MCP tool `add_reminder` (a phrase
 such as "tomorrow 9:00", or minutes before).
 

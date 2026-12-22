@@ -84,7 +84,8 @@ tasks, with your consent: plan your day, sort your Inbox, turn an email into tas
 
 **Get reminded**
 - Reminders by Web Push on desktop, Android and iPhone (installable PWA), or by email.
-- An automatic reminder before every task with a time, 30 minutes by default.
+- An automatic reminder before every task with a time, 30 minutes by default, and more where
+  you want them: `Call Ann tomorrow 15:00 !1h`.
 - Vacation mode: no reminders, streaks kept, and the tasks missed rescheduled on return.
 
 **Follow your progress**

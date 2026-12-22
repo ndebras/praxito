@@ -9,6 +9,7 @@ const COLORS: Record<string, string> = {
   recurrence: "success.main",
   deadline: "error.main",
   duration: "info.main",
+  reminder: "info.main",
   priority: "warning.main",
   project: "primary.main",
   section: "primary.main",

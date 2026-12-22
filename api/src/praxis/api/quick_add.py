@@ -28,13 +28,15 @@ class QuickAddIn(BaseModel):
     )
     due_date: date | None = Field(None, description="Date used when the sentence gives none")
     due_time: time | None = Field(
-        None, description="Time used when the sentence gives neither a date nor a time"
+        None,
+        description="Time used when the sentence gives neither a date nor a time; to parse, the "
+        "time the task has already",
     )
 
 
 class TokenOut(BaseModel):
     kind: str = Field(
-        description="deadline, recurrence, duration, time, date, priority, project, "
+        description="deadline, recurrence, reminder, duration, time, date, priority, project, "
         "section or label"
     )
     start: int
@@ -63,6 +65,10 @@ class QuickAddPreviewOut(BaseModel):
     recurrence_until: date | None
     deadline_date: date | None
     duration_minutes: int | None
+    reminders: list[int] = Field(description="Minutes before the time of the task")
+    untimed_reminders: list[str] = Field(
+        description="Reminders left in the title, as the task has no time"
+    )
     tokens: list[TokenOut]
 
 
@@ -80,6 +86,7 @@ def parse(body: QuickAddIn, actor: CurrentActor, db: Db) -> QuickAddPreviewOut:
         parse_dates=body.parse_dates,
         ignored=body.ignored,
         default_project_id=project_id,
+        timed=body.due_time is not None,
     )
     r = found.result
     return QuickAddPreviewOut(
@@ -100,6 +107,8 @@ def parse(body: QuickAddIn, actor: CurrentActor, db: Db) -> QuickAddPreviewOut:
         recurrence_until=r.recurrence_until,
         deadline_date=r.deadline_date,
         duration_minutes=r.duration_minutes,
+        reminders=r.reminders,
+        untimed_reminders=r.untimed_reminders,
         tokens=[TokenOut(**vars(token)) for token in r.tokens],
     )
 

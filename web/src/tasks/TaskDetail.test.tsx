@@ -103,7 +103,7 @@ describe("task details", () => {
 
   it("reads what is added to the title as quick add does, and nothing else in it", async () => {
     const sentences: { text: string; ignored: [number, number][] }[] = [];
-    const none = { priority: null, project_id: null, section_id: null, labels: [], new_labels: [], unknown_projects: [], recurrence_text: null, recurrence_rule: null, due_date: null, due_time: null, deadline_date: null, duration_minutes: null };
+    const none = { priority: null, project_id: null, section_id: null, labels: [], new_labels: [], unknown_projects: [], reminders: [], untimed_reminders: [], recurrence_text: null, recurrence_rule: null, due_date: null, due_time: null, deadline_date: null, duration_minutes: null };
     const { patches } = setup(
       { content: "Read Monday news", due_time: "09:00:00", due_date: "2026-12-20" },
       {
@@ -162,7 +162,7 @@ describe("task details", () => {
         "POST /api/v1/quick-add/parse": async (request: Request) => {
           const { text } = await request.json();
           return text === "tous les lundis"
-            ? { content: "", recurrence_text: "tous les lundis", recurrence_rule: "FREQ=WEEKLY;BYDAY=MO", recurrence_from_completion: false, recurrence_until: null, due_date: "2026-12-28" }
+            ? { content: "", recurrence_text: "tous les lundis", recurrence_rule: "FREQ=WEEKLY;BYDAY=MO", recurrence_from_completion: false, recurrence_until: null, due_date: "2026-12-28", reminders: [] }
             : { recurrence_rule: null };
         },
       },

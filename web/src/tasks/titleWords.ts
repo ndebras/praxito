@@ -2,7 +2,8 @@ import { api, unwrap, type QuickAddPreview, type Task } from "../api/client";
 import type { Span } from "./Highlighted";
 
 export type TitleChange = Partial<Omit<Task, "labels">> & { labels?: string[] };
-export type TitleReading = { tokens: QuickAddPreview["tokens"]; change: TitleChange };
+/** `reminders`: to add, in minutes before the task's time; `untimed`: those that lack one. */
+export type TitleReading = { tokens: QuickAddPreview["tokens"]; change: TitleChange; reminders: number[]; untimed: string[] };
 
 /** The part of `after` that was typed, as [start, end), in characters as the API counts them. */
 export function typedPart(before: string, after: string): Span {
@@ -16,7 +17,7 @@ export function typedPart(before: string, after: string): Span {
 }
 
 const parse = (task: Task, text: string, ignored: Span[]) =>
-  unwrap(api.POST("/api/v1/quick-add/parse", { body: { text, parse_dates: true, ignored, project_id: task.project_id } }));
+  unwrap(api.POST("/api/v1/quick-add/parse", { body: { text, parse_dates: true, ignored, project_id: task.project_id, due_time: task.due_time } }));
 
 /** What the elements found in the title change in the task; the others keep their value. */
 function changeOf(task: Task, found: QuickAddPreview): TitleChange {
@@ -41,6 +42,9 @@ function changeOf(task: Task, found: QuickAddPreview): TitleChange {
   return change;
 }
 
+/** The title and nothing else. */
+export const asTyped = (title: string): TitleReading => ({ tokens: [], change: { content: title }, reminders: [], untimed: [] });
+
 /**
  * Reads a changed title as quick add does: "Buy milk" become "Buy milk tomorrow" is due
  * tomorrow. Only what was just typed counts: a word that was already in the title stays
@@ -58,8 +62,8 @@ export async function readTitle(task: Task, title: string, kept: Span[] = []): P
       continue;
     }
     // Nothing but a date is still a title.
-    if (found.tokens.length === 0 || !found.content) break;
-    return { tokens: found.tokens, change: changeOf(task, found) };
+    if (found.tokens.length === 0 || !found.content) return { ...asTyped(title), untimed: found.untimed_reminders };
+    return { tokens: found.tokens, change: changeOf(task, found), reminders: found.reminders, untimed: found.untimed_reminders };
   }
-  return { tokens: [], change: { content: title } };
+  return asTyped(title);
 }

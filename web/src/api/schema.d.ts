@@ -2344,7 +2344,7 @@ export interface components {
             due_date?: string | null;
             /**
              * Due Time
-             * @description Time used when the sentence gives neither a date nor a time
+             * @description Time used when the sentence gives neither a date nor a time; to parse, the time the task has already
              */
             due_time?: string | null;
         };
@@ -2412,6 +2412,16 @@ export interface components {
             deadline_date: string | null;
             /** Duration Minutes */
             duration_minutes: number | null;
+            /**
+             * Reminders
+             * @description Minutes before the time of the task
+             */
+            reminders: number[];
+            /**
+             * Untimed Reminders
+             * @description Reminders left in the title, as the task has no time
+             */
+            untimed_reminders: string[];
             /** Tokens */
             tokens: components["schemas"]["TokenOut"][];
         };
@@ -3029,7 +3039,7 @@ export interface components {
         TokenOut: {
             /**
              * Kind
-             * @description deadline, recurrence, duration, time, date, priority, project, section or label
+             * @description deadline, recurrence, reminder, duration, time, date, priority, project, section or label
              */
             kind: string;
             /** Start */

@@ -1,4 +1,4 @@
-import { Box, TextField } from "@mui/material";
+import { Box, TextField, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { Task } from "../api/client";
@@ -103,6 +103,11 @@ export function TitleField({ task, onSave }: { task: Task; onSave: (title: strin
         <Box onMouseDown={(e) => e.preventDefault()}>
           <Highlighted text={title} tokens={tokens} ignored={kept} onToggle={toggle} />
         </Box>
+      )}
+      {changed && !!reading.data?.untimed.length && (
+        <Typography variant="caption" color="text.secondary" component="p" role="status">
+          A reminder needs a task with a time: “{reading.data.untimed.join(" ")}” stays in the title.
+        </Typography>
       )}
     </Box>
   );

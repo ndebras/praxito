@@ -12,7 +12,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from praxis.domain import labels, projects, sections, tasks, views
+from praxis.domain import labels, projects, reminders, sections, tasks, views
 from praxis.domain.actor import Actor
 from praxis.domain.errors import InvalidError
 from praxis.models import Project, Section, Task
@@ -48,11 +48,13 @@ def preview(
     parse_dates: bool = True,
     ignored: list[tuple[int, int]] | None = None,
     default_project_id: str | None = None,
+    timed: bool = False,
 ) -> Preview:
     """Parses `text` for this user; nothing is written.
 
     `/Section` is read among the sections of the project the sentence names, or else
-    of `default_project_id` (the Inbox when absent).
+    of `default_project_id` (the Inbox when absent). `timed`: the task has a time even if
+    the sentence gives none, so a reminder before it makes sense.
     """
     day = today or views.today(session, actor)
     known = {p.name: p for p in projects.list_projects(session, actor) if not p.is_inbox}
@@ -65,6 +67,7 @@ def preview(
             sections=section_names,
             parse_dates=parse_dates,
             ignored=ignored,
+            timed=timed,
         )
 
     result = run([])
@@ -104,15 +107,22 @@ def create_task(
     """
     if default_section_id is not None:
         default_project_id = sections.get_section(session, actor, default_section_id).project_id
-    found = preview(
-        session,
-        actor,
-        text,
-        today=today,
-        parse_dates=parse_dates,
-        ignored=ignored,
-        default_project_id=default_project_id,
-    )
+
+    def read(timed: bool) -> Preview:
+        return preview(
+            session,
+            actor,
+            text,
+            today=today,
+            parse_dates=parse_dates,
+            ignored=ignored,
+            default_project_id=default_project_id,
+            timed=timed,
+        )
+
+    found = read(timed=default_due_time is not None)
+    if found.result.reminders and any(t.kind == "date" for t in found.result.tokens):
+        found = read(timed=False)  # a day without a time drops the default time
     r = found.result
     section_id = found.section.id if found.section else None
     if found.project is None and section_id is None:
@@ -137,9 +147,12 @@ def create_task(
         "duration_minutes": r.duration_minutes,
         "labels": r.labels,
     }
-    return tasks.create_task(
+    task = tasks.create_task(
         session, actor, r.content, **{k: v for k, v in fields.items() if v is not None}
     )
+    for minutes in r.reminders[: reminders.MAX_PER_TASK]:
+        reminders.add_reminder(session, actor, task.id, minutes_before=minutes)
+    return task
 
 
 MAX_LINES = 200
@@ -202,7 +215,7 @@ def parse_due(session: Session, actor: Actor, phrase: str) -> dict[str, Any]:
     if not phrase.strip():
         return dict.fromkeys(DUE_FIELDS)
     r = parse(phrase, today=views.today(session, actor), projects=[], sections=[])
-    if r.content or r.due_date is None:
+    if r.content or r.due_date is None or r.reminders:
         raise InvalidError(
             f"not understood as a date: {phrase!r}",
             field="due",
