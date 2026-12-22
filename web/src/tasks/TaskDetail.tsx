@@ -30,7 +30,7 @@ import { MarkdownEditor } from "../markdown/MarkdownEditor";
 import { useLinkTitles } from "./linkTitles";
 import { useTaskActions } from "./TaskActions";
 import { withDescendants } from "./projection";
-import { fetchProjectTasks, taskKeys, taskTree } from "./useTasks";
+import { fetchProjectTasks, refreshTasksAndLabels, taskKeys, taskTree } from "./useTasks";
 
 type TaskPatch = Partial<Omit<Task, "labels">> & { labels?: string[] };
 
@@ -270,8 +270,7 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
       unwrap(api.PATCH("/api/v1/tasks/{task_id}", { params: { path: { task_id: task.id } }, body: patch as never })),
     onSuccess: (saved) => {
       client.setQueryData(taskKeys.detail(task.id), saved);
-      void client.invalidateQueries({ queryKey: taskKeys.all });
-      void client.invalidateQueries({ queryKey: ["labels"] });
+      void refreshTasksAndLabels(client);
     },
   });
   const save = (patch: TaskPatch) =>

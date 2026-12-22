@@ -2,7 +2,7 @@ import { Typography } from "@mui/material";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, unwrap, type Task } from "../api/client";
 import { SortableTaskList } from "../tasks/SortableTaskList";
-import { taskKeys, taskTree } from "../tasks/useTasks";
+import { refreshTasksAndLabels, taskTree } from "../tasks/useTasks";
 import { InlineAdd, SectionHeader } from "./SectionHeader";
 import { useSectionChange, useSections } from "./sections";
 
@@ -29,7 +29,7 @@ export function ProjectTasks({
   const loose = tasks.filter((t) => !t.section_id || !sections.some((s) => s.id === t.section_id));
   const addTo = (sectionId: string) => async (text: string) => {
     await unwrap(api.POST("/api/v1/quick-add", { body: { text, section_id: sectionId, parse_dates: true } }));
-    await client.invalidateQueries({ queryKey: taskKeys.all });
+    await refreshTasksAndLabels(client);
   };
 
   return (

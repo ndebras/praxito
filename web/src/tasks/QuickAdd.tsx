@@ -28,6 +28,7 @@ import { isTyping } from "./keys";
 import { replaceUrl, useLinkTitles } from "./linkTitles";
 import { Markdown } from "./Markdown";
 import { pasteLines, type PastedLine } from "./pasteLines";
+import { refreshTasksAndLabels } from "./useTasks";
 
 const DEBOUNCE_MS = 200;
 
@@ -118,7 +119,7 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
     onSuccess: (task) => {
       setAdded(task);
       reset();
-      void client.invalidateQueries({ queryKey: ["tasks"] });
+      void refreshTasksAndLabels(client);
     },
   });
   const createMany = useMutation({
@@ -133,7 +134,7 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
       setAddedCount(tasks.length);
       setPasted(null);
       reset();
-      void client.invalidateQueries({ queryKey: ["tasks"] });
+      void refreshTasksAndLabels(client);
     },
   });
   const [addedCount, setAddedCount] = useState(1);

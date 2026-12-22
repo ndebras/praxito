@@ -30,7 +30,7 @@ import { projectTree, useProjects } from "../app/projects";
 import { useLabels } from "../filters/filters";
 import { priorityColor, quickDates, shortDay } from "../tasks/format";
 import { useTaskActions } from "../tasks/TaskActions";
-import { taskKeys } from "../tasks/useTasks";
+import { refreshTasksAndLabels } from "../tasks/useTasks";
 import { useSelection } from "./selection";
 
 type Operation = components["schemas"]["TaskOperation"];
@@ -156,7 +156,7 @@ export function BulkBar({ today }: { today: string }) {
       if (undo.length > 0) offerUndo(`${count(ids.size)} ${done}`, () => send(undo));
       stop();
     },
-    onSettled: () => Promise.all([client.invalidateQueries({ queryKey: taskKeys.all }), client.invalidateQueries({ queryKey: ["labels"] })]),
+    onSettled: () => refreshTasksAndLabels(client),
   });
   if (!active) return null;
   const disabled = ids.size === 0 || run.isPending;

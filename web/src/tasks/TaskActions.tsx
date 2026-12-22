@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { api, unwrap, type Task } from "../api/client";
 import type { components } from "../api/schema";
 import { isTyping } from "./keys";
-import { taskKeys, useSetCompleted, useSetDeleted } from "./useTasks";
+import { refreshTasksAndLabels, taskKeys, useSetCompleted, useSetDeleted } from "./useTasks";
 
 /** How long the Undo button stays on screen (ORG-11). */
 export const UNDO_MS = 10_000;
@@ -56,7 +56,7 @@ export function TaskActionsProvider({ children }: { children: ReactNode }) {
   const runUndo = useMutation({
     mutationFn: (action: Undoable) => action.undo(),
     onError: (e) => setError(e.message),
-    onSettled: () => client.invalidateQueries({ queryKey: taskKeys.all }),
+    onSettled: () => refreshTasksAndLabels(client),
   });
   const undo = useCallback(() => {
     const action = lastRef.current;
