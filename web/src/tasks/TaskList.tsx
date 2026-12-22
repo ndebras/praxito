@@ -11,6 +11,8 @@ import { Box, ButtonBase, Checkbox, List, ListItem, Stack, Typography } from "@m
 import type { Project, Task } from "../api/client";
 import { dayLabel, deadlineState, dueLabel, durationLabel, isOverdue, priorityColor, plainTitle } from "./format";
 import { firstLine } from "../markdown/doc";
+import { FoldButton } from "./FoldButton";
+import { parentsOf, unfoldedRows, useFolded } from "./folding";
 import { Markdown } from "./Markdown";
 import { RescheduleButton } from "./Reschedule";
 import { useTaskActions } from "./TaskActions";
@@ -176,13 +178,17 @@ export function TaskRowContent({ task, today, project, nested }: { task: Task; t
 export function TaskList({ tasks, today, projects, label }: Props) {
   // Lists in date or query order (Today, Upcoming, filters) put sub-tasks under their
   // parent when both are shown; the order of the rest is kept.
-  const rows: TaskNode[] = tasks.some((t) => "depth" in t) ? (tasks as TaskNode[]) : taskTree(tasks);
+  const all: TaskNode[] = tasks.some((t) => "depth" in t) ? (tasks as TaskNode[]) : taskTree(tasks);
+  const folded = useFolded();
+  const parents = parentsOf(all);
+  const rows = unfoldedRows(all, folded);
   return (
     <List aria-label={label} disablePadding>
       {rows.map((task) => {
         const depth = task.depth ?? 0;
         return (
           <ListItem key={task.id} divider alignItems="flex-start" sx={{ pl: depth * 4, pr: 0, py: 0.5, ...ROW_ACTIONS }}>
+            {parents.size > 0 && <FoldButton task={task} parent={parents.has(task.id)} folded={folded.has(task.id)} />}
             <TaskRowContent task={task} today={today} project={projects?.get(task.project_id)} nested={depth > 0} />
           </ListItem>
         );

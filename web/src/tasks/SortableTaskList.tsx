@@ -17,6 +17,8 @@ import { Alert, Box, List, ListItem } from "@mui/material";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../api/client";
+import { FoldButton } from "./FoldButton";
+import { parentsOf, setFolded, unfoldedRows, useFolded } from "./folding";
 import { INDENT_PX, project, withDescendants, type Projection } from "./projection";
 import { useSelection } from "../selection/selection";
 import { useTaskActions } from "./TaskActions";
@@ -33,7 +35,16 @@ type Props = {
   sectionId?: string | null;
 };
 
-function SortableRow({ task, today, depth, dragging }: { task: TaskNode; today: string; depth: number; dragging: boolean }) {
+type RowProps = {
+  task: TaskNode;
+  today: string;
+  depth: number;
+  dragging: boolean;
+  /** Folds the sub-tasks; null when no task of the list has any. */
+  fold: { parent: boolean; folded: boolean } | null;
+};
+
+function SortableRow({ task, today, depth, dragging, fold }: RowProps) {
   const selecting = useSelection().active;
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition } = useSortable({ id: task.id, disabled: selecting });
   return (
@@ -68,6 +79,7 @@ function SortableRow({ task, today, depth, dragging }: { task: TaskNode; today: 
         <DragIndicatorIcon fontSize="small" />
       </Box>
       )}
+      {fold && <FoldButton task={task} {...fold} />}
       <TaskRowContent task={task} today={today} nested={task.parent_id !== null} />
     </ListItem>
   );
@@ -104,8 +116,13 @@ export function SortableTaskList({ tasks, today, label, projectId, sectionId = n
   // While dragging, the task's sub-tasks are hidden: they move with it.
   const hidden = activeId ? withDescendants(tasks, activeId) : new Set<string>();
   hidden.delete(activeId ?? "");
-  const items = tasks.filter((t) => !hidden.has(t.id));
+  const folded = useFolded();
+  const parents = parentsOf(tasks);
+  const items = unfoldedRows(tasks, folded).filter((t) => !hidden.has(t.id));
   const projection = activeId && overId ? project(items, activeId, overId, offsetX) : null;
+  // Dropped in a folded task: after the sub-tasks that are not shown.
+  const intoFolded = projection?.parentId && folded.has(projection.parentId) && parents.has(projection.parentId) ? projection.parentId : null;
+  if (projection && intoFolded) projection.index = tasks.filter((t) => t.parent_id === intoFolded && t.id !== activeId).length;
 
   const reset = () => {
     setActiveId(null);
@@ -125,6 +142,7 @@ export function SortableTaskList({ tasks, today, label, projectId, sectionId = n
     if (task && projection && (projection.parentId !== task.parent_id || overId !== task.id || projection.depth !== task.depth)) {
       const siblings = tasks.filter((t) => t.parent_id === task.parent_id);
       const back: Projection = { parentId: task.parent_id, index: siblings.indexOf(task), depth: task.depth };
+      if (intoFolded) setFolded(intoFolded, false);
       move.mutate({ id: task.id, to: projection }, { onSuccess: () => offerUndo("Task moved", () => moveTo(task.id, back)) });
     }
     reset();
@@ -154,6 +172,7 @@ export function SortableTaskList({ tasks, today, label, projectId, sectionId = n
                 task={task}
                 today={today}
                 dragging={task.id === activeId}
+                fold={parents.size > 0 ? { parent: parents.has(task.id), folded: folded.has(task.id) } : null}
                 depth={task.id === activeId && projection ? projection.depth : task.depth}
               />
             ))}
