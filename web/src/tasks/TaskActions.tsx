@@ -12,9 +12,9 @@ export const UNDO_MS = 10_000;
 type Undoable = { message: string; undo: () => Promise<unknown> };
 
 type TaskActions = {
-  /** Both resolve once the task lists are up to date, even on an error (shown). */
-  complete: (task: Task) => Promise<void>;
-  reopen: (task: Task) => Promise<void>;
+  /** Both resolve once the task lists are up to date, even on an error (shown); true when it is done. */
+  complete: (task: Task) => Promise<boolean>;
+  reopen: (task: Task) => Promise<boolean>;
   /** Moves a recurring task to its next date and reopens its done sub-tasks (PLA-02). */
   completeAndReset: (task: Task) => Promise<void>;
   /** Moves the task to the trash, with Undo. */
@@ -83,7 +83,8 @@ export function TaskActionsProvider({ children }: { children: ReactNode }) {
     try {
       await setCompleted.mutateAsync({ task, completed: true });
     } catch (e) {
-      return setError(e instanceof Error ? e.message : String(e));
+      setError(e instanceof Error ? e.message : String(e));
+      return false;
     }
     if (task.recurrence_rule) {
       // A recurring task moved to its next date: undo puts the date back.
@@ -98,6 +99,7 @@ export function TaskActionsProvider({ children }: { children: ReactNode }) {
     } else {
       offerUndo("Task completed", () => setCompleted.mutateAsync({ task, completed: false }));
     }
+    return true;
   };
   const change = async (operations: components["schemas"]["TaskOperation"][]) => {
     try {
@@ -118,9 +120,11 @@ export function TaskActionsProvider({ children }: { children: ReactNode }) {
     try {
       await setCompleted.mutateAsync({ task, completed: false });
     } catch (e) {
-      return setError(e instanceof Error ? e.message : String(e));
+      setError(e instanceof Error ? e.message : String(e));
+      return false;
     }
     offerUndo("Task reopened", () => setCompleted.mutateAsync({ task, completed: true }));
+    return true;
   };
   const remove = (task: Task, onDone?: () => void) =>
     setDeleted.mutate(

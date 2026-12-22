@@ -477,6 +477,10 @@ and takes words in English or French, short ones included: "3 days", "2 semaines
 "1er du mois" (`src/tasks/repeat.ts` completes them, `POST /api/v1/quick-add/parse` reads them); a task without a date takes the first occurrence.
 Clearing the date also clears the time and the recurrence.
 
+**Complete**, at the top of the panel, waits for the field being edited to be saved, completes the
+task (a recurring one moves to its next date) and closes the panel, with Undo. On a completed task
+the button is **Reopen**.
+
 Date and time use the browser's native pickers, so their display follows the browser's
 locale (24-hour with a European locale).
 
