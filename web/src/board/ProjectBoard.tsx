@@ -94,14 +94,14 @@ export function ProjectBoard({
       title: "No section",
       canHide: true,
       cards: shown.filter((t) => columnOf(t) === NO_SECTION),
-      footer: <InlineAdd label="Add task" placeholder="New task without a section" onSubmit={addTo(null)} />,
+      footer: <InlineAdd suggestLabels label="Add task" placeholder="New task without a section" onSubmit={addTo(null)} />,
     },
     ...sections.map((section, index) => ({
       id: section.id,
       title: section.name,
       header: <SectionHeader section={section} index={index} count={sections.length} column onHide={() => hidden.onChange([...hidden.ids, section.id])} />,
       cards: shown.filter((t) => t.section_id === section.id),
-      footer: <InlineAdd label="Add task" placeholder={`New task in ${section.name}`} onSubmit={addTo(section.id)} />,
+      footer: <InlineAdd suggestLabels label="Add task" placeholder={`New task in ${section.name}`} onSubmit={addTo(section.id)} />,
     })),
     ...(options.showCompleted ? [{ id: DONE, title: "Completed", cards: done }] : []),
   ];

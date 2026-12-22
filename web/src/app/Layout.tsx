@@ -17,7 +17,6 @@ import TodayIcon from "@mui/icons-material/Today";
 import {
   AppBar,
   Box,
-  Button,
   Divider,
   Drawer,
   IconButton,
@@ -47,7 +46,6 @@ import { SelectionProvider, useSelection } from "../selection/selection";
 import { TemplatesDialog } from "../templates/TemplatesDialog";
 import { TaskDetail } from "../tasks/TaskDetail";
 import { projectTree, useProjects } from "./projects";
-import { signOut } from "./session";
 import { Shortcuts } from "./Shortcuts";
 
 const DRAWER_WIDTH = 264;
@@ -261,11 +259,6 @@ export function Layout({ me }: { me: Me }) {
       ? { dueDate: isoToday(me.timezone) }
       : {};
 
-  const onSignOut = async () => {
-    await signOut(me.csrf_token);
-    window.location.assign("/");
-  };
-
   return (
     <Box sx={{ display: "flex", minHeight: "100dvh" }}>
       <AppBar position="fixed" color="default" elevation={0} sx={{ zIndex: (t) => t.zIndex.drawer + 1, borderBottom: 1, borderColor: "divider" }}>
@@ -284,9 +277,6 @@ export function Layout({ me }: { me: Me }) {
             Praxito ToDo List
           </Typography>
           <QuickAdd timezone={me.timezone} compact={!wide} defaults={defaults} />
-          <Button color="inherit" onClick={onSignOut} title={`Signed in as ${me.github_login}`}>
-            Sign out
-          </Button>
         </Toolbar>
       </AppBar>
       <Drawer

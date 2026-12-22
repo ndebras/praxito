@@ -48,9 +48,16 @@ def check_size(settings: Settings, size: int) -> None:
 
 
 def store(
-    session: Session, actor: Actor, settings: Settings, name: str, mime_type: str, data: bytes
+    session: Session,
+    actor: Actor,
+    settings: Settings,
+    name: str,
+    mime_type: str,
+    data: bytes,
+    *,
+    attachment_id: str | None = None,
 ) -> Attachment:
-    """Keeps a file, on no comment yet."""
+    """Keeps a file, on no comment yet; its id may be chosen beforehand."""
     if not data:
         raise InvalidError("the file is empty", field="file", expected="a file with some content")
     check_size(settings, len(data))
@@ -58,7 +65,7 @@ def store(
     if len(mime_type) > 100 or not MIME_TYPE.fullmatch(mime_type):
         mime_type = "application/octet-stream"
     attachment = Attachment(
-        id=new_id(),
+        id=attachment_id or new_id(),
         owner_id=actor.user_id,
         name=_clean_name(name),
         mime_type=mime_type,

@@ -82,7 +82,13 @@ describe("App", () => {
       "POST /auth/logout": { signed_out: true },
     });
     renderAt("/today");
-    await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    await screen.findByRole("heading", { name: "Today" });
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+    await userEvent.click(screen.getByRole("link", { name: "Settings" }));
+    const account = await screen.findByRole("region", { name: "Account" });
+    expect(account).toHaveTextContent("Signed in with GitHub as octocat.");
+    expect(screen.getByText(/^Praxito \d+\.\d+\.\d+$/)).toBeVisible();
+    await userEvent.click(within(account).getByRole("button", { name: "Sign out" }));
     await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/"));
     const logout = calls.find((c) => c.url.endsWith("/auth/logout"));
     expect(logout?.headers.get("X-CSRF-Token")).toBe("csrf-1");
