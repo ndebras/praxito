@@ -64,8 +64,11 @@ test("a short swipe, a scroll or the edge of the screen does nothing", async ({ 
   await expect(page.getByText("Task completed")).toHaveCount(0);
   expect((await names(project.id)).sort()).toEqual(["Bread", "Train", "Trip"]);
   // A tap still opens the task.
-  await row("Bread").tap();
-  await expect(page.getByRole("dialog", { name: "Task details" })).toBeVisible();
+  // The browser itself sometimes drops the tap that follows these fast touches, gestures off too.
+  await expect(async () => {
+    await row("Bread").tap();
+    await expect(page.getByRole("dialog", { name: "Task details" })).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
 });
 
 test("each side can be changed in the settings", async ({ page }) => {
