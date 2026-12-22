@@ -68,6 +68,38 @@ describe("task details", () => {
     await vi.waitFor(() => expect(sent).toEqual([[{ task_id: "T1", action: "complete_and_reset" }], undo]));
   });
 
+  it("completes from the panel, once the title being typed is saved", async () => {
+    let completed = false;
+    const order: string[] = [];
+    const { patches } = setup({}, {
+      "POST /api/v1/tasks/T1/complete": () => (order.push(`complete after ${patches.length} save`), (completed = true), task({ id: "T1", is_completed: true })),
+    });
+    renderAt("/inbox?task=T1");
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), " today");
+    await userEvent.click(screen.getByRole("button", { name: "Complete" }));
+    await vi.waitFor(() => expect(completed).toBe(true));
+    expect(order).toEqual(["complete after 1 save"]);
+    expect(await screen.findByText("Task completed")).toBeVisible();
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("stays open when the task cannot be completed", async () => {
+    setup({}, { "POST /api/v1/tasks/T1/complete": () => Response.json({ error: { message: "Server is busy" } }, { status: 503 }) });
+    renderAt("/inbox?task=T1");
+    await userEvent.click(await screen.findByRole("button", { name: "Complete" }));
+    expect(await screen.findByText(/Server is busy/)).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Task details" })).toBeVisible();
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: "Complete" })).toBeEnabled());
+  });
+
+  it("reopens a completed task", async () => {
+    let reopened = false;
+    setup({ is_completed: true }, { "POST /api/v1/tasks/T1/reopen": () => ((reopened = true), task({ id: "T1" })) });
+    renderAt("/inbox?task=T1");
+    await userEvent.click(await screen.findByRole("button", { name: "Reopen" }));
+    await vi.waitFor(() => expect(reopened).toBe(true));
+  });
+
   it("opens from the list and closes", async () => {
     setup();
     renderAt("/inbox");

@@ -165,3 +165,29 @@ test("a reminder is set to the minute, then postponed", async ({ page }) => {
   await expect(area.getByRole("button", { name: /^Postpone: .*09:45$/ })).toBeVisible();
   await page.request.delete(`/api/v1/tasks/${id}`, { headers });
 });
+
+test("completes a task from its panel, with the title just typed, and undoes it", async ({ page }) => {
+  const headers = { "X-CSRF-Token": await signIn(page) };
+  const title = unique("E2E panel");
+  const task = await (await page.request.post("/api/v1/tasks", { data: { content: title }, headers })).json();
+  const saved = async () => {
+    const { content, is_completed } = await (await page.request.get(`/api/v1/tasks/${task.id}`)).json();
+    return [content, is_completed];
+  };
+  await page.goto(`/inbox?task=${task.id}`);
+  const panel = page.getByRole("dialog", { name: "Task details" });
+  await panel.getByRole("textbox", { name: "Title" }).fill(`${title} edited`);
+  await panel.getByRole("button", { name: "Complete", exact: true }).click();
+  await expect(panel).toBeHidden();
+  await expect(page.getByText("Task completed")).toBeVisible();
+  expect(await saved()).toEqual([`${title} edited`, true]);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("list", { name: "Inbox tasks" }).getByText(`${title} edited`)).toBeVisible();
+
+  // Opened again once completed, it can be reopened.
+  await page.request.post(`/api/v1/tasks/${task.id}/complete`, { headers });
+  await page.goto(`/inbox?task=${task.id}`);
+  await panel.getByRole("button", { name: "Reopen" }).click();
+  await expect(panel.getByRole("button", { name: "Complete", exact: true })).toBeVisible();
+  expect(await saved()).toEqual([`${title} edited`, false]);
+});

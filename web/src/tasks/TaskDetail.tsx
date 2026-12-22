@@ -1,3 +1,4 @@
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import CloseIcon from "@mui/icons-material/Close";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import {
@@ -15,6 +16,7 @@ import {
   Typography,
   useMediaQuery,
 } from "@mui/material";
+import ReplayIcon from "@mui/icons-material/Replay";
 import { useTheme } from "@mui/material/styles";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
@@ -272,7 +274,7 @@ async function addReminders(taskId: string, minutes: number[]): Promise<string[]
 
 function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
   const client = useQueryClient();
-  const { remove, offerUndo, completeAndReset } = useTaskActions();
+  const { remove, offerUndo, complete, reopen, completeAndReset } = useTaskActions();
   const [resetting, setResetting] = useState(false);
   const reset = async () => {
     setResetting(true);
@@ -303,11 +305,31 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
       offerUndo("Task updated", undo);
     },
   });
-  const save = (patch: TaskPatch) => update.mutate({ before: task, patch });
+  // A field saves when it loses the focus, as when the button that completes the task is pressed.
+  const saving = useRef<Promise<boolean>>(Promise.resolve(true));
+  const send = (patch: Parameters<typeof update.mutate>[0]["patch"]) => {
+    const sent = update.mutateAsync({ before: task, patch });
+    saving.current = sent.then(
+      () => true,
+      () => false,
+    );
+    return sent;
+  };
+  const save = (patch: TaskPatch) => void send(patch).catch(() => undefined); // shown below the title bar
+  const [finishing, setFinishing] = useState(false);
+  const finish = async () => {
+    setFinishing(true);
+    if (await saving.current) {
+      const latest = client.getQueryData<Task>(taskKeys.detail(task.id)) ?? task;
+      if (latest.is_completed) await reopen(latest);
+      else if (await complete(latest)) onClose();
+    }
+    setFinishing(false);
+  };
   const saveTitle = async (title: string, kept: Span[]) => {
     // Unread (no answer), the title is saved as it is typed.
     const patch = () => readTitle(task, title, kept).catch(() => asTyped(title));
-    return (await update.mutateAsync({ before: task, patch })).saved;
+    return (await send(patch)).saved;
   };
   const tree = projectTree(projects.data ?? []);
   const inbox = projects.data?.find((p) => p.is_inbox);
@@ -321,6 +343,17 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
         <CopyRef value={task.ref} />
         <Box sx={{ flexGrow: 1 }} />
         {update.isPending && <CircularProgress size={18} aria-label="Saving" sx={{ mr: 1 }} />}
+        <Button
+          size="small"
+          variant="outlined"
+          color={task.is_completed ? "inherit" : "success"}
+          startIcon={task.is_completed ? <ReplayIcon /> : <CheckCircleOutlineIcon />}
+          disabled={finishing}
+          onClick={() => void finish()}
+          sx={{ mr: 1 }}
+        >
+          {task.is_completed ? "Reopen" : "Complete"}
+        </Button>
         <IconButton aria-label="Delete task" onClick={() => remove(task, onClose)}>
           <DeleteOutlineIcon />
         </IconButton>
