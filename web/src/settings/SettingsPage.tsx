@@ -36,6 +36,7 @@ import { FeedSettings } from "./FeedSettings";
 import { VacationSettings } from "../vacation/VacationSettings";
 import { Notifications } from "./Notifications";
 import { SettingsSection } from "./SettingsSection";
+import { ShareSettings } from "./ShareSettings";
 
 type Token = components["schemas"]["ApiTokenOut"];
 type NewToken = components["schemas"]["NewApiTokenOut"];
@@ -241,6 +242,7 @@ const SUBJECTS = [
   { id: "vacation", title: "Vacation" },
   { id: "agendas", title: "Appointments" },
   { id: "feeds", title: "iCal feeds" },
+  { id: "share", title: "Add from a web page" },
   { id: "tokens", title: "API tokens" },
   { id: "export", title: "Export" },
   { id: "account", title: "Account" },
@@ -266,6 +268,7 @@ export function SettingsPage() {
           <VacationSettings />
           <AgendaSettings />
           <FeedSettings />
+          <ShareSettings />
           <Tokens />
           <Export />
           <AccountSettings />

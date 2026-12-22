@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 import httpx
 import pytest
@@ -163,3 +163,13 @@ def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert Settings().vapid_subject == "mailto:me@example.test"
     monkeypatch.setenv("PRAXIS_ALLOWED_GITHUB_IDS", "[1, 2]")
     assert Settings().allowed_github_ids == [1, 2]
+
+
+def test_a_shared_page_is_kept_unless_too_long(make_client: Callable[..., TestClient]) -> None:
+    client = make_client()
+    shared = "/add?title=News&url=https%3A%2F%2Fexample.org%2Fa"
+    response = sign_in_with_github(client, quote(shared, safe=""))
+    assert response.headers["location"] == shared
+    # Too long for the session cookie, which the browser would drop.
+    response = sign_in_with_github(client, quote("/add?text=" + "a" * 5000, safe=""))
+    assert response.headers["location"] == "/"

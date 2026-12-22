@@ -238,4 +238,17 @@ describe("settings", () => {
     expect(sent).toEqual([{ auto_reminder_minutes: null }, { reminder_email: "never" }]);
     expect(screen.getByRole("button", { name: "Send a test" })).toBeEnabled(); // by email
   });
+
+  it("gives the bookmarklet to drag, and its code to copy", async () => {
+    fakeApi({ "GET /api/v1/me": me });
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    renderAt("/settings");
+    const card = within(await screen.findByRole("region", { name: "Add from a web page" }));
+    const code = card.getByRole("link", { name: "Add to Praxito" }).getAttribute("href");
+    expect(code).toMatch(/^javascript:.*\/add\?/);
+    await userEvent.click(card.getByRole("button", { name: "Copy the code" }));
+    expect(writeText).toHaveBeenCalledWith(code);
+    expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
+  });
 });

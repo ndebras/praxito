@@ -120,9 +120,15 @@ def _callback_url(settings: Settings) -> str:
     return settings.base_url.rstrip("/") + "/auth/callback"
 
 
+# The session is a cookie, which browsers drop above 4 KB: sign-in would then fail.
+NEXT_MAX = 2000
+
+
 def _safe_next(target: str | None) -> str:
     """Only local paths: never redirect to another site after sign-in."""
-    if not target or not target.startswith("/") or target.startswith("//") or "\\" in target:
+    if not target or len(target) > NEXT_MAX:
+        return "/"
+    if not target.startswith("/") or target.startswith("//") or "\\" in target:
         return "/"
     return target
 
