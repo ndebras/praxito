@@ -79,7 +79,7 @@ Protocol.
 | --- | --- |
 | `api/` | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, SQLite, managed with `uv` |
 | `web/` | React 19, Vite, TypeScript, MUI, TanStack Query, served by the API |
-| MCP | Official Python SDK, Streamable HTTP at `/mcp`, or stdio with `praxis-mcp` |
+| MCP | Official Python SDK, Streamable HTTP at `/mcp`, or stdio with `praxito-mcp` |
 | `deploy/` | Release archive, SOPS-encrypted secrets, systemd units, Apache example |
 
 One process serves the web app, the REST API and the MCP server. Sign-in goes through
@@ -119,7 +119,7 @@ procedure is in [docs/ci-cd.md](docs/ci-cd.md); in short:
    ([docs/secrets.md](docs/secrets.md)).
 3. Set `PRAXIS_ALLOWED_GITHUB_IDS` to your GitHub user id.
 4. Deploy a release archive with GitHub Actions (`deploy-dev.yml`, `deploy-prod.yml`) or
-   by hand with `praxis-deploy`.
+   by hand with `praxito-deploy`.
 5. In claude.ai, add a custom connector with the URL `<PRAXIS_BASE_URL>/mcp`.
 
 ## Documentation
@@ -131,7 +131,7 @@ procedure is in [docs/ci-cd.md](docs/ci-cd.md); in short:
 | Database conventions, migrations | [docs/database.md](docs/database.md) |
 | GitHub sign-in, sessions, CSRF | [docs/auth.md](docs/auth.md) |
 | REST API v1 | [docs/api.md](docs/api.md) |
-| Command line (`praxis`) | [docs/cli.md](docs/cli.md) |
+| Command line (`praxito`) | [docs/cli.md](docs/cli.md) |
 | Quick add grammar | [docs/quickadd.md](docs/quickadd.md) |
 | Recurrences | [docs/recurrence.md](docs/recurrence.md) |
 | Filters, saved filters, full-text search | [docs/filters.md](docs/filters.md) |
@@ -155,7 +155,7 @@ user per installation, and new features follow the author's needs.
 | 1.2 | Boards, view bar, bulk actions, comments and attached files, short references, automatic reminders, email choice, supervision |
 | 1.3 | Calendar, appointments of other agendas, iCal feeds, table view |
 | 1.4 | Productivity, Karma, project insights, vacation mode |
-| 1.5 | Text editor for descriptions and comments, titles of pasted links, project templates, `praxis` command |
+| 1.5 | Text editor for descriptions and comments, titles of pasted links, project templates, `praxito` command |
 
 ## Contributing
 

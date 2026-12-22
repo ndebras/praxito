@@ -19,7 +19,7 @@ Code: `api/src/praxis/backup/` (Drive v3 over `httpx`, no Google library). Setti
 `PRAXIS_BACKUP_DRIVE_FOLDER` (default `Praxis backups`), `PRAXIS_BACKUP_RETENTION_DAYS`
 (default 10).
 
-Independently, `praxis-deploy` still copies the database to `/srv/praxis/<env>/backups/`
+Independently, `praxito-deploy` still copies the database to `/srv/praxis/<env>/backups/`
 on the VPS before each migration (kept 30 days): see [ci-cd.md](ci-cd.md).
 
 ## Google access
@@ -53,7 +53,7 @@ the next deploy. Revoke access at <https://myaccount.google.com/connections>.
 systemctl list-timers 'praxis-backup@*'      # next and last runs
 systemctl start praxis-backup@prod            # back up now
 journalctl -u praxis-backup@prod -n 20        # result of the last runs
-praxis-restore prod list                      # backups in Drive, newest first
+praxito-restore prod list                      # backups in Drive, newest first
 ```
 
 A failed backup leaves the unit in the `failed` state (`systemctl --failed`). To be told
@@ -66,11 +66,11 @@ until the next deploy of the environment.
 ## Restoring
 
 ```sh
-praxis-restore prod                                   # the newest backup
-praxis-restore prod praxis-prod-20261221T023012Z.db.gz  # a given one
+praxito-restore prod                                   # the newest backup
+praxito-restore prod praxis-prod-20261221T023012Z.db.gz  # a given one
 ```
 
-`praxis-restore` downloads the backup as `praxis` and checks it, puts back the attached
+`praxito-restore` downloads the backup as `praxis` and checks it, puts back the attached
 files of that backup that are missing on the VPS (a file never changes, so those present are
 left alone), stops `praxis@<env>`,
 keeps the current database in `/srv/praxis/<env>/backups/…-before-restore.db`, puts the
@@ -82,21 +82,27 @@ To look into a backup without restoring it, on any machine: download it from Dri
 `gunzip praxis-prod-….db.gz && sqlite3 praxis-prod-….db`.
 
 To put back only the attached files, without touching the database, run
-`praxis-backup fetch-files praxis-prod-….db.gz` with the environment of the service, as
-`praxis-restore` does.
+`praxito-backup fetch-files praxis-prod-….db.gz` with the environment of the service, as
+`praxito-restore` does.
 
 ## Installing on the VPS
 
 `deploy/vps/bootstrap.sh` installs `praxis-backup@.service`, `praxis-backup@.timer` and
-`/usr/local/sbin/praxis-restore`, and enables the timers of dev and prod. On the existing
+`/usr/local/sbin/praxito-restore`, and enables the timers of dev and prod. On the existing
 VPS, once, as root, from an up-to-date clone:
 
 ```sh
 install -m 644 deploy/vps/praxis-backup@.service deploy/vps/praxis-backup@.timer /etc/systemd/system/
-install -m 755 deploy/vps/praxis-restore /usr/local/sbin/praxis-restore
+install -m 755 deploy/vps/praxito-restore /usr/local/sbin/praxito-restore
 systemctl daemon-reload
 systemctl enable --now praxis-backup@prod.timer praxis-backup@dev.timer
 ```
 
-`praxis-restore` changed in V1.2 to put back the attached files: install it again with the
-second `install` line. The backup itself needs nothing: it comes with the release.
+The command was named `praxis-backup` before V1.5. Releases still answer to that name, for a
+VPS whose unit was not updated, and the unit and `praxito-restore` fall back to it for an
+older release. The systemd units keep their `praxis-backup@` name.
+
+`praxito-restore` was named `praxis-restore` before V1.5, and changed in V1.2 to put back the
+attached files. Where the old one is installed, run the second `install` line, then
+`rm /usr/local/sbin/praxis-restore`. The backup itself needs nothing: it comes with the
+release.

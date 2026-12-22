@@ -1,7 +1,7 @@
 # Praxis, one instance per environment: praxis@dev, praxis@prod.
 # Installed by bootstrap.sh into /etc/systemd/system/. The port comes from
 # /etc/praxis/<env>.conf; the runtime secrets and PRAXIS_VERSION from
-# /run/praxis/<env>.env, written by praxis-deploy at each deploy.
+# /run/praxis/<env>.env, written by praxito-deploy at each deploy.
 [Unit]
 Description=Praxis (%i)
 After=network-online.target

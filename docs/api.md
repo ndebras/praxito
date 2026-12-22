@@ -16,8 +16,8 @@ cookie; no CSRF token is needed then. A token is created in the web app (Setting
 with `POST /api/v1/tokens` from a signed-in session: `{name, can_write, days}`; its
 value is in that answer only, and only its SHA-256 is stored. A read-only token gets 403
 on any write; a revoked or expired one gets 401. Changes made with a token appear in the
-activity log with origin `api` (`cli` for the [`praxis` command](cli.md), which sends
-`X-Praxis-Client: cli`) and the token's name. A token cannot manage tokens.
+activity log with origin `api` (`cli` for the [`praxito` command](cli.md), which sends
+`X-Praxito-Client: cli`) and the token's name. A token cannot manage tokens.
 
 ## Errors
 

@@ -37,7 +37,7 @@ PRAXIS_DATABASE_URL=sqlite:////tmp/gen.db uv run alembic revision --autogenerate
 
 Review the generated file: use plain SQLAlchemy types (`sa.DateTime`, not `UTCDateTime`) so
 that old migrations never import application code. The test suite checks that the
-migrations match the models and that they downgrade cleanly; `praxis-deploy` applies them
+migrations match the models and that they downgrade cleanly; `praxito-deploy` applies them
 on the VPS after backing up the database, and rolls back on failure.
 
 `tasks.number` is the number of the short reference (`T-42`), unique for a user. It comes

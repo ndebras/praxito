@@ -1,6 +1,6 @@
-"""`praxis-vapid`: prints a new pair of Web Push (VAPID) keys, to put in SOPS.
+"""`praxito-vapid`: prints a new pair of Web Push (VAPID) keys, to put in SOPS.
 
-    uv run praxis-vapid
+    uv run praxito-vapid
 
 Both go into `deploy/secrets.<env>.env` (docs/notifications.md). Changing them later
 makes every browser subscribe again.

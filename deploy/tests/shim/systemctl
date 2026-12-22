@@ -12,7 +12,7 @@ start() {
   [[ -f "/run/praxis/$env.env" ]] && . "/run/praxis/$env.env"
   set +a
   cd "/srv/praxis/$env/current" || exit 1
-  # 9>&-: do not inherit praxis-deploy's lock (systemd would not).
+  # 9>&-: do not inherit praxito-deploy's lock (systemd would not).
   runuser -u praxis -- env PRAXIS_VERSION="$PRAXIS_VERSION" PRAXIS_ENVIRONMENT="$env" \
     PRAXIS_DATABASE_URL="sqlite:////srv/praxis/$env/data/praxis.db" \
     PRAXIS_WEB_DIR="/srv/praxis/$env/current/web" \

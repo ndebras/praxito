@@ -1,7 +1,7 @@
 name: Deploy to the VPS
 description: >-
   Sends a release archive to the forced command of the `deploy` SSH account on
-  the VPS, which runs praxis-deploy for the environment the key is bound to.
+  the VPS, which runs praxito-deploy for the environment the key is bound to.
 inputs:
   ssh-key:
     description: Private SSH key bound to the target environment

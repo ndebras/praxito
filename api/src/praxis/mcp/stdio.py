@@ -1,5 +1,5 @@
 """Local MCP server over stdio (MCP-03), for Claude Desktop or Claude Code on a machine
-that holds the database: `praxis-mcp`, with PRAXIS_DATABASE_URL set.
+that holds the database: `praxito-mcp`, with PRAXIS_DATABASE_URL set.
 
 There is no OAuth here: whoever can start the process can already read the database.
 It acts as the first allowed GitHub account (or PRAXIS_MCP_GITHUB_ID), which must have
@@ -31,6 +31,6 @@ def local_actor() -> Actor | None:
 def main() -> None:  # pragma: no cover - runs the server until stdin closes
     actor = local_actor()
     if actor is None:
-        sys.exit("praxis-mcp: no such user yet; sign in once in the web app first")
+        sys.exit("praxito-mcp: no such user yet; sign in once in the web app first")
     use_local_actor(actor)
     build_server(get_settings(), None).run("stdio")

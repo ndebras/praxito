@@ -4,7 +4,7 @@
 #   scp -r deploy/vps root@VPS:/tmp/praxis-vps && ssh root@VPS bash /tmp/praxis-vps/bootstrap.sh
 # Public values for GitHub are printed with their exact names. The SSH deploy
 # private keys are never printed: they go to /root/praxis-bootstrap/ (root only).
-# To rotate them: sed -i '/praxis-deploy-ssh /d' /home/deploy/.ssh/authorized_keys
+# To rotate them: sed -i '/praxito-deploy-ssh /d' /home/deploy/.ssh/authorized_keys
 # then run this script again.
 set -Eeuo pipefail
 umask 077
@@ -30,13 +30,13 @@ fi
 python3 -c "import sys; assert sys.version_info[:2] == (3, 12), sys.version"
 
 echo "== deploy scripts"
-install -m 755 -o root -g root "$HERE/praxis-deploy" /usr/local/sbin/praxis-deploy
-install -m 755 -o root -g root "$HERE/praxis-deploy-ssh" /usr/local/sbin/praxis-deploy-ssh
-install -m 755 -o root -g root "$HERE/praxis-restore" /usr/local/sbin/praxis-restore
-cat > /etc/sudoers.d/praxis-deploy <<'SUDOERS'
-deploy ALL=(root) NOPASSWD: /usr/local/sbin/praxis-deploy
+install -m 755 -o root -g root "$HERE/praxito-deploy" /usr/local/sbin/praxito-deploy
+install -m 755 -o root -g root "$HERE/praxito-deploy-ssh" /usr/local/sbin/praxito-deploy-ssh
+install -m 755 -o root -g root "$HERE/praxito-restore" /usr/local/sbin/praxito-restore
+cat > /etc/sudoers.d/praxito-deploy <<'SUDOERS'
+deploy ALL=(root) NOPASSWD: /usr/local/sbin/praxito-deploy
 SUDOERS
-chmod 440 /etc/sudoers.d/praxis-deploy
+chmod 440 /etc/sudoers.d/praxito-deploy
 visudo -cq
 
 echo "== praxis service account and systemd units"
@@ -51,8 +51,14 @@ id deploy >/dev/null 2>&1 || useradd --create-home --shell /bin/sh deploy
 passwd -l deploy >/dev/null
 install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
 touch /home/deploy/.ssh/authorized_keys
+# Names before V1.5: the installed keys follow, then the old commands go. In this order,
+# a deploy works at any moment.
+sed -i 's#/usr/local/sbin/praxis-deploy-ssh #/usr/local/sbin/praxito-deploy-ssh #' \
+  /home/deploy/.ssh/authorized_keys
 chown deploy:deploy /home/deploy/.ssh/authorized_keys
 chmod 600 /home/deploy/.ssh/authorized_keys
+rm -f /usr/local/sbin/praxis-deploy /usr/local/sbin/praxis-deploy-ssh \
+  /usr/local/sbin/praxis-restore /etc/sudoers.d/praxis-deploy
 
 echo "== directories"
 install -d -m 700 /etc/praxis
@@ -80,13 +86,13 @@ echo "     /etc/praxis/age-*.key files in your password manager."
 
 echo "== SSH deploy keys"
 for env in dev prod; do
-  if grep -q "praxis-deploy-ssh $env\"" /home/deploy/.ssh/authorized_keys; then
+  if grep -q "praxito-deploy-ssh $env\"" /home/deploy/.ssh/authorized_keys; then
     echo "  $env: key already installed (delete its line in authorized_keys to rotate)"
     continue
   fi
   tmp="$(mktemp -d)"
   ssh-keygen -q -t ed25519 -N "" -C "github-actions-praxis-$env" -f "$tmp/id"
-  printf 'command="/usr/local/sbin/praxis-deploy-ssh %s",restrict %s\n' \
+  printf 'command="/usr/local/sbin/praxito-deploy-ssh %s",restrict %s\n' \
     "$env" "$(cat "$tmp/id.pub")" >> /home/deploy/.ssh/authorized_keys
   secret="DEPLOY_SSH_KEY_$(tr '[:lower:]' '[:upper:]' <<<"$env")"
   # Never printed (terminal output gets copied into chats and logs): root-only file.

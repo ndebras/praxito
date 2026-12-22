@@ -9,8 +9,8 @@ and the installed app); technical names still say `praxis`, see
 ## Layout
 
 - `api/`: Python 3.12, FastAPI, SQLAlchemy 2, Alembic. Managed with `uv`.
-- `cli/`: the `praxis` command, one Python file with the standard library only (3.10+);
-  tested in `api/tests/test_cli.py`, copied to `/cli/praxis` by the web build.
+- `cli/`: the `praxito` command, one Python file with the standard library only (3.10+);
+  tested in `api/tests/test_cli.py`, copied to `/cli/praxito` by the web build.
 - `web/`: React + Vite + TypeScript; built files are served by the API (`PRAXIS_WEB_DIR`).
 - `deploy/`: release build, SOPS-encrypted secrets, VPS scripts and systemd unit. No Docker
   for now. See `docs/ci-cd.md`.

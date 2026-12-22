@@ -8,7 +8,7 @@ set -eu
 env="${1:-}"
 case "$env" in
   dev|prod) ;;
-  *) echo "praxis-deploy-ssh: key is not bound to an environment" >&2; exit 64 ;;
+  *) echo "praxito-deploy-ssh: key is not bound to an environment" >&2; exit 64 ;;
 esac
 
 # shellcheck disable=SC2086 # word splitting is the parsing here
@@ -19,8 +19,8 @@ if [ "$#" -ne 2 ] || [ "$1" != "deploy" ]; then
 fi
 sha="$2"
 if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
-  echo "praxis-deploy-ssh: invalid commit SHA" >&2
+  echo "praxito-deploy-ssh: invalid commit SHA" >&2
   exit 64
 fi
 
-exec sudo -n /usr/local/sbin/praxis-deploy "$env" "$sha"
+exec sudo -n /usr/local/sbin/praxito-deploy "$env" "$sha"

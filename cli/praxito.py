@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""praxis: Praxito in the terminal (API-05).
+"""praxito: Praxito in the terminal (API-05).
 
 One file, Python 3.10 or later, nothing to install besides it. It talks to the REST API
 with a personal API token, created in Settings.
@@ -36,7 +36,7 @@ class CliError(Exception):
 
 def config_path() -> Path:
     base = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
-    return Path(base) / "praxis" / "cli.json"
+    return Path(base) / "praxito" / "cli.json"
 
 
 def read_config() -> Json:
@@ -101,7 +101,7 @@ class Client:
             headers={
                 "Authorization": f"Bearer {self.token}",
                 "Content-Type": "application/json",
-                "X-Praxis-Client": "cli",
+                "X-Praxito-Client": "cli",
             },
         )
         try:
@@ -129,7 +129,7 @@ def explain(status: int, answer: bytes) -> str:
         expected = error.get("expected")
         return f"{error.get('message')}" + (f" (expected: {expected})" if expected else "")
     if status == 401:
-        return "the token is not accepted, it may be revoked or expired: run praxis login"
+        return "the token is not accepted, it may be revoked or expired: run praxito login"
     if isinstance(data.get("detail"), str):
         return str(data["detail"])
     return f"the server answered with status {status}"
@@ -137,12 +137,12 @@ def explain(status: int, answer: bytes) -> str:
 
 def connect() -> Client:
     config = read_config()
-    url = os.environ.get("PRAXIS_URL") or config.get("url")
-    token = os.environ.get("PRAXIS_TOKEN")
+    url = os.environ.get("PRAXITO_URL") or config.get("url")
+    token = os.environ.get("PRAXITO_TOKEN")
     if not token and url == config.get("url"):  # never send it to another server
         token = config.get("token")
     if not url or not token:
-        raise CliError("not connected: run praxis login https://your-praxito-address")
+        raise CliError("not connected: run praxito login https://your-praxito-address")
     return Client(url, token)
 
 
@@ -325,9 +325,9 @@ def run_filter(args: argparse.Namespace) -> None:
 
 def parser() -> argparse.ArgumentParser:
     main_parser = argparse.ArgumentParser(
-        prog="praxis",
+        prog="praxito",
         description="Praxito in the terminal.",
-        epilog="PRAXIS_URL and PRAXIS_TOKEN take the place of praxis login, in scripts.",
+        epilog="PRAXITO_URL and PRAXITO_TOKEN take the place of praxito login, in scripts.",
     )
     commands = main_parser.add_subparsers(dest="command", required=True, metavar="command")
 
@@ -342,7 +342,7 @@ def parser() -> argparse.ArgumentParser:
         "add",
         add,
         "Add a task from a quick add sentence",
-        epilog="Quote the sentence when it holds # or &: praxis add 'Call Bob tomorrow #Work p1'",
+        epilog="Quote the sentence when it holds # or &: praxito add 'Call Bob tomorrow #Work p1'",
     ).add_argument("sentence", nargs="+")
     command("list", list_tasks, "List the open tasks, all or of one project").add_argument(
         "project", nargs="*", help="name of the project"
@@ -355,7 +355,7 @@ def parser() -> argparse.ArgumentParser:
         "filter",
         run_filter,
         "Run a filter query or a saved filter",
-        epilog="Quote the query: praxis filter 'today & p1'",
+        epilog="Quote the query: praxito filter 'today & p1'",
     ).add_argument("query", nargs="+", help="query, or name of a saved filter")
     command("login", login, "Connect to a Praxito server with an API token").add_argument(
         "url", nargs="?", help="address of the server, such as https://tasks.example.com"
@@ -370,11 +370,11 @@ def main(argv: list[str] | None = None) -> int:
         args.action(args)
         sys.stdout.flush()
     except CliError as error:
-        print(f"praxis: {error}", file=sys.stderr)
+        print(f"praxito: {error}", file=sys.stderr)
         return 1
     except (KeyboardInterrupt, EOFError):
         return 130
-    except BrokenPipeError:  # praxis list | head
+    except BrokenPipeError:  # praxito list | head
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
     return 0
 

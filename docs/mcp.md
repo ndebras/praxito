@@ -10,7 +10,7 @@ Streamable HTTP at `/mcp`, inside the Praxito app: `<PRAXIS_BASE_URL>/mcp`, e.g.
 `https://tasks.example.com/mcp`. The transport is stateless and answers in JSON, so
 a restart or a deploy loses nothing.
 
-Local stdio mode (MCP-03): `praxis-mcp`, run where `PRAXIS_DATABASE_URL` points to the
+Local stdio mode (MCP-03): `praxito-mcp`, run where `PRAXIS_DATABASE_URL` points to the
 database. There is no OAuth there (whoever starts the process can already read the
 database); it acts as the first allowed GitHub account, or `PRAXIS_MCP_GITHUB_ID`,
 which must have signed in once. Changes are logged with origin `mcp`, client `stdio`.

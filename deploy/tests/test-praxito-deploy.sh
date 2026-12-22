@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Exercises deploy/vps/praxis-deploy end to end, as root, with a systemctl shim:
-#   sudo deploy/tests/test-praxis-deploy.sh <release-archive> <commit-sha>
+# Exercises deploy/vps/praxito-deploy end to end, as root, with a systemctl shim:
+#   sudo deploy/tests/test-praxito-deploy.sh <release-archive> <commit-sha>
 # 1. first deploy succeeds; 2. redeploying another release succeeds (cleanup path);
 # 3. a release with a failing migration rolls back to the previous one.
 set -Eeuo pipefail
 archive="$1"; sha="$2"
 here="$(cd "$(dirname "$0")" && pwd)"
-deploy=(env PATH="$here/shim:$PATH" bash "$here/../vps/praxis-deploy" dev)
+deploy=(env PATH="$here/shim:$PATH" bash "$here/../vps/praxito-deploy" dev)
 fail() { echo "FAIL: $*" >&2; exit 1; }
-health() {  # waits for the service to start, as praxis-deploy does
+health() {  # waits for the service to start, as praxito-deploy does
   curl -fsS --retry 15 --retry-delay 1 --retry-connrefused --retry-all-errors http://127.0.0.1:8082/health
 }
 
@@ -105,4 +105,4 @@ grep -q "\"version\":\"$sha2\"" <<<"$(health)" || fail "previous release not res
   || fail "current does not point to the previous release"
 [[ "$(db_revision)" == "$head" ]] || fail "database not restored to $head"
 
-echo "OK: praxis-deploy deploys, redeploys and rolls back"
+echo "OK: praxito-deploy deploys, redeploys and rolls back"
