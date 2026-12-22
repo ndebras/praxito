@@ -37,7 +37,7 @@ const preview = {
 
 const base = {
   "GET /api/v1/me": me,
-  "GET /api/v1/projects": [project({ id: "HOME", name: "Home" })],
+  "GET /api/v1/projects": [project({ id: "INBOX", name: "Inbox", is_inbox: true }), project({ id: "HOME", name: "Home" })],
   "GET /api/v1/views/inbox": [],
 };
 
@@ -137,6 +137,24 @@ describe("quick add", () => {
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await userEvent.click(screen.getByRole("button", { name: "Show" }));
     expect(await screen.findByRole("dialog", { name: "Task details" })).toBeVisible();
+  });
+
+  it("does not say Inbox for a project it does not know yet", async () => {
+    const { calls } = fakeApi({
+      ...base,
+      "POST /api/v1/quick-add/parse": preview,
+      "POST /api/v1/quick-add": () => Response.json(task({ content: "Pay the bill", project_id: "NEW" }), { status: 201 }),
+    });
+    renderApp();
+    await screen.findByRole("heading", { name: "Inbox" });
+    fireEvent.keyDown(document.body, { key: "q" });
+    const dialog = await screen.findByRole("dialog", { name: "Add task" });
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "Task" }), "Pay the bill");
+    const asked = () => calls.filter((c) => c.method === "GET" && c.url.endsWith("/api/v1/projects")).length;
+    const before = asked();
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByText("Added “Pay the bill”")).toBeVisible();
+    await vi.waitFor(() => expect(asked()).toBe(before + 1));
   });
 
   it("adds from Today with today's date", async () => {

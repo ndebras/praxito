@@ -8,7 +8,7 @@ import re
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from praxis import recurrence
@@ -218,14 +218,32 @@ def _apply(session: Session, actor: Actor, task: Task, fields: dict[str, Any]) -
     _check_dates(task)
 
 
+def _last_order(session: Session, task: Task) -> int:
+    """The order of the last task beside this new one. Sharing it is enough to come after
+    it: tasks of the same order go by creation date."""
+    last = session.scalar(
+        select(func.max(Task.child_order)).where(
+            Task.owner_id == task.owner_id,
+            Task.project_id == task.project_id,
+            Task.section_id.is_not_distinct_from(task.section_id),
+            Task.parent_id.is_not_distinct_from(task.parent_id),
+            Task.deleted_at.is_(None),
+        )
+    )
+    return last or 0
+
+
 def create_task(session: Session, actor: Actor, content: str, **fields: Any) -> Task:
-    """Creates a task; without a project it goes to the Inbox (ORG-01)."""
+    """Creates a task, last in its list unless `child_order` is given; without a project
+    it goes to the Inbox (ORG-01)."""
     fields = _check({"content": content, **fields})
     if fields.get("section_id") is None:
         fields.setdefault("project_id", None)
     fields.setdefault("priority", PRIORITY_DEFAULT)
     task = Task(owner_id=actor.user_id, labels=[])
     _apply(session, actor, task, fields)
+    if task.child_order is None:
+        task.child_order = _last_order(session, task)
     session.add(task)
     session.flush()
     activity.record(actor, task, "created", after=task_snapshot(task))

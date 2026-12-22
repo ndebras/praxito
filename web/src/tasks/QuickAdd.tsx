@@ -109,6 +109,9 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
     staleTime: 60_000,
   });
 
+  const refreshUnknownProject = (task?: Task) => {
+    if (task && !projects.data?.some((p) => p.id === task.project_id)) void client.invalidateQueries({ queryKey: ["projects"] });
+  };
   const create = useMutation({
     mutationFn: (sentence: string) =>
       unwrap(
@@ -118,6 +121,7 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
       ),
     onSuccess: (task) => {
       setAdded(task);
+      refreshUnknownProject(task);
       reset();
       void refreshTasksAndLabels(client);
     },
@@ -132,6 +136,7 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
     onSuccess: (tasks) => {
       setAdded(tasks[0] ?? null);
       setAddedCount(tasks.length);
+      refreshUnknownProject(tasks[0]);
       setPasted(null);
       reset();
       void refreshTasksAndLabels(client);
@@ -200,10 +205,11 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
   };
 
   const addedProject = added ? projects.data?.find((p) => p.id === added.project_id) : undefined;
-  const addedWhere = !addedProject || addedProject.is_inbox ? "Inbox" : addedProject.name;
+  // A project made elsewhere is not in the list yet: no name rather than a wrong one.
+  const addedWhere = addedProject ? ` to ${addedProject.is_inbox ? "Inbox" : addedProject.name}` : "";
   const show = () => {
     if (!added) return;
-    const page = !addedProject || addedProject.is_inbox ? "/inbox" : `/projects/${addedProject.id}`;
+    const page = addedProject?.is_inbox ? "/inbox" : `/projects/${added.project_id}`;
     navigate(`${page}?task=${added.id}`);
     setAdded(null);
   };
@@ -328,7 +334,7 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
         open={added !== null}
         autoHideDuration={6000}
         onClose={(_, reason) => reason !== "clickaway" && setAdded(null)}
-        message={addedCount > 1 ? `Added ${addedCount} tasks to ${addedWhere}` : `Added “${plainTitle(added?.content ?? "")}” to ${addedWhere}`}
+        message={addedCount > 1 ? `Added ${addedCount} tasks${addedWhere}` : `Added “${plainTitle(added?.content ?? "")}”${addedWhere}`}
         action={
           <Button color="primary" size="small" onClick={show}>
             Show

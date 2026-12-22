@@ -228,3 +228,49 @@ def test_a_project_too_big_is_refused(client: TestClient, monkeypatch: pytest.Mo
     refused = client.post("/api/v1/templates", json={"project_id": project["id"]})
     assert refused.status_code == 422
     assert "at most 1 tasks" in refused.json()["error"]["message"]
+
+
+def test_a_task_added_afterwards_goes_last(client: TestClient) -> None:
+    document = {
+        "name": "Steps",
+        "sections": [{"name": "Later"}],
+        "tasks": [
+            {"content": "one", "subtasks": [{"content": "one a"}, {"content": "one b"}]},
+            {"content": "two"},
+            {"content": "three", "section": 0},
+            {"content": "four", "section": 0},
+        ],
+    }
+    template = client.post("/api/v1/templates/import", json=document).json()
+    project = client.post(f"/api/v1/templates/{template['id']}/instantiate", json={}).json()
+    url = f"/api/v1/projects/{project['id']}/tasks"
+    made = {t["content"]: t for t in client.get(url).json()}
+
+    def add(content: str, **place: str) -> None:
+        body = {"content": content, "project_id": project["id"], **place}
+        client.post("/api/v1/tasks", json=body).raise_for_status()
+
+    add("last")
+    many = {"items": [{"text": "x"}, {"text": "y"}], "project_id": project["id"]}
+    client.post("/api/v1/quick-add/many", json=many).raise_for_status()
+    add("last later", section_id=made["four"]["section_id"])
+    add("one c", parent_id=made["one"]["id"])
+
+    lists: dict[tuple[str | None, str | None], list[str]] = {}
+    for task in client.get(url).json():
+        lists.setdefault((task["section_id"], task["parent_id"]), []).append(task["content"])
+    assert sorted(lists.values()) == [
+        ["one", "two", "last", "x", "y"],
+        ["one a", "one b", "one c"],
+        ["three", "four", "last later"],
+    ]
+
+
+def test_a_task_added_after_a_move_goes_last(client: TestClient) -> None:
+    ids = [client.post("/api/v1/tasks", json={"content": name}).json()["id"] for name in ("a", "b")]
+    client.post(
+        f"/api/v1/tasks/{ids[0]}/move", json={"parent_id": None, "index": 1}
+    ).raise_for_status()
+    client.post("/api/v1/tasks", json={"content": "c"}).raise_for_status()
+    inbox = client.get("/api/v1/views/inbox").json()
+    assert [t["content"] for t in inbox] == ["b", "a", "c"]
