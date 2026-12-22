@@ -96,14 +96,14 @@ function tokenDetails(token: Token, timezone: string, today: string): string {
     .join(" · ");
 }
 
-/** How to install the praxis command (API-05), served by the app itself. */
+/** How to install the praxito command (API-05), served by the app itself. */
 function CommandLine() {
   const server = window.location.origin;
   const lines = [
     "mkdir -p ~/.local/bin",
-    `curl -fsSL ${server}/cli/praxis -o ~/.local/bin/praxis`,
-    "chmod +x ~/.local/bin/praxis",
-    `praxis login ${server}`,
+    `curl -fsSL ${server}/cli/praxito -o ~/.local/bin/praxito`,
+    "chmod +x ~/.local/bin/praxito",
+    `praxito login ${server}`,
   ];
   return (
     <Box component="section" aria-labelledby="cli-title" sx={{ mt: 2 }}>
@@ -111,7 +111,7 @@ function CommandLine() {
         Command line
       </Typography>
       <Typography variant="body2" color="text.secondary">
-        The <code>praxis</code> command adds, lists and completes tasks from a terminal (Ubuntu, WSL). Install it, then give it a token created above:
+        The <code>praxito</code> command adds, lists and completes tasks from a terminal (Ubuntu, WSL). Install it, then give it a token created above:
       </Typography>
       <Box component="pre" aria-label="Installation of the command" sx={{ p: 1, mt: 1, mb: 0, bgcolor: "action.hover", borderRadius: 1, overflowX: "auto", fontSize: 13 }}>
         {lines.join("\n")}

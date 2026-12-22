@@ -3,13 +3,13 @@ import { readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
-/** The praxis command, downloaded from the app itself at /cli/praxis. */
+/** The praxito command, downloaded from the app itself at /cli/praxito. */
 const cli: Plugin = {
-  name: "praxis-cli",
+  name: "praxito-cli",
   apply: "build",
   generateBundle() {
-    const source = readFileSync(new URL("../cli/praxis.py", import.meta.url));
-    this.emitFile({ type: "asset", fileName: "cli/praxis", source });
+    const source = readFileSync(new URL("../cli/praxito.py", import.meta.url));
+    this.emitFile({ type: "asset", fileName: "cli/praxito", source });
   },
 };
 

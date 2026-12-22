@@ -1,4 +1,4 @@
-"""The `praxis` command (cli/praxis.py), against a real server on a local port."""
+"""The `praxito` command (cli/praxito.py), against a real server on a local port."""
 
 import importlib.util
 import io
@@ -19,8 +19,8 @@ import uvicorn
 from praxis.db import utcnow
 from praxis.main import create_app
 
-SCRIPT = Path(__file__).resolve().parents[2] / "cli" / "praxis.py"
-spec = importlib.util.spec_from_file_location("praxis_cli", SCRIPT)
+SCRIPT = Path(__file__).resolve().parents[2] / "cli" / "praxito.py"
+spec = importlib.util.spec_from_file_location("praxito_cli", SCRIPT)
 assert spec is not None and spec.loader is not None
 cli = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cli)
@@ -52,8 +52,8 @@ def web(server: str) -> Iterator[httpx.Client]:
 @pytest.fixture
 def run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> Run:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
-    monkeypatch.delenv("PRAXIS_URL", raising=False)
-    monkeypatch.delenv("PRAXIS_TOKEN", raising=False)
+    monkeypatch.delenv("PRAXITO_URL", raising=False)
+    monkeypatch.delenv("PRAXITO_TOKEN", raising=False)
 
     def call(*argv: str, stdin: str = "") -> tuple[int, str, str]:
         monkeypatch.setattr("sys.stdin", io.StringIO(stdin))
@@ -77,12 +77,12 @@ def signed_in(run: Run, web: httpx.Client, server: str) -> Run:
 
 
 def test_login_keeps_the_token_private(signed_in: Run, tmp_path: Path) -> None:
-    kept = tmp_path / "praxis" / "cli.json"
+    kept = tmp_path / "praxito" / "cli.json"
     assert kept.stat().st_mode & 0o777 == 0o600
     assert signed_in("logout")[0] == 0
     assert not kept.exists()
     status, _out, err = signed_in("today")
-    assert status == 1 and "run praxis login" in err
+    assert status == 1 and "run praxito login" in err
 
 
 def test_add_list_today_done(signed_in: Run, web: httpx.Client) -> None:
@@ -125,7 +125,7 @@ def test_filter(signed_in: Run, web: httpx.Client) -> None:
         "p1\nT-1    p1 One #Inbox\n\np2\nT-2    p2 Two #Inbox\n"
     )
     status, _out, err = signed_in("filter", "today & (p1")
-    assert status == 1 and err.startswith("praxis: missing ')'")
+    assert status == 1 and err.startswith("praxito: missing ')'")
 
 
 def test_json(signed_in: Run) -> None:
@@ -145,19 +145,19 @@ def test_refusals(
     assert "not a server address" in run("login", "ftp://tasks.example.com")[2]
     assert "not a token" in run("login", server, stdin="\n")[2]
     assert "token is not accepted" in run("login", server, stdin="praxis_wrong")[2]
-    monkeypatch.setenv("PRAXIS_URL", server)
-    monkeypatch.setenv("PRAXIS_TOKEN", token(web, can_write=False))
+    monkeypatch.setenv("PRAXITO_URL", server)
+    monkeypatch.setenv("PRAXITO_TOKEN", token(web, can_write=False))
     assert run("list")[1] == "No task.\n"
-    assert run("add", "Nothing")[2] == "praxis: this API token is read-only\n"
+    assert run("add", "Nothing")[2] == "praxito: this API token is read-only\n"
     assert "no project is named 'Nowhere'" in run("list", "Nowhere")[2]
-    monkeypatch.setenv("PRAXIS_URL", "http://127.0.0.1:1")
+    monkeypatch.setenv("PRAXITO_URL", "http://127.0.0.1:1")
     assert "cannot reach" in run("list")[2]
 
 
 def test_the_kept_token_goes_to_its_own_server_only(
     signed_in: Run, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("PRAXIS_URL", "http://127.0.0.1:1")
+    monkeypatch.setenv("PRAXITO_URL", "http://127.0.0.1:1")
     assert "not connected" in signed_in("list")[2]
 
 
@@ -181,8 +181,8 @@ def test_another_server(
 
     other = HTTPServer(("127.0.0.1", 0), Other)
     threading.Thread(target=other.serve_forever, daemon=True).start()
-    monkeypatch.setenv("PRAXIS_URL", f"http://127.0.0.1:{other.server_port}")
-    monkeypatch.setenv("PRAXIS_TOKEN", "praxis_x")
+    monkeypatch.setenv("PRAXITO_URL", f"http://127.0.0.1:{other.server_port}")
+    monkeypatch.setenv("PRAXITO_TOKEN", "praxis_x")
     assert message in run("list")[2]
     assert asked == ["/api/v1/projects"]
     other.shutdown()

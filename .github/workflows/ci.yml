@@ -34,7 +34,7 @@ jobs:
       - run: uv run ruff check --config pyproject.toml . ../cli
       - run: uv run ruff format --check --config pyproject.toml . ../cli
       - run: uv run mypy
-      - run: uv run mypy --config-file= --strict --python-version 3.10 ../cli/praxis.py
+      - run: uv run mypy --config-file= --strict --python-version 3.10 ../cli/praxito.py
       - run: uv run pytest
       - name: Dependency audit
         run: uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/requirements.txt && uv run pip-audit --strict -r /tmp/requirements.txt
