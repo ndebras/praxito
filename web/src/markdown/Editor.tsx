@@ -267,16 +267,17 @@ export default function Editor(props: EditorProps) {
   const leave = useRef(flush);
   useEffect(() => {
     const save = leave.current;
-    // A box ticked is saved at once, and does not open the keyboard of a phone.
+    // A box ticked is saved at once. Tiptap would focus the text first, which opens the keyboard
+    // of a phone: the event stops here, and the box is ticked without it.
     const box = root.current;
     const ticked = (event: Event) => {
-      if (!(event.target as HTMLElement).matches("li input[type=checkbox]")) return;
-      const writing = editor.isFocused;
-      setTimeout(() => {
-        if (editor.isDestroyed) return;
-        if (!writing) editor.view.dom.blur();
-        save(editor);
-      });
+      const input = event.target as HTMLInputElement;
+      const content = input.matches("li input[type=checkbox]") && input.closest("li")?.querySelector(":scope > div");
+      if (!content) return;
+      event.stopPropagation();
+      const { state, view } = editor;
+      view.dispatch(state.tr.setNodeAttribute(view.posAtDOM(content, 0) - 1, "checked", input.checked));
+      save(editor);
     };
     box?.addEventListener("change", ticked, true);
     return () => {

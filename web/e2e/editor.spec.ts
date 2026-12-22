@@ -66,3 +66,34 @@ test("keeps signs typed between spaces, and shapes the others", async ({ page })
   await expect(text.locator("strong")).toHaveText("b");
   await expect(text.locator("s")).toHaveText("s");
 });
+
+test("ticks a box without focusing the text, which would open the keyboard of a phone", async ({ page }, info) => {
+  const headers = { "X-CSRF-Token": await signIn(page) };
+  const post = async (path: string, data: object) => (await page.request.post(`/api/v1/${path}`, { data, headers })).json();
+  const project = await post("projects", { name: unique("E2E boxes") });
+  const task = await post("tasks", { content: "Pack", project_id: project.id, description: "Bag\n\n- [ ] shirt\n  - [ ] tie\n- [x] shoes" });
+  await post(`tasks/${task.id}/comments`, { content: "- [ ] sent" });
+  const description = async () => (await (await page.request.get(`/api/v1/tasks/${task.id}`)).json()).description;
+  // A focus taken back at once opens the keyboard too: every one counts.
+  await page.addInitScript(`
+    window.focused = [];
+    document.addEventListener("focusin", (e) => e.target.isContentEditable && window.focused.push(e.target.className), true);
+  `);
+  const focused = () => page.evaluate<string[]>("window.focused");
+
+  await page.goto(`/projects/${project.id}?task=${task.id}`);
+  const panel = page.getByRole("dialog", { name: "Task details" });
+  const press = (name: string) => {
+    const box = panel.getByRole("checkbox", { name, exact: true });
+    return info.project.name === "mobile" ? box.tap() : box.click();
+  };
+  await press("tie");
+  await expect.poll(description).toBe("Bag\n\n- [ ] shirt\n  - [x] tie\n- [x] shoes");
+  await press("shirt");
+  await expect.poll(description).toBe("Bag\n\n- [x] shirt\n  - [x] tie\n- [x] shoes");
+  await press("shoes");
+  await expect.poll(description).toBe("Bag\n\n- [x] shirt\n  - [x] tie\n- [ ] shoes");
+  await press("sent");
+  await expect(panel.getByRole("checkbox", { name: "sent" })).toBeChecked();
+  expect(await focused()).toEqual([]);
+});
