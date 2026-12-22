@@ -35,7 +35,10 @@ requests, and `unwrap()` turns an error answer into an `ApiError` carrying the A
 - A task shows its priority as the color of its round checkbox (P1 red, P2 orange, P3 blue,
   P4 grey), then its date (`Today`, `Tomorrow`, `Mon 4 Jan`, 24-hour time), labels and a
   recurring icon.
-- A task with sub-tasks shows a counter of done over total (ORG-04).
+- A task with sub-tasks shows a counter of done over total (ORG-04). The arrow before it folds
+  them, in every list of the browser, which remembers it (`src/tasks/folding.ts`). A folded task
+  is dragged with its sub-tasks, and unfolds when a task is dropped into it. Hidden sub-tasks are
+  not selected with the others.
 - A deadline (PLA-03) shows with a flag, in orange within two days and in red once
   passed; a duration (PLA-04) shows as `45 min` or `1 h 30`. Both are set in the task
   panel, or by quick add (`{friday}`, `for 30 min`).
