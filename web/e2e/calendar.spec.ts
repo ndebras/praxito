@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn, unique } from "./helpers";
+import { openMenu, signIn, unique } from "./helpers";
 
 test("shows a project as a calendar and opens a task from it", async ({ page }) => {
   const headers = { "X-CSRF-Token": await signIn(page) };
@@ -82,6 +82,7 @@ test("plans a task from the panel, moves it and stretches it", async ({ page, is
 test("adds a task where the calendar is clicked", async ({ page }) => {
   const headers = { "X-CSRF-Token": await signIn(page) };
   const project = await (await page.request.post("/api/v1/projects", { data: { name: unique("E2E add"), view_style: "calendar" }, headers })).json();
+  const label = unique("new").replace(/\s/g, "-");
   await page.goto(`/projects/${project.id}`);
   const calendar = page.getByRole("region", { name: `${project.name} calendar` });
   await calendar.getByRole("button", { name: "Day", exact: true }).click();
@@ -104,7 +105,11 @@ test("adds a task where the calendar is clicked", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(calendar.getByRole("textbox", { name: "New task" })).toHaveCount(0);
   await click("13:00");
-  await calendar.getByRole("textbox", { name: "New task" }).fill("Write");
+  await calendar.getByRole("textbox", { name: "New task" }).fill(`Write @${label}`);
   await click("15:00");
   await expect.poll(async () => (await tasks()).map((t: unknown[]) => t[0]).sort()).toEqual(["Call Ann", "Write"]);
+
+  // The new label shows in the sidebar without a reload.
+  await openMenu(page);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: label })).toBeVisible();
 });

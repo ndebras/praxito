@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../api/client";
 import { useTaskActions } from "../tasks/TaskActions";
-import { taskKeys, type CalendarSource } from "../tasks/useTasks";
+import { refreshTasksAndLabels, type CalendarSource } from "../tasks/useTasks";
 import type { ViewOptions } from "../views/viewOptions";
 import type { Slot } from "./entries";
 
@@ -31,7 +31,7 @@ export function useDraft({ projectId, query }: CalendarSource, options: Pick<Vie
     onSuccess: async (task, { slot: added }) => {
       offerUndo("Task added", () => unwrap(api.DELETE("/api/v1/tasks/{task_id}", { params: { path: { task_id: task.id } } })));
       // The block being typed gives way to the task's own.
-      await client.invalidateQueries({ queryKey: taskKeys.all });
+      await refreshTasksAndLabels(client);
       close(added);
     },
   });

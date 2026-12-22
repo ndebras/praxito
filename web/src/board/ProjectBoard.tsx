@@ -4,7 +4,7 @@ import { api, unwrap, type Project, type Task } from "../api/client";
 import { InlineAdd, SectionHeader } from "../sections/SectionHeader";
 import { useSectionChange, useSections } from "../sections/sections";
 import { useTaskActions } from "../tasks/TaskActions";
-import { taskKeys, taskTree } from "../tasks/useTasks";
+import { refreshTasksAndLabels, taskKeys, taskTree } from "../tasks/useTasks";
 import { filterTasks, sortTasks, type ViewOptions } from "../views/viewOptions";
 import { Board, type BoardColumn, type Drop } from "./Board";
 import { siblingIndex } from "./order";
@@ -85,7 +85,7 @@ export function ProjectBoard({
 
   const addTo = (sectionId: string | null) => async (text: string) => {
     await unwrap(api.POST("/api/v1/quick-add", { body: { text, project_id: projectId, section_id: sectionId, parse_dates: true } }));
-    await client.invalidateQueries({ queryKey: taskKeys.all });
+    await refreshTasksAndLabels(client);
   };
   const hidden = { ids: options.hidden, onChange: (ids: string[]) => onChange({ hidden: ids }) };
   const columns: BoardColumn[] = [

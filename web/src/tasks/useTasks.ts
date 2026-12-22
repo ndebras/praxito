@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, unwrap, type Task } from "../api/client";
 
 /** What a calendar shows: every task, one project or the tasks a filter finds. */
@@ -17,6 +17,15 @@ export const taskKeys = {
   detail: (id: string) => ["tasks", "detail", id] as const,
   trash: ["tasks", "trash"] as const,
 };
+
+/**
+ * After a task is added or its labels change: refreshes the tasks, and the labels, as a new
+ * name (`@name` in a quick add sentence) creates its label. Resolves once the tasks are up to date.
+ */
+export function refreshTasksAndLabels(client: QueryClient): Promise<void> {
+  void client.invalidateQueries({ queryKey: ["labels"] });
+  return client.invalidateQueries({ queryKey: taskKeys.all });
+}
 
 export const fetchInbox = (completed = false) =>
   unwrap(api.GET("/api/v1/views/inbox", { params: { query: { include_completed: completed } } }));
