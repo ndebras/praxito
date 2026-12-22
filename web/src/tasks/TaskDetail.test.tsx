@@ -101,6 +101,38 @@ describe("task details", () => {
     expect(patches).toHaveLength(1); // unchanged: nothing sent
   });
 
+  it("reads what is added to the title as quick add does, and nothing else in it", async () => {
+    const sentences: { text: string; ignored: [number, number][] }[] = [];
+    const none = { priority: null, project_id: null, section_id: null, labels: [], new_labels: [], unknown_projects: [], recurrence_text: null, recurrence_rule: null, due_date: null, due_time: null, deadline_date: null, duration_minutes: null };
+    const { patches } = setup(
+      { content: "Read Monday news", due_time: "09:00:00", due_date: "2026-12-20" },
+      {
+        "POST /api/v1/quick-add/parse": async (request: Request) => {
+          const body = await request.json();
+          sentences.push(body);
+          const monday = { kind: "date", start: 5, end: 11, text: "Monday", value: "" };
+          const today = { kind: "date", start: 17, end: 22, text: "today", value: "" };
+          return body.ignored.some(([start]: [number, number]) => start === 5)
+            ? { ...none, content: "Read Monday news", due_date: "2026-12-22", labels: ["home"], tokens: [today] }
+            : { ...none, content: "Read news today", due_date: "2026-12-28", tokens: [monday] };
+        },
+      },
+    );
+    renderAt("/inbox?task=T1");
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.type(title, " today @home");
+    expect(await screen.findByRole("button", { name: "Keep “today” in the title (date)" })).toBeVisible();
+    expect(patches).toEqual([]);
+    await userEvent.tab();
+    await vi.waitFor(() => expect(patches).toEqual([{ content: "Read Monday news", due_date: "2026-12-22", labels: ["shop", "home"] }]));
+    expect(sentences.at(-1)?.ignored).toEqual([[5, 11]]);
+    // The title is the same as before: the field drops the words that were understood.
+    await vi.waitFor(() => expect(title).toHaveValue("Read Monday news"));
+    await userEvent.click(await screen.findByRole("button", { name: "Undo", hidden: true }));
+    await vi.waitFor(() => expect(patches).toHaveLength(2));
+    expect(patches[1]).toMatchObject({ content: "Read Monday news", due_date: "2026-12-20", due_time: "09:00:00", labels: ["shop"] });
+  });
+
   it("edits date, time, priority and project", async () => {
     const { patches } = setup();
     renderAt("/inbox?task=T1");

@@ -53,6 +53,7 @@ tasks, with your consent: plan your day, sort your Inbox, turn an email into tas
   `Pay the electricity bill every 1st of the month p2 #Home` gives a P2 task in project Home that
   repeats monthly. Dates, times, priorities, projects, sections, labels, deadlines and
   durations all fit in one line.
+- Your labels are suggested as you type `@`.
 - Paste several lines to create several tasks, or a web address to get a link with the
   title of its page.
 - Descriptions and comments have a small text editor (bold, links, titles, lists,
@@ -215,7 +216,6 @@ These are intentions, not promises: the order and the content may change with us
   extension or bookmarklet to do the same on a computer, and swipe gestures that you choose.
 - **Offline** (1.7): read and add tasks without a network, and find everything in sync when
   it comes back.
-- **Later, without a version yet**: labels suggested as you type `@`, and a new icon.
 
 An idea, or a need that is missing here? Open an issue.
 

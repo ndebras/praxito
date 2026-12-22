@@ -29,19 +29,10 @@ import { replaceUrl, useLinkTitles } from "./linkTitles";
 import { useLabelSuggestions } from "./LabelSuggestions";
 import { Markdown } from "./Markdown";
 import { pasteLines, type PastedLine } from "./pasteLines";
+import { useDebounced } from "./useDebounced";
 import { refreshTasksAndLabels } from "./useTasks";
 
 const DEBOUNCE_MS = 200;
-
-function useDebounced<T>(value: T, delay: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return debounced;
-}
-
 
 /** Where a new task goes when the sentence does not say: the open project, or today. */
 export type QuickAddDefaults = { projectId?: string; projectName?: string; dueDate?: string };
