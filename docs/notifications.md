@@ -35,11 +35,13 @@ when the task was created or changed after that moment (a task added at 14:50 fo
 
 ## The worker
 
-`praxis.worker` runs a thread inside the API process (no extra systemd unit). Every
-`PRAXIS_WORKER_INTERVAL_SECONDS` (30 by default) it:
+`praxis.worker` runs a thread inside the API process (no extra systemd unit). It:
 
-1. sends the reminders that are due (Web Push to every subscription, then email if chosen);
-2. purges tasks deleted more than 30 days ago (logged as `purged`, origin `system`).
+1. sends the reminders that are due (Web Push to every subscription, then email if chosen),
+   every `PRAXIS_WORKER_INTERVAL_SECONDS` (30 by default);
+2. empties the trash, at the start and then every 6 hours: tasks deleted more than 30 days
+   ago (logged as `purged`, origin `system`), comments deleted as long ago, and attached
+   files left on no comment for a day.
 
 It starts with the application, unless `PRAXIS_ENVIRONMENT=test` or
 `PRAXIS_WORKER_ENABLED=false`, and stops with it. With a single Uvicorn process (the

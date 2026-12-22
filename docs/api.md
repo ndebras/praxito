@@ -6,8 +6,8 @@ are thin: every rule lives in `praxis.domain` (see `docs/database.md`).
 ## Authentication
 
 Web sessions (see `docs/auth.md`): sign in with GitHub, then send the CSRF token from
-`GET /api/v1/me` in `X-CSRF-Token` on every unsafe request. Personal API tokens come
-in V1.1 (API-02).
+`GET /api/v1/me` in `X-CSRF-Token` on every unsafe request. Scripts use a personal API
+token instead.
 
 ## Personal API tokens (API-02)
 
@@ -35,6 +35,9 @@ the faulty part.
 
 | Route | Purpose |
 | --- | --- |
+| `GET /health` | Status, environment and version (the deployed commit), without sign-in |
+| `GET /api/v1/me` | The signed-in user, their settings and the CSRF token (web session only) |
+| `PATCH /api/v1/settings/reminders` | `{auto_reminder_minutes, reminder_email}` (see `docs/notifications.md`) |
 | `GET/POST /api/v1/projects`, `GET/PATCH/DELETE /api/v1/projects/{id}` | Projects (`?include_archived=true`) |
 | `POST /api/v1/projects/{id}/archive`, `/unarchive` | Archive or restore with sub-projects |
 | `GET /api/v1/projects/{id}/tasks` | Open tasks of a project, manual order |
@@ -78,7 +81,7 @@ the faulty part.
 | `GET /api/v1/templates/{id}/export`, `POST /api/v1/templates/import` | The template as a JSON document (SAI-07), days being numbers from the start (`due_day`, `deadline_day`); an invalid document is refused with the place of the error, a name already taken gets a number |
 | `GET /api/v1/activity` | Activity log, latest first (SUI-01): `object_type`, `object_id`, `origin`, `since`, `until`, `limit` (≤ 500), `before_id` (last id of the previous page). Each event gives `origin`, `client`, `title` and the changed fields `before` and `after` |
 | `GET/POST /api/v1/tokens`, `DELETE /api/v1/tokens/{id}` | Personal API tokens (web session only): list, create (value shown once), revoke |
-| `GET /api/v1/sync?since=` | Incremental sync (API-03): without `since`, every project, section, label, filter, template and task (open and completed; `full: true`); with the previous `cursor`, only the objects changed since then and `deleted: [{type, id}]` (trash included). Changes come from the activity log, with a 10-second overlap, so an object may come twice |
+| `GET /api/v1/sync?since=` | Incremental sync (API-03): without `since`, every project, section, label, filter, template, comment and task (open and completed; `full: true`); with the previous `cursor`, only the objects changed since then and `deleted: [{type, id}]` (trash included). Changes come from the activity log, with a 10-second overlap, so an object may come twice |
 | `GET /api/v1/export?format=json\|csv` | Export (API-07): everything as one JSON file, or the tasks as CSV (UTF-8 with BOM, one row per task, labels space-separated), as a download |
 | `GET /api/v1/mcp-calls?before_id=&limit=100` | Journal of MCP tool calls (MCP-13), latest first |
 | `GET/POST /api/v1/tasks/{id}/reminders`, `DELETE /api/v1/reminders/{id}` | Reminders (PLA-06): `{minutes_before}` or `{remind_at}`, at most 10 per task |

@@ -19,8 +19,8 @@ SQLite in WAL mode, through SQLAlchemy 2 and Alembic. Code lives in `api/src/pra
   when the rule was set), the mode (`recurrence_from_completion`) and the end
   (`recurrence_until`). `due_date` is the current occurrence. See `docs/recurrence.md`.
 - **Deletion** of tasks is soft (`deleted_at`), for the 30-day trash.
-- **Portability**: nothing may depend on SQLite outside the connection pragmas and, later,
-  the full-text search module. Partial indexes declare both `sqlite_where` and
+- **Portability**: nothing may depend on SQLite outside the connection pragmas and
+  the full-text search module (`praxis.search`). Partial indexes declare both `sqlite_where` and
   `postgresql_where`.
 - Constraint names follow `praxis.db.NAMING_CONVENTION`, so batch migrations can drop them.
 
@@ -32,7 +32,7 @@ Every schema change comes with an Alembic migration in `api/migrations/versions/
 ```sh
 cd api
 PRAXIS_DATABASE_URL=sqlite:////tmp/gen.db uv run alembic upgrade head
-PRAXIS_DATABASE_URL=sqlite:////tmp/gen.db uv run alembic revision --autogenerate --rev-id 0002 -m "..."
+PRAXIS_DATABASE_URL=sqlite:////tmp/gen.db uv run alembic revision --autogenerate --rev-id NNNN -m "..."
 ```
 
 Review the generated file: use plain SQLAlchemy types (`sa.DateTime`, not `UTCDateTime`) so

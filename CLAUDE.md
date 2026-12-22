@@ -28,7 +28,7 @@ Versions and their content: `README.md`.
 ## Commands
 
 ```sh
-cd api && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
+cd api && uv sync && uv run ruff check . ../cli && uv run ruff format --check . ../cli && uv run mypy && uv run pytest
 cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build
 ```
 
