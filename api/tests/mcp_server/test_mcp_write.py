@@ -25,11 +25,12 @@ def test_acceptance_scenario(mcp: McpClient, session: Session) -> None:
     """The V1.0 acceptance sentence creates the right recurring task."""
     rest(mcp, "/api/v1/projects", name="Maison")
     result = mcp.call(
-        "add_tasks", tasks=[{"text": "payer la facture OVH chaque 1er du mois p2 #Maison"}]
+        "add_tasks",
+        tasks=[{"text": "payer la facture d'électricité chaque 1er du mois p2 #Maison"}],
     )
     task = one(result)
     assert result["summary"] == "Created 1 task(s)."
-    assert task["content"] == "payer la facture OVH"
+    assert task["content"] == "payer la facture d'électricité"
     assert task["project"] == "Maison"
     assert task["priority"] == "p2"
     assert task["recurrence"] == "chaque 1er du mois"

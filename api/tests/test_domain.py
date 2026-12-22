@@ -170,7 +170,7 @@ def test_labels(session: Session, actor: Actor) -> None:
 
 
 def test_create_task_defaults_to_inbox(session: Session, actor: Actor) -> None:
-    task = tasks.create_task(session, actor, "Pay the OVH bill", labels=["home", "money"])
+    task = tasks.create_task(session, actor, "Pay the electricity bill", labels=["home", "money"])
     assert task.project_id == projects.get_inbox(session, actor).id
     assert task.priority == 4
     assert sorted(label.name for label in task.labels) == ["home", "money"]
@@ -185,7 +185,7 @@ def test_task_dates_and_recurrence(session: Session, actor: Actor) -> None:
     task = tasks.create_task(
         session,
         actor,
-        "Pay the OVH bill",
+        "Pay the electricity bill",
         priority=2,
         due_date=date(2027, 1, 1),
         due_time=time(9, 0),

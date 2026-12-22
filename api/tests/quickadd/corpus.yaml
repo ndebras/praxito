@@ -126,7 +126,7 @@ fr:
   - {text: "Préparer la présentation après-demain", c: Préparer la présentation, d: 2027-01-08}
   - {text: "Lire chaque jour ouvré à 8h", c: Lire, d: 2027-01-06, t: "08:00", r: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"}
   - {text: "Réviser tous les derniers vendredis du mois", c: Réviser, d: 2027-01-29, r: "FREQ=MONTHLY;BYDAY=-1FR"}
-  - {text: "Payer la facture OVH chaque 1er du mois p2 #Maison", c: Payer la facture OVH, d: 2027-02-01, p: 2, pr: Maison, r: "FREQ=MONTHLY;BYMONTHDAY=1"}
+  - {text: "Payer la facture d'électricité chaque 1er du mois p2 #Maison", c: Payer la facture d'électricité, d: 2027-02-01, p: 2, pr: Maison, r: "FREQ=MONTHLY;BYMONTHDAY=1"}
   - {text: "Impôts tous les ans le 15 mai", c: Impôts, d: 2027-05-15, r: "FREQ=YEARLY;BYMONTH=5;BYMONTHDAY=15"}
   - {text: "Loyer tous les mois le 5", c: Loyer, d: 2027-02-05, r: "FREQ=MONTHLY;BYMONTHDAY=5"}
   - {text: "Appeler maman dimanche", c: Appeler maman, d: 2027-01-10}
