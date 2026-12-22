@@ -8,7 +8,7 @@ environment runs as a systemd service with its own Python venv, behind Apache.
 
 | Trigger | Workflow | What happens |
 | --- | --- | --- |
-| Pull request | `ci.yml` | ruff, mypy, pytest (coverage ≥ 90 %), ESLint, tsc, Vitest, pip-audit, npm audit, gitleaks, Playwright against the API serving the built web app, `praxis-deploy` test (deploy, redeploy, rollback) |
+| Pull request | `ci.yml` | ruff, mypy, pytest (coverage ≥ 90 %), ESLint, tsc, Vitest, pip-audit, npm audit, gitleaks, Playwright against the API serving the built web app, `praxito-deploy` test (deploy, redeploy, rollback) |
 | `@claude` by the owner | `claude.yml` | Claude answers or works on the issue / PR |
 | Merge into `main` | `deploy-dev.yml` | CI again, release archive built **once** (`praxis-<sha>.tar.gz`, kept 90 days as a workflow artifact), deployed to dev |
 | Tag `vX.Y.Z` pushed by the owner | `deploy-prod.yml` | Checks the tag author and that the commit is on `main`, fetches the same archive (no rebuild), deploys it to production |
@@ -51,10 +51,10 @@ The unit is installed by `bootstrap.sh`: after changing it, copy it again to
 ## Deployment
 
 The runner connects as `deploy@VPS` with a key bound to one environment and sends the
-archive on stdin. The key's `command=` option (`/usr/local/sbin/praxis-deploy-ssh <env>`)
+archive on stdin. The key's `command=` option (`/usr/local/sbin/praxito-deploy-ssh <env>`)
 only accepts `deploy <commit-sha>`, so a stolen key gives no shell (SEC-01).
 
-`/usr/local/sbin/praxis-deploy <env> <sha>` (DEV-04):
+`/usr/local/sbin/praxito-deploy <env> <sha>` (DEV-04):
 
 1. unpacks the archive into `releases/<sha>` and checks its `REVISION`;
 2. builds the release's venv offline from its wheels (`--require-hashes`);
@@ -66,7 +66,7 @@ only accepts `deploy <commit-sha>`, so a stolen key gives no shell (SEC-01).
    to be added);
 7. on failure, restores the backup and restarts the previous release.
 
-Manual rollback, on the VPS: `sudo praxis-deploy prod <previous-sha> < /dev/null`
+Manual rollback, on the VPS: `sudo praxito-deploy prod <previous-sha> < /dev/null`
 (the last 5 releases stay on disk; restore a backup from `backups/` if a migration must
 be undone). Nightly backups to Google Drive and `praxito-restore`: [backups.md](backups.md).
 
@@ -86,7 +86,11 @@ per environment. It prints `VPS_HOST`, `VPS_SSH_PORT`, `VPS_KNOWN_HOSTS` and the
 keys. The SSH private keys are never printed: they go to
 `/root/praxis-bootstrap/DEPLOY_SSH_KEY_{DEV,PROD}` (root only); copy them into GitHub, then
 delete the files. To rotate them, run
-`sed -i '/praxis-deploy-ssh /d' /home/deploy/.ssh/authorized_keys` and the script again.
+`sed -i '/praxito-deploy-ssh /d' /home/deploy/.ssh/authorized_keys` and the script again.
+On a VPS set up before V1.5, the script also moves the `praxis-deploy`, `praxis-deploy-ssh`
+and `praxis-restore` commands to their `praxito-` names: scripts, sudo rule, and the forced
+command of the SSH keys already installed (the keys do not change). Until it is run, the old
+commands keep working.
 If `sshd` uses `AllowUsers` or `AllowGroups`, add `deploy`.
 
 Then add the public URL of each environment to its configuration file; the app refuses to

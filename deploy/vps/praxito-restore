@@ -25,20 +25,23 @@ secrets_file="/run/praxis/$env.env"
 service="praxis@$env"
 # shellcheck source=/dev/null
 port="$(. "/etc/praxis/$env.conf" && echo "${PRAXIS_PORT:?}")"
-[[ -x "$current/venv/bin/praxis-backup" ]] || die "no deployed release with praxis-backup in $current"
+backup_command="$current/venv/bin/praxito-backup"
+# Releases before V1.5 have it under its old name.
+[[ -x "$backup_command" ]] || backup_command="$current/venv/bin/praxis-backup"
+[[ -x "$backup_command" ]] || die "no deployed release with praxito-backup in $current"
 [[ -r "$secrets_file" ]] || die "missing $secrets_file: deploy once to write it"
 
 exec 9>"$base/.lock"
 flock -n 9 || die "a deploy of $env is running"
 
-as_praxis() {  # runs praxis-backup as praxis, with the runtime secrets of the environment
+as_praxis() {  # runs praxito-backup as praxis, with the runtime secrets of the environment
   local -a vars=()
   while IFS= read -r line; do
     [[ "$line" =~ ^[A-Z_][A-Z0-9_]*= ]] && vars+=("$line")
   done < "$secrets_file"
   runuser -u praxis -- env -i -C "$current" PATH=/usr/bin:/bin HOME="$data_dir" "${vars[@]}" \
     PRAXIS_ENVIRONMENT="$env" PRAXIS_DATABASE_URL="sqlite:///$data_dir/praxis.db" \
-    "$current/venv/bin/praxis-backup" "$@"
+    "$backup_command" "$@"
 }
 
 if [[ "$name" == list ]]; then

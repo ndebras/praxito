@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     # app process; it is off in tests.
     worker_enabled: bool = True
     worker_interval_seconds: int = 30
-    # Web Push: generate the keys with `praxis-vapid` (see docs). Push is off until set.
+    # Web Push: generate the keys with `praxito-vapid` (see docs). Push is off until set.
     vapid_public_key: str | None = None
     vapid_private_key: SecretStr | None = None
     # Contact the push services may use (VAPID "sub" claim): a mailto: address or an

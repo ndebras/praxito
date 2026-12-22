@@ -79,7 +79,7 @@ Protocol.
 | --- | --- |
 | `api/` | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, SQLite, managed with `uv` |
 | `web/` | React 19, Vite, TypeScript, MUI, TanStack Query, served by the API |
-| MCP | Official Python SDK, Streamable HTTP at `/mcp`, or stdio with `praxis-mcp` |
+| MCP | Official Python SDK, Streamable HTTP at `/mcp`, or stdio with `praxito-mcp` |
 | `deploy/` | Release archive, SOPS-encrypted secrets, systemd units, Apache example |
 
 One process serves the web app, the REST API and the MCP server. Sign-in goes through
@@ -119,7 +119,7 @@ procedure is in [docs/ci-cd.md](docs/ci-cd.md); in short:
    ([docs/secrets.md](docs/secrets.md)).
 3. Set `PRAXIS_ALLOWED_GITHUB_IDS` to your GitHub user id.
 4. Deploy a release archive with GitHub Actions (`deploy-dev.yml`, `deploy-prod.yml`) or
-   by hand with `praxis-deploy`.
+   by hand with `praxito-deploy`.
 5. In claude.ai, add a custom connector with the URL `<PRAXIS_BASE_URL>/mcp`.
 
 ## Documentation

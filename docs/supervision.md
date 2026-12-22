@@ -74,7 +74,7 @@ Monitors to create, with an email notification (the same SMTP account as the rem
 
 ## Backups
 
-After each successful backup, `praxis-backup` calls `PRAXIS_BACKUP_PING_URL`. Give it the
+After each successful backup, `praxito-backup` calls `PRAXIS_BACKUP_PING_URL`. Give it the
 push URL of the "Praxito backup" monitor: Uptime Kuma then raises an alert when no backup
 came for 25 hours, whatever the reason (Google access revoked, timer off, disk full).
 

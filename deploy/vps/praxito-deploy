@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploys one commit of Praxis to one environment (DEV-04), without Docker.
-#   praxis-deploy <dev|prod> <commit-sha> < praxis-<sha>.tar.gz
-#   praxis-deploy <dev|prod> <commit-sha> < /dev/null   (release already on disk:
+#   praxito-deploy <dev|prod> <commit-sha> < praxis-<sha>.tar.gz
+#   praxito-deploy <dev|prod> <commit-sha> < /dev/null   (release already on disk:
 #                                                        manual rollback)
 # Steps: unpack the release, build its venv offline, decrypt the secrets, back up
 # SQLite, migrate, switch and restart praxis@<env>, check /health. On failure:
@@ -14,11 +14,11 @@ readonly CONF=/etc/praxis
 readonly KEEP_RELEASES=5
 readonly KEEP_BACKUP_DAYS=30
 
-log() { printf '[praxis-deploy %s] %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
+log() { printf '[praxito-deploy %s] %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
 die() { log "ERROR: $*"; exit 1; }
 
 env="${1:-}"; sha="${2:-}"
-[[ "$env" == dev || "$env" == prod ]] || die "usage: praxis-deploy <dev|prod> <commit-sha>"
+[[ "$env" == dev || "$env" == prod ]] || die "usage: praxito-deploy <dev|prod> <commit-sha>"
 [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "invalid commit SHA"
 
 base="$ROOT/$env"

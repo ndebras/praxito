@@ -1,9 +1,9 @@
-"""`praxis-backup`: back up, list and fetch backups of this environment's database.
+"""`praxito-backup`: back up, list and fetch backups of this environment's database.
 
-    praxis-backup run                     back up now, then delete expired backups
-    praxis-backup list                    backups in Drive, newest first
-    praxis-backup fetch [NAME] DEST       download a backup (default: newest), uncompressed
-    praxis-backup fetch-files NAME        put back the attached files of that backup
+    praxito-backup run                     back up now, then delete expired backups
+    praxito-backup list                    backups in Drive, newest first
+    praxito-backup fetch [NAME] DEST       download a backup (default: newest), uncompressed
+    praxito-backup fetch-files NAME        put back the attached files of that backup
 
 Runs with the environment of praxis@<env> (systemd unit praxis-backup@<env>).
 """
@@ -44,11 +44,11 @@ def ping(settings: Settings) -> None:
     try:
         httpx.get(settings.backup_ping_url.get_secret_value(), timeout=10).raise_for_status()
     except httpx.HTTPError as error:  # the URL is a secret: only the kind of error is shown
-        print(f"praxis-backup: supervision not told ({type(error).__name__})", file=sys.stderr)
+        print(f"praxito-backup: supervision not told ({type(error).__name__})", file=sys.stderr)
 
 
 def main(argv: list[str] | None = None, settings: Settings | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="praxis-backup", description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(prog="praxito-backup", description=__doc__.split("\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("run", help="back up now, then delete expired backups")
     commands.add_parser("list", help="backups in Drive, newest first")
@@ -58,7 +58,7 @@ def main(argv: list[str] | None = None, settings: Settings | None = None) -> int
     files.add_argument("name", help="name of the database backup")
     args = parser.parse_args(argv)
 
-    logging.basicConfig(level=logging.INFO, format="praxis-backup: %(message)s")
+    logging.basicConfig(level=logging.INFO, format="praxito-backup: %(message)s")
     settings = settings or get_settings()
     try:
         drive = drive_client(settings)
@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None, settings: Settings | None = None) -> int
             chosen = fetch_backup(settings, drive, name, destination)
             print(f"{chosen.name} -> {destination}")
     except (BackupError, DriveError) as error:
-        print(f"praxis-backup: {error}", file=sys.stderr)
+        print(f"praxito-backup: {error}", file=sys.stderr)
         return 1
     return 0
 

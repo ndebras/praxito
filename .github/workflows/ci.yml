@@ -128,6 +128,7 @@ jobs:
           done
 
   deploy-script:
+    # The branch rules of main require this check by its name: change both together.
     name: Deploy script (praxis-deploy)
     runs-on: ubuntu-24.04
     steps:
@@ -151,4 +152,4 @@ jobs:
           grep " sops-v$SOPS_VERSION.linux.amd64\$" checksums.txt | sha256sum -c -
           sudo install -m 755 "sops-v$SOPS_VERSION.linux.amd64" /usr/local/bin/sops
           rm "sops-v$SOPS_VERSION.linux.amd64" checksums.txt
-          sudo deploy/tests/test-praxis-deploy.sh "/tmp/release/praxis-$GITHUB_SHA.tar.gz" "$GITHUB_SHA"
+          sudo deploy/tests/test-praxito-deploy.sh "/tmp/release/praxis-$GITHUB_SHA.tar.gz" "$GITHUB_SHA"

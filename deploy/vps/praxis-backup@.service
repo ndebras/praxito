@@ -15,7 +15,8 @@ Environment=PRAXIS_ENVIRONMENT=%i
 Environment=PRAXIS_DATABASE_URL=sqlite:////srv/praxis/%i/data/praxis.db
 Environment=PYTHONUNBUFFERED=1
 WorkingDirectory=/srv/praxis/%i/current
-ExecStart=/srv/praxis/%i/current/venv/bin/praxis-backup run
+# Releases before V1.5 only have the command under its old name, praxis-backup.
+ExecStart=/bin/sh -c 'if [ -x venv/bin/praxito-backup ]; then exec venv/bin/praxito-backup run; else exec venv/bin/praxis-backup run; fi'
 TimeoutStartSec=15min
 Nice=10
 IOSchedulingClass=idle

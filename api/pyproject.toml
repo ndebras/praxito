@@ -22,9 +22,11 @@ dependencies = [
 ]
 
 [project.scripts]
-praxis-mcp = "praxis.mcp.stdio:main"
+praxito-mcp = "praxis.mcp.stdio:main"
+praxito-backup = "praxis.backup.cli:entrypoint"
+# Name before V1.5, still called by the systemd unit of a VPS not updated yet.
 praxis-backup = "praxis.backup.cli:entrypoint"
-praxis-vapid = "praxis.vapid:main"
+praxito-vapid = "praxis.vapid:main"
 
 [dependency-groups]
 dev = [

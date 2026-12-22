@@ -50,7 +50,7 @@ current deployment), each reminder goes out once.
 Keys are generated once per environment:
 
 ```sh
-cd api && uv run praxis-vapid
+cd api && uv run praxito-vapid
 ```
 
 It prints `PRAXIS_VAPID_PUBLIC_KEY` and `PRAXIS_VAPID_PRIVATE_KEY`; put both in
