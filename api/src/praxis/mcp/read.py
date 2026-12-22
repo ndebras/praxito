@@ -297,7 +297,8 @@ def parse_quick_add(
     text: Annotated[str, Field(max_length=2000, description="A sentence in English or French")],
 ) -> CallToolResult:
     """Shows how Praxito understands a quick add sentence, without creating anything:
-    title, date and time, recurrence, priority (p1-p4), #project, @labels, {deadline}.
+    title, date and time, recurrence, priority (p1-p4), #project, @labels, {deadline},
+    !30min (a reminder before the time).
     """
     with transaction(oauth.SCOPE_READ) as (session, actor):
         found = quick_add.preview(session, actor, text)
@@ -316,6 +317,7 @@ def parse_quick_add(
         "recurrence_until": r.recurrence_until,
         "deadline": r.deadline_date,
         "duration_minutes": r.duration_minutes,
+        "reminders_minutes_before": r.reminders or None,
     }
     data = {key: value for key, value in data.items() if value is not None}
     return answer(f"Understood as {r.content!r}.", data)

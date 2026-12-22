@@ -47,6 +47,10 @@ class ParseResult:
     recurrence_until: date | None = None
     deadline_date: date | None = None
     duration_minutes: int | None = None
+    # Minutes before the task's time, in the order they are written.
+    reminders: list[int] = field(default_factory=list)
+    # `!30min` in a sentence without a time: it stays in the title.
+    untimed_reminders: list[str] = field(default_factory=list)
     tokens: list[Token] = field(default_factory=list)
 
 
@@ -80,7 +84,7 @@ class _Text:
         # Masked spans become a single space, then spaces are collapsed.
         kept = re.sub(f"{MASK}+", " ", self.masked)
         kept = re.sub(r"\s+", " ", kept).strip()
-        kept = re.sub(r"\s+([,.;:!?])", r"\1", kept).strip(" ,;:-")
+        kept = re.sub(r"\s+([,.;:?]|!(?!\w))", r"\1", kept).strip(" ,;:-")
         links = iter(self.links)
         return re.sub(f"{LINK_START}{LINK_REST}*", lambda _: next(links, ""), kept)
 
@@ -92,6 +96,14 @@ DURATION = re.compile(
     r"|(?P<m>\d+)\s*(?:min|mins|minutes?|m))(?![\w])",
     re.IGNORECASE,
 )
+# `!30min`, `!1h30`, `!2 days`. Not the ! of `every! 3 days`, nor one that ends a word.
+REMINDER = re.compile(
+    r"(?<![\w!])!(?:(?P<d>\d{1,3})\s*(?:days?|jours?|d|j)"
+    r"|(?P<h>\d{1,3})\s*(?:hours?|heures?|hrs?|h)(?:(?P<hm>\d{1,2})(?:min|m)?)?"
+    r"|(?P<m>\d{1,5})\s*(?:minutes?|mins?|mn|m))(?:\s+(?:before|avant))?(?![\w:])",
+    re.IGNORECASE,
+)
+REMINDER_MAX = 7 * 24 * 60
 PRIORITY = re.compile(r"(?<![\w])p([1-4])(?![\w])", re.IGNORECASE)
 LABEL = re.compile(r"(?<![\w@])@([\w][\w\-./]*)", re.UNICODE)
 HASH = re.compile(r"(?<![\w#])#(?!\s)")
@@ -122,6 +134,7 @@ def parse(
     sections: list[str] | None = None,
     parse_dates: bool = True,
     ignored: list[tuple[int, int]] | None = None,
+    timed: bool = False,
 ) -> ParseResult:
     """Parses a quick add sentence.
 
@@ -129,6 +142,9 @@ def parse(
     project when such a project exists, so that "#1 priority" stays in the title.
     Names may contain spaces; the longest match wins. `ignored` lists spans that the
     user un-highlighted: they stay in the title.
+
+    A reminder (`!30min`) counts back from the time of the task: without one in the
+    sentence, it stays in the title, unless `timed` says that the task has a time anyway.
     """
     t = _Text(text, ignored or [])
     result = ParseResult(content="")
@@ -164,6 +180,21 @@ def parse(
             result.recurrence_text = re.sub(r"\s+", " ", text[rec_match.start() : end].strip())
             t.take("recurrence", rec_match.start(), end, rule.rrule)
 
+    # Before the times, as `!1h30` holds one.
+    reminder_spans: list[tuple[int, int]] = []
+    for match in list(REMINDER.finditer(t.masked)) if parse_dates else []:
+        minutes = (
+            int(match["d"] or 0) * 1440
+            + int(match["h"] or 0) * 60
+            + int(match["hm"] or 0)
+            + int(match["m"] or 0)
+        )
+        if minutes <= REMINDER_MAX and not t.is_ignored(match.start(), match.end()):
+            if minutes not in result.reminders:
+                result.reminders.append(minutes)
+            reminder_spans.append((match.start(), match.end()))
+            t.take("reminder", match.start(), match.end(), minutes)
+
     if (dur := DURATION.search(t.masked)) and not t.is_ignored(dur.start(), dur.end()):
         minutes = int(dur["m"]) if dur["m"] else int(dur["h"]) * 60 + int(dur["hm"] or 0)
         if minutes > 0:
@@ -184,6 +215,17 @@ def parse(
             else:
                 result.due_date = date_value
             t.take("date", date_match.start(), date_match.end(), date_value.isoformat())
+
+    if reminder_spans and result.due_time is None and not timed:
+        kept = parse(
+            text,
+            today=today,
+            projects=projects,
+            sections=sections,
+            ignored=[*(ignored or []), *reminder_spans],
+        )
+        kept.untimed_reminders = [text[start:end] for start, end in reminder_spans]
+        return kept
 
     if result.recurrence_rule is not None:
         result.due_date = _first_occurrence(

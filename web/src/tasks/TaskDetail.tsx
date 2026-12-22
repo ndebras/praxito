@@ -32,7 +32,7 @@ import { MarkdownEditor } from "../markdown/MarkdownEditor";
 import { useLinkTitles } from "./linkTitles";
 import { useTaskActions } from "./TaskActions";
 import { TitleField } from "./TitleField";
-import { readTitle, type TitleChange as TaskPatch } from "./titleWords";
+import { asTyped, readTitle, type TitleChange as TaskPatch } from "./titleWords";
 import { withDescendants } from "./projection";
 import { fetchProjectTasks, refreshTasksAndLabels, taskKeys, taskTree } from "./useTasks";
 
@@ -130,7 +130,7 @@ function RecurrenceField({ task, onSave }: { task: Task; onSave: (patch: TaskPat
       for (const phrase of repeatPhrases(text)) {
         const parsed = await unwrap(api.POST("/api/v1/quick-add/parse", { body: { text: phrase, parse_dates: true } }));
         // Words left over mean that it was read as something else.
-        if (!parsed.recurrence_rule || parsed.content.trim()) continue;
+        if (!parsed.recurrence_rule || parsed.content.trim() || parsed.reminders.length > 0) continue;
         return onSave({
           recurrence_text: parsed.recurrence_text,
           recurrence_rule: parsed.recurrence_rule,
@@ -256,6 +256,19 @@ export function previousValues(task: Task, patch: TaskPatch): TaskPatch {
   return previous as TaskPatch;
 }
 
+/** Adds reminders, in minutes before the task's time, that it does not have yet; returns their ids. */
+async function addReminders(taskId: string, minutes: number[]): Promise<string[]> {
+  if (minutes.length === 0) return [];
+  const path = { task_id: taskId };
+  const existing = await unwrap(api.GET("/api/v1/tasks/{task_id}/reminders", { params: { path } }));
+  const added = [];
+  for (const minutes_before of minutes) {
+    if (existing.some((r) => r.minutes_before === minutes_before)) continue;
+    added.push((await unwrap(api.POST("/api/v1/tasks/{task_id}/reminders", { params: { path }, body: { minutes_before } }))).id);
+  }
+  return added;
+}
+
 function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
   const client = useQueryClient();
   const { remove, offerUndo, completeAndReset } = useTaskActions();
@@ -270,11 +283,18 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
   const labels = useQuery({ queryKey: ["labels"], queryFn: fetchLabels });
   const update = useMutation({
     // The patch may take a request to work out; the panel can be closed meanwhile.
-    mutationFn: async ({ before, patch }: { before: Task; patch: TaskPatch | (() => Promise<TaskPatch>) }) => {
+    mutationFn: async ({ before, patch }: { before: Task; patch: TaskPatch | (() => Promise<{ change: TaskPatch; reminders: number[] }>) }) => {
       const send = (body: TaskPatch) => unwrap(api.PATCH("/api/v1/tasks/{task_id}", { params: { path: { task_id: before.id } }, body: body as never }));
-      const change = typeof patch === "function" ? await patch() : patch;
+      const { change, reminders } = typeof patch === "function" ? await patch() : { change: patch, reminders: [] };
       const saved = await send(change);
-      return { saved, undo: () => send(previousValues(before, change)) };
+      const added = await addReminders(before.id, reminders);
+      return {
+        saved,
+        undo: async () => {
+          for (const id of added) await unwrap(api.DELETE("/api/v1/reminders/{reminder_id}", { params: { path: { reminder_id: id } } }));
+          return send(previousValues(before, change));
+        },
+      };
     },
     onSuccess: ({ saved, undo }) => {
       client.setQueryData(taskKeys.detail(saved.id), saved);
@@ -285,7 +305,7 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
   const save = (patch: TaskPatch) => update.mutate({ before: task, patch });
   const saveTitle = async (title: string, kept: Span[]) => {
     // Unread (no answer), the title is saved as it is typed.
-    const patch = () => readTitle(task, title, kept).then((r) => r.change, () => ({ content: title }));
+    const patch = () => readTitle(task, title, kept).catch(() => asTyped(title));
     return (await update.mutateAsync({ before: task, patch })).saved;
   };
   const tree = projectTree(projects.data ?? []);

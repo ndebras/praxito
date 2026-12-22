@@ -31,7 +31,7 @@ const preview = {
   recurrence_until: null,
   deadline_date: "2027-01-10",
   duration_minutes: 30,
-  unknown_projects: [],
+  unknown_projects: [], reminders: [], untimed_reminders: [],
   tokens: [],
 };
 

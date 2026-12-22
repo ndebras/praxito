@@ -2,6 +2,8 @@
 
 from datetime import date, time
 
+import pytest
+
 from praxis.quickadd import parse
 from praxis.quickadd.dates import find_date, find_time
 
@@ -192,3 +194,44 @@ def test_nothing_is_read_inside_a_link() -> None:
     result = parse("https://a.be/monday/@x/p1 tomorrow https://b.be", today=TODAY)
     assert result.content == "https://a.be/monday/@x/p1 https://b.be"
     assert result.priority is None and not result.labels
+
+
+@pytest.mark.parametrize(
+    ("typed", "minutes"),
+    [
+        ("!30min", 30),
+        ("!30 min before", 30),
+        ("!5m", 5),
+        ("!0min", 0),
+        ("!1h", 60),
+        ("!1h30", 90),
+        ("!2 heures avant", 120),
+        ("!1 day", 1440),
+        ("!7j", 10080),
+    ],
+)
+def test_reminders_before_the_time(typed: str, minutes: int) -> None:
+    result = parse(f"Call Ann {typed} tomorrow 15:00 p2", today=TODAY)
+    assert (result.content, result.reminders) == ("Call Ann", [minutes])
+    assert (result.due_time, result.priority) == (time(15), 2)
+    [token] = [t for t in result.tokens if t.kind == "reminder"]
+    assert token.text == typed
+
+
+def test_reminders_do_not_hide_other_words() -> None:
+    result = parse("Take the pills every! 3 days at 9:00 !1h !10min !1h", today=TODAY)
+    assert result.reminders == [60, 10]
+    assert result.recurrence_from_completion and result.recurrence_rule == "FREQ=DAILY;INTERVAL=3"
+    assert result.content == "Take the pills"
+    for text in ("Done!30min 15:00", "Attention ! 30 min 15:00", "Win !9:00", "Run !30k 15:00"):
+        assert parse(text, today=TODAY).reminders == []
+    assert parse("Call !8 days 15:00", today=TODAY).content == "Call !8 days"
+    assert parse("Call 15:00 !1h", today=TODAY, parse_dates=False).content == "Call 15:00 !1h"
+    assert parse("Call 15:00 !1h", today=TODAY, ignored=[(11, 14)]).content == "Call !1h"
+
+
+def test_a_reminder_without_a_time_stays_in_the_title() -> None:
+    result = parse("Call Ann tomorrow !1h30 p1", today=TODAY)
+    assert (result.content, result.untimed_reminders) == ("Call Ann !1h30", ["!1h30"])
+    assert (result.due_time, result.reminders, result.priority) == (None, [], 1)
+    assert parse("Call Ann !1h30", today=TODAY, timed=True).reminders == [90]
