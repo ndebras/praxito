@@ -22,7 +22,7 @@ import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from
 import { useNavigate } from "react-router";
 import { api, unwrap, type QuickAddPreview as Preview, type Task } from "../api/client";
 import { useProjects } from "../app/projects";
-import { beforeLabel } from "../reminders/Reminders";
+import { beforeLabel } from "../reminders/moments";
 import { dayLabel, isoToday, priorityColor, plainTitle } from "./format";
 import { Highlighted, type Span } from "./Highlighted";
 import { isTyping } from "./keys";

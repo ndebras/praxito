@@ -1,14 +1,15 @@
 """Reminders (PLA-06) and Web Push subscriptions (NOT-01)."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Request, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 
 from praxis import notify
 from praxis.api.deps import CurrentActor, Db
+from praxis.db import utcnow
 from praxis.domain import reminders
 from praxis.models import PushSubscription, UserSettings
 from praxis.settings import get_settings
@@ -42,6 +43,53 @@ def list_reminders(task_id: str, actor: CurrentActor, db: Db) -> list[ReminderOu
 def add_reminder(task_id: str, body: ReminderIn, actor: CurrentActor, db: Db) -> ReminderOut:
     reminder = reminders.add_reminder(
         db, actor, task_id, remind_at=body.remind_at, minutes_before=body.minutes_before
+    )
+    db.commit()
+    return ReminderOut.model_validate(reminder)
+
+
+@router.patch("/reminders/{reminder_id}")
+def change_reminder(reminder_id: str, body: ReminderIn, actor: CurrentActor, db: Db) -> ReminderOut:
+    """Gives a reminder another moment, of either kind."""
+    reminder = reminders.change_reminder(
+        db, actor, reminder_id, remind_at=body.remind_at, minutes_before=body.minutes_before
+    )
+    db.commit()
+    return ReminderOut.model_validate(reminder)
+
+
+class PostponeIn(BaseModel):
+    """Either `until`, or `minutes` from the notification button."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    until: datetime | None = Field(None, description="The new moment, with its offset")
+    minutes: int | None = Field(
+        None,
+        ge=1,
+        le=reminders.MAX_MINUTES_BEFORE,
+        description="That many minutes from now, for a reminder that has just gone off",
+    )
+    reminder_id: str | None = Field(None, description="Null: the automatic reminder")
+
+    @model_validator(mode="after")
+    def one_moment(self) -> "PostponeIn":
+        if (self.until is None) == (self.minutes is None):
+            raise ValueError("give either until or minutes")
+        return self
+
+
+@router.post("/tasks/{task_id}/reminders/postpone")
+def postpone_reminder(task_id: str, body: PostponeIn, actor: CurrentActor, db: Db) -> ReminderOut:
+    """Puts a reminder off. One before the task's time is skipped this time only."""
+    until = body.until or utcnow() + timedelta(minutes=body.minutes or 0)
+    reminder = reminders.postpone(
+        db,
+        actor,
+        task_id,
+        until,
+        reminder_id=body.reminder_id,
+        gone_off=body.minutes is not None,
     )
     db.commit()
     return ReminderOut.model_validate(reminder)

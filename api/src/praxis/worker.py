@@ -32,6 +32,8 @@ def _message(due: reminders.Due, settings: Settings) -> notify.Message:
         body=f"Reminder{at}" + (f": {task.description[:120]}" if task.description else ""),
         url=f"{settings.base_url.rstrip('/')}/today?task={task.id}",
         tag=f"reminder-{due.reminder.id if due.reminder else task.id}",
+        task_id=task.id,
+        reminder_id=due.reminder.id if due.reminder else None,
     )
 
 

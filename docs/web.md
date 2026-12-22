@@ -445,9 +445,13 @@ Clearing the date also clears the time and the recurrence.
 Date and time use the browser's native pickers, so their display follows the browser's
 locale (24-hour with a European locale).
 
-**Reminders** (PLA-06) lists a task's reminders as chips (the cross deletes one) and adds
-one: presets before the task's time when it has one, or a moment, read in the user's
-zone. Code: `src/reminders/`.
+**Reminders** (PLA-06) lists a task's reminders with the moment each goes off, and
+whether it is past or skipped this time. The buttons of a row postpone it (10 minutes,
+1 hour, that evening, the next morning, or a chosen moment), change it or remove it. Common
+choices are added in a click: before the task's time when it has one, else this evening
+or tomorrow morning. **Other…** takes any duration before the task (minutes, hours, days) or a
+date and a time, read in the user's zone, and says when the reminder will go off before it is
+saved. Code: `src/reminders/` (`moments.ts` computes the moments as the server does).
 
 ## Installable app (PWA)
 

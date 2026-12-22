@@ -7,7 +7,7 @@ that answers 404 or 410 has forgotten the subscription: it is deleted.
 import json
 import logging
 import smtplib
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from email.message import EmailMessage
 
 from pywebpush import WebPushException, webpush
@@ -26,6 +26,8 @@ class Message:
     body: str
     url: str
     tag: str
+    task_id: str | None = None  # a reminder, which the notification can postpone
+    reminder_id: str | None = None  # None with a task: its automatic reminder
 
 
 def push_enabled(settings: Settings) -> bool:
@@ -46,9 +48,7 @@ def send_push(session: Session, settings: Settings, owner_id: str, message: Mess
     if not push_enabled(settings):
         return 0
     assert settings.vapid_private_key is not None  # noqa: S101 (checked above)
-    payload = json.dumps(
-        {"title": message.title, "body": message.body, "url": message.url, "tag": message.tag}
-    )
+    payload = json.dumps(asdict(message))
     sent = 0
     subscriptions = session.scalars(
         select(PushSubscription).where(PushSubscription.owner_id == owner_id)

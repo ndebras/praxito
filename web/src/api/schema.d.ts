@@ -1254,6 +1254,30 @@ export interface paths {
         delete: operations["delete_reminder_api_v1_reminders__reminder_id__delete"];
         options?: never;
         head?: never;
+        /**
+         * Change Reminder
+         * @description Gives a reminder another moment, of either kind.
+         */
+        patch: operations["change_reminder_api_v1_reminders__reminder_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/reminders/postpone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Postpone Reminder
+         * @description Puts a reminder off. One before the task's time is skipped this time only.
+         */
+        post: operations["postpone_reminder_api_v1_tasks__task_id__reminders_postpone_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -2194,6 +2218,27 @@ export interface components {
              */
             active: boolean;
         };
+        /**
+         * PostponeIn
+         * @description Either `until`, or `minutes` from the notification button.
+         */
+        PostponeIn: {
+            /**
+             * Until
+             * @description The new moment, with its offset
+             */
+            until?: string | null;
+            /**
+             * Minutes
+             * @description That many minutes from now, for a reminder that has just gone off
+             */
+            minutes?: number | null;
+            /**
+             * Reminder Id
+             * @description Null: the automatic reminder
+             */
+            reminder_id?: string | null;
+        };
         /** ProductivityOut */
         ProductivityOut: {
             /**
@@ -2780,6 +2825,11 @@ export interface components {
              * @description Whether the automatic reminder of the settings applies, if the task has a time
              */
             auto_reminder: boolean;
+            /**
+             * Auto Sent For
+             * @description The moment the automatic reminder last went off, or was put off, for
+             */
+            auto_sent_for: string | null;
             /** Labels */
             labels: string[];
             /** Is Completed */
@@ -5631,6 +5681,76 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_reminder_api_v1_reminders__reminder_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reminder_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    postpone_reminder_api_v1_tasks__task_id__reminders_postpone_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostponeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderOut"];
+                };
             };
             /** @description Validation Error */
             422: {
