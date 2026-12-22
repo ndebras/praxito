@@ -28,7 +28,7 @@ describe("Markdown through the editor", () => {
     "<b>no</b> <script>alert(1)</script>\n<div>x</div>",
     "![image](https://a.be/c.png) [ref][1]\n\n[1]: https://a.be",
     "[x](javascript:alert(1)) [y](/relative)",
-    "#tag\n+32 2 555 55 55\n--\nNicolas",
+    "#tag\n+32 2 555 55 55\n--\nAlex",
   ])("leaves the rest as it was typed: %j", (markdown) => {
     expect(again(markdown)).toBe(markdown);
   });

@@ -16,10 +16,10 @@ body{{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:2rem auto;paddin
 </head><body><h1>{title}</h1>{body}<p><a href="/">Praxito</a></p></body></html>"""
 
 PRIVACY = """
-<p>Praxito is a personal task manager run by Nicolas Debras for his own use. It has one
-user. No one else can sign in.</p>
+<p>Praxito is a personal task manager run by its owner for their own use. It has one
+user, its owner. No one else can sign in.</p>
 <h2>Data</h2>
-<p>Praxito stores the tasks, projects and labels that its user enters, his GitHub account
+<p>Praxito stores the tasks, projects and labels that its user enters, their GitHub account
 identifier and login, and the sessions and tokens needed to sign in. The data is stored on
 a server rented by its user and is never sold, shared or used for advertising.</p>
 <h2>Google user data</h2>
@@ -32,11 +32,12 @@ to the Google API Services User Data Policy, including the Limited Use requireme
 <p>Access to Google Drive can be revoked at any time at
 <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</p>
 <h2>Contact</h2>
-<p>Nicolas Debras, through <a href="https://github.com/ndebras">github.com/ndebras</a>.</p>
+<p>The owner of Praxito can be reached by opening an issue at
+<a href="https://github.com/ndebras/praxito/issues">github.com/ndebras/praxito/issues</a>.</p>
 """
 
 TERMS = """
-<p>Praxito is a personal application, run by Nicolas Debras for his own use only. It is
+<p>Praxito is a personal application, run by its owner for their own use only. It is
 not offered to the public: sign-in is limited to its owner's GitHub account.</p>
 <p>It is provided as is, without any warranty.</p>
 <p>See also the <a href="/privacy">privacy policy</a>.</p>
