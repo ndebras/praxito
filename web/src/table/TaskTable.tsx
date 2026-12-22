@@ -2,7 +2,7 @@ import RepeatIcon from "@mui/icons-material/Repeat";
 import { Box, ButtonBase, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, Typography } from "@mui/material";
 import type { Project, Task } from "../api/client";
 import { SELECTABLE, useSelectOnClick } from "../selection/selection";
-import { dayLabel, deadlineState, dueLabel, isOverdue, priorityColor } from "../tasks/format";
+import { dayLabel, deadlineState, dueLabel, isOverdue, priorityColor, plainTitle } from "../tasks/format";
 import { Markdown } from "../tasks/Markdown";
 import { useOpenTask } from "../tasks/TaskDetail";
 import { TaskCheckbox } from "../tasks/TaskList";
@@ -27,7 +27,7 @@ function Row({ task, today, project }: { task: Task; today: string; project?: Pr
           <ButtonBase
             {...selectable}
             onClick={(event) => select(event) || openTask(task.id)}
-            aria-label={`Open ${task.content}`}
+            aria-label={`Open ${plainTitle(task.content)}`}
             sx={{ display: "block", textAlign: "left", flexGrow: 1, borderRadius: 1 }}
           >
             <Typography variant="body2" sx={{ overflowWrap: "anywhere", ...(task.is_completed && { textDecoration: "line-through", color: "text.secondary" }) }}>
@@ -38,7 +38,7 @@ function Row({ task, today, project }: { task: Task; today: string; project?: Pr
             </Typography>
             {task.parent_content && (
               <Typography variant="caption" color="text.secondary" sx={{ display: "block", overflowWrap: "anywhere" }}>
-                In {task.parent_content}
+                In {plainTitle(task.parent_content)}
               </Typography>
             )}
           </ButtonBase>

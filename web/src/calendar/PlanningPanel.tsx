@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type Ref } from "react";
 import type { Project, Task } from "../api/client";
 import { projectTree } from "../app/projects";
-import { dueLabel, isOverdue } from "../tasks/format";
+import { dueLabel, isOverdue, plainTitle } from "../tasks/format";
 import { fetchUnscheduled, taskKeys, type CalendarSource } from "../tasks/useTasks";
 import { DEFAULT_MINUTES } from "./entries";
 
@@ -32,7 +32,7 @@ export function PlanningPanel({ source, projects, today, onOpen, ref }: { source
       eventData: (element) => {
         const task = tasks.current.find((t) => t.id === element.getAttribute(ITEM));
         if (!task) return { create: false };
-        return { title: task.content, duration: { minutes: task.duration_minutes ?? DEFAULT_MINUTES }, extendedProps: { task, projected: false, deadline: false, barColor: "var(--mui-palette-primary-main)" } };
+        return { title: plainTitle(task.content), duration: { minutes: task.duration_minutes ?? DEFAULT_MINUTES }, extendedProps: { task, projected: false, deadline: false, barColor: "var(--mui-palette-primary-main)" } };
       },
     });
     return () => draggable.destroy();
@@ -83,7 +83,7 @@ export function PlanningPanel({ source, projects, today, onOpen, ref }: { source
             <ListItem key={task.id} disablePadding>
               <ListItemButton {...{ [ITEM]: task.id }} onClick={() => onOpen(task.id)} sx={{ display: "block", cursor: "grab", py: 0.5, px: 1.5, WebkitTouchCallout: "none", userSelect: "none" }}>
                 <Typography variant="body2" noWrap>
-                  {task.content}
+                  {plainTitle(task.content)}
                 </Typography>
                 <Typography variant="caption" noWrap component="div" color="text.secondary">
                   {task.due_date && (

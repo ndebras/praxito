@@ -9,7 +9,7 @@ import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import RepeatIcon from "@mui/icons-material/Repeat";
 import { Box, ButtonBase, Checkbox, List, ListItem, Stack, Typography } from "@mui/material";
 import type { Project, Task } from "../api/client";
-import { dayLabel, deadlineState, dueLabel, durationLabel, isOverdue, priorityColor } from "./format";
+import { dayLabel, deadlineState, dueLabel, durationLabel, isOverdue, priorityColor, plainTitle } from "./format";
 import { firstLine } from "../markdown/doc";
 import { Markdown } from "./Markdown";
 import { RescheduleButton } from "./Reschedule";
@@ -33,10 +33,10 @@ function Meta({ task, today, project, nested }: { task: Task; today: string; pro
   // A sub-task shown without its parent says which task it belongs to.
   if (task.parent_content && !nested) {
     items.push(
-      <Box component="span" key="parent" aria-label={`Sub-task of ${task.parent_content}`} sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, minWidth: 0 }}>
+      <Box component="span" key="parent" aria-label={`Sub-task of ${plainTitle(task.parent_content)}`} sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, minWidth: 0 }}>
         <SubdirectoryArrowRightIcon sx={{ fontSize: 14 }} />
         <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 200 }}>
-          {task.parent_content}
+          {plainTitle(task.parent_content)}
         </Box>
       </Box>,
     );
@@ -122,7 +122,7 @@ export function TaskCheckbox({ task }: { task: Task }) {
         checked={selection.ids.has(task.id)}
         disabled={task.is_completed}
         onClick={select}
-        slotProps={{ input: { "aria-label": `Select ${task.content}` } }}
+        slotProps={{ input: { "aria-label": `Select ${plainTitle(task.content)}` } }}
         sx={{ ml: -1, mt: -0.5 }}
       />
     );
@@ -134,7 +134,7 @@ export function TaskCheckbox({ task }: { task: Task }) {
       onChange={() => (task.is_completed ? reopen(task) : complete(task))}
       icon={<RadioButtonUncheckedIcon />}
       checkedIcon={<CheckCircleIcon />}
-      slotProps={{ input: { "aria-label": `${task.is_completed ? "Reopen" : "Complete"} ${task.content}` } }}
+      slotProps={{ input: { "aria-label": `${task.is_completed ? "Reopen" : "Complete"} ${plainTitle(task.content)}` } }}
       sx={{ color: priorityColor(task.priority), "&.Mui-checked": { color: priorityColor(task.priority) }, ml: -1, mt: -0.5 }}
     />
   );
@@ -152,7 +152,7 @@ export function TaskRowContent({ task, today, project, nested }: { task: Task; t
       <ButtonBase
         {...selectable}
         onClick={(event) => select(event) || openTask(task.id)}
-        aria-label={`Open ${task.content}`}
+        aria-label={`Open ${plainTitle(task.content)}`}
         sx={{ display: "block", textAlign: "left", minWidth: 0, flexGrow: 1, pt: 0.5, pb: 0.25, borderRadius: 1 }}
       >
         <Typography sx={{ overflowWrap: "anywhere", ...(task.is_completed && { textDecoration: "line-through", color: "text.secondary" }) }}>

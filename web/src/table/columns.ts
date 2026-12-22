@@ -1,4 +1,5 @@
 import type { Project, Task } from "../api/client";
+import { plainTitle } from "../tasks/format";
 
 export type Column = "name" | "date" | "deadline" | "priority" | "project" | "labels";
 export type TableSort = { by: Column; descending: boolean };
@@ -18,7 +19,7 @@ export const projectName = (project?: Project) => (project?.is_inbox ? "Inbox" :
 function valueOf(task: Task, by: Column, projects: Map<string, Project>): string | null {
   switch (by) {
     case "name":
-      return task.content;
+      return plainTitle(task.content);
     case "date":
       // Within a day, tasks without a time come after the others.
       return task.due_date && `${task.due_date} ${task.due_time ?? "99"}`;

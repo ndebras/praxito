@@ -89,3 +89,8 @@ export function quickDates(today: string): { label: string; date: string }[] {
     { label: "Next week", date: addDays(today, 8 - weekday) },
   ];
 }
+
+/** A title with the text of its links in place of their Markdown, where it cannot show them. */
+export function plainTitle(title: string): string {
+  return title.replace(/\[([^\]\n]+)\]\((?:https?:\/\/|mailto:)[^)\s]+\)/g, "$1");
+}

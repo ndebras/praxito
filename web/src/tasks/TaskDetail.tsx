@@ -22,11 +22,12 @@ import { api, unwrap, type Task } from "../api/client";
 import { projectTree, useProjects } from "../app/projects";
 import { useSections } from "../sections/sections";
 import { useMe } from "../app/session";
-import { isoToday, priorityColor } from "./format";
+import { isoToday, priorityColor, plainTitle } from "./format";
 import { repeatChoices, repeatPhrases } from "./repeat";
 import { Comments } from "../comments/Comments";
 import { Reminders } from "../reminders/Reminders";
 import { MarkdownEditor } from "../markdown/MarkdownEditor";
+import { useLinkTitles } from "./linkTitles";
 import { useTaskActions } from "./TaskActions";
 import { withDescendants } from "./projection";
 import { fetchProjectTasks, taskKeys, taskTree } from "./useTasks";
@@ -77,9 +78,23 @@ function BlurField({
     setSeen(value);
     setDraft(value);
   }
+  const input = useRef<HTMLInputElement>(null);
+  const latest = useRef(draft);
+  useEffect(() => {
+    latest.current = draft;
+  }, [draft]);
+  const links = useLinkTitles((change) => {
+    const text = change(latest.current);
+    if (text === latest.current) return;
+    setDraft(text);
+    // Left before the title came: it was saved with the address alone.
+    if (document.activeElement !== input.current) onSave(text);
+  });
   return (
     <TextField
       {...props}
+      inputRef={input}
+      onPaste={links.onPaste}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => draft !== value && onSave(draft)}
@@ -215,7 +230,7 @@ function ParentField({ task, onError }: { task: Task; onError: (message: string)
       <MenuItem value="">None (top level)</MenuItem>
       {options.map((t) => (
         <MenuItem key={t.id} value={t.id} sx={{ pl: 2 + t.depth * 2 }}>
-          {t.content}
+          {plainTitle(t.content)}
         </MenuItem>
       ))}
     </TextField>

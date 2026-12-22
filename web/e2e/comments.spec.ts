@@ -53,3 +53,17 @@ test("a photo and a document attached to a comment", async ({ page }) => {
   await comments.getByRole("link", { name: /quote/ }).click();
   expect((await download).suggestedFilename()).toBe("quote.txt");
 });
+
+test("a file chosen but not sent is kept when the panel closes", async ({ page }) => {
+  const headers = { "X-CSRF-Token": await signIn(page) };
+  const post = async (path: string, data: object) => (await page.request.post(`/api/v1/${path}`, { data, headers })).json();
+  const project = await post("projects", { name: unique("E2E unsent") });
+  const task = await post("tasks", { content: "Paint the hall", project_id: project.id });
+  await page.goto(`/projects/${project.id}?task=${task.id}`);
+  const comments = page.getByRole("region", { name: "Comments" });
+  await comments.getByLabel("Files to attach").setInputFiles([{ name: "quote.txt", mimeType: "text/plain", buffer: Buffer.from("500 euros") }]);
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByText("Comment added")).toBeVisible();
+  await page.getByRole("button", { name: "Open Paint the hall" }).click();
+  await expect(comments.getByRole("link", { name: /quote/ })).toBeVisible();
+});

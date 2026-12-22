@@ -13,6 +13,7 @@ from praxis.api import (
     filters,
     karma,
     labels,
+    links,
     productivity,
     projects,
     quick_add,
@@ -63,5 +64,6 @@ def install_api(app: FastAPI) -> None:
         reminders,
         comments,
         attachments,
+        links,
     ):
         app.include_router(module.router, prefix="/api/v1")

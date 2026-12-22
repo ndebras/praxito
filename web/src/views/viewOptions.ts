@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Project, Task } from "../api/client";
 import type { ViewStyle } from "../app/projects";
 import type { TableSort } from "../table/columns";
-import { dayLabel, shortDay } from "../tasks/format";
+import { dayLabel, shortDay, plainTitle } from "../tasks/format";
 
 export type SortKey = "manual" | "date" | "deadline" | "priority" | "name" | "created" | "project";
 export type GroupKey = "none" | "date" | "deadline" | "priority" | "project" | "label";
@@ -118,7 +118,7 @@ function compare(a: Task, b: Task, sort: SortKey, projects: Map<string, Project>
     case "priority":
       return a.priority - b.priority;
     case "name":
-      return a.content.localeCompare(b.content, undefined, { sensitivity: "base" });
+      return plainTitle(a.content).localeCompare(plainTitle(b.content), undefined, { sensitivity: "base" });
     case "created":
       return b.created_at.localeCompare(a.created_at);
     case "project":

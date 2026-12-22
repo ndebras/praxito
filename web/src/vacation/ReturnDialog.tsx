@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { useProjects } from "../app/projects";
-import { quickDates, shortDay } from "../tasks/format";
+import { quickDates, shortDay, plainTitle } from "../tasks/format";
 import { useTaskActions } from "../tasks/TaskActions";
 import { taskKeys } from "../tasks/useTasks";
 import type { Return } from "./vacation";
@@ -63,12 +63,12 @@ export function ReturnDialog({ back, today, onClose }: { back: Return; today: st
         <List dense aria-label="Tasks due during the vacation">
           {back.tasks.map((task) => (
             <ListItem key={task.id} disablePadding>
-              <ListItemButton role="checkbox" aria-checked={!left.has(task.id)} aria-label={task.content} onClick={() => toggle(task.id)} sx={{ px: 0 }}>
+              <ListItemButton role="checkbox" aria-checked={!left.has(task.id)} aria-label={plainTitle(task.content)} onClick={() => toggle(task.id)} sx={{ px: 0 }}>
                 <ListItemIcon sx={{ minWidth: 0 }}>
                   <Checkbox edge="start" tabIndex={-1} disableRipple checked={!left.has(task.id)} slotProps={{ input: { "aria-hidden": true } }} />
                 </ListItemIcon>
                 <ListItemText
-                  primary={task.content}
+                  primary={plainTitle(task.content)}
                   secondary={[task.due_date && shortDay(task.due_date), projects?.find((p) => p.id === task.project_id)?.name].filter(Boolean).join(" · ")}
                   slotProps={{ primary: { sx: { overflowWrap: "anywhere" } } }}
                 />

@@ -1,7 +1,7 @@
 import { Alert, Box, Button, CircularProgress, List, ListItem, ListItemText, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import { useProjects } from "../app/projects";
-import { shortDay } from "../tasks/format";
+import { shortDay, plainTitle } from "../tasks/format";
 import { fetchTrash, taskKeys, useSetDeleted } from "../tasks/useTasks";
 
 /** Deleted tasks, latest first, each with Restore. */
@@ -44,14 +44,14 @@ export function TrashPage() {
               key={task.id}
               divider
               secondaryAction={
-                <Button size="small" aria-label={`Restore ${task.content}`} disabled={restore.isPending} onClick={() => restore.mutate({ task, deleted: false })}>
+                <Button size="small" aria-label={`Restore ${plainTitle(task.content)}`} disabled={restore.isPending} onClick={() => restore.mutate({ task, deleted: false })}>
                   Restore
                 </Button>
               }
               sx={{ pr: 12 }}
             >
               <ListItemText
-                primary={task.content}
+                primary={plainTitle(task.content)}
                 secondary={`${projectName(task.project_id)} · deleted ${task.deleted_at ? shortDay(task.deleted_at.slice(0, 10)) : ""}`}
                 slotProps={{ primary: { sx: { overflowWrap: "anywhere" } } }}
               />

@@ -37,31 +37,50 @@ export function useFiles(initial: Attachment[]) {
   const [files, setFiles] = useState(initial);
   const [pending, setPending] = useState(0);
   const [errors, setErrors] = useState<string[]>([]);
+  // The files as they are now, and the uploads on their way: they outlive the form.
+  const latest = useRef(initial);
+  const uploads = useRef(new Set<Promise<void>>());
+  const change = (next: Attachment[]) => {
+    latest.current = next;
+    setFiles(next);
+  };
   const add = async (chosen: File[]) => {
     setErrors([]);
     setPending((n) => n + chosen.length);
-    await Promise.all(
+    const all = Promise.all(
       chosen.map(async (file) => {
         try {
           if (file.size > maxMb * 1024 * 1024) throw new Error(`larger than ${maxMb} MB`);
           const added = await upload(file);
-          setFiles((all) => [...all, added]);
+          change([...latest.current, added]);
         } catch (error) {
           setErrors((all) => [...all, `${file.name}: ${(error as Error).message}`]);
         } finally {
           setPending((n) => n - 1);
         }
       }),
-    );
+    ).then(() => undefined);
+    uploads.current.add(all);
+    await all;
+    uploads.current.delete(all);
   };
+  /** The files once everything is uploaded. */
+  const settled = async () => {
+    await Promise.all(uploads.current);
+    return latest.current;
+  };
+  /** Whether files were added or removed, uploads on their way included. */
+  const changed = () => uploads.current.size > 0 || latest.current.map((f) => f.id).join() !== initial.map((f) => f.id).join();
   return {
     files,
     pending,
     errors,
     maxMb,
     add,
-    remove: (id: string) => setFiles((all) => all.filter((f) => f.id !== id)),
-    reset: () => (setFiles(initial), setErrors([])),
+    settled,
+    changed,
+    remove: (id: string) => change(latest.current.filter((f) => f.id !== id)),
+    reset: () => (change(initial), setErrors([])),
   };
 }
 

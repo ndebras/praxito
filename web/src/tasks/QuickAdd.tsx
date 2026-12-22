@@ -22,9 +22,11 @@ import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from
 import { useNavigate } from "react-router";
 import { api, unwrap, type QuickAddPreview as Preview, type Task } from "../api/client";
 import { useProjects } from "../app/projects";
-import { dayLabel, isoToday, priorityColor } from "./format";
+import { dayLabel, isoToday, priorityColor, plainTitle } from "./format";
 import { Highlighted, type Span } from "./Highlighted";
 import { isTyping } from "./keys";
+import { replaceUrl, useLinkTitles } from "./linkTitles";
+import { Markdown } from "./Markdown";
 import { pasteLines, type PastedLine } from "./pasteLines";
 
 const DEBOUNCE_MS = 200;
@@ -61,7 +63,7 @@ function PreviewChips({ preview, today, defaults }: { preview: Preview; today: s
   return (
     <Box aria-label="Preview" role="group" sx={{ mt: 1.5 }}>
       <Typography variant="body2" color="text.secondary">
-        Title: <strong>{preview.content || "—"}</strong>
+        Title: <strong>{preview.content ? <Markdown text={preview.content} links={false} /> : "—"}</strong>
       </Typography>
       <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", mt: 1 }}>
         {chips.map((chip) => (
@@ -145,9 +147,24 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
     setIgnored((spans) =>
       spans.some(([s, e]) => s === start && e === end) ? spans.filter(([s, e]) => s !== start || e !== end) : [...spans, [start, end]],
     );
+  // The sentence as it is now, for what waits for the title of a pasted link.
+  const latest = useRef(text);
+  useEffect(() => {
+    latest.current = text;
+  }, [text]);
+  const links = useLinkTitles((change, url, link) => {
+    const at = replaceUrl(latest.current, url, link)?.at;
+    latest.current = change(latest.current);
+    setText(latest.current);
+    // The pieces kept in the title move with what is before them.
+    const moved = link.length - url.length;
+    if (at !== undefined) setIgnored((spans) => spans.map(([s, e]): Span => (s > at ? [s + moved, e + moved] : [s, e])));
+  });
+  const [waiting, setWaiting] = useState(false);
+  const closed = useRef(false);
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
     const lines = pasteLines(event.clipboardData.getData("text"));
-    if (lines.length < 2) return;
+    if (lines.length < 2) return links.onPaste(event);
     event.preventDefault();
     setPasted(lines);
   };
@@ -164,6 +181,7 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
   });
 
   const close = () => {
+    closed.current = true;
     setOpen(false);
     setAddedCount(1);
     create.reset();
@@ -171,7 +189,13 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (text.trim()) create.mutate(text.trim());
+    if (!text.trim() || waiting) return;
+    setWaiting(true);
+    closed.current = false;
+    void links.settled().then(() => {
+      setWaiting(false);
+      if (!closed.current && latest.current.trim()) create.mutate(latest.current.trim());
+    });
   };
 
   const addedProject = added ? projects.data?.find((p) => p.id === added.project_id) : undefined;
@@ -261,7 +285,7 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
         </DialogContent>
         <DialogActions>
           <Button onClick={close}>Cancel</Button>
-          <Button type="submit" variant="contained" disabled={!text.trim() || create.isPending}>
+          <Button type="submit" variant="contained" disabled={!text.trim() || waiting || create.isPending}>
             Add task
           </Button>
         </DialogActions>
@@ -303,7 +327,7 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
         open={added !== null}
         autoHideDuration={6000}
         onClose={(_, reason) => reason !== "clickaway" && setAdded(null)}
-        message={addedCount > 1 ? `Added ${addedCount} tasks to ${addedWhere}` : `Added “${added?.content}” to ${addedWhere}`}
+        message={addedCount > 1 ? `Added ${addedCount} tasks to ${addedWhere}` : `Added “${plainTitle(added?.content ?? "")}” to ${addedWhere}`}
         action={
           <Button color="primary" size="small" onClick={show}>
             Show

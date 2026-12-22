@@ -17,6 +17,7 @@ from praxis.domain.actor import Actor
 from praxis.domain.errors import InvalidError
 from praxis.models import Project, Section, Task
 from praxis.quickadd import ParseResult, parse
+from praxis.quickadd.parser import LINK
 
 # `#word` left in the title once known projects are taken out.
 UNKNOWN_PROJECT = re.compile(r"(?:^|(?<=\s))#([^\s#@]+)")
@@ -35,7 +36,7 @@ class Preview:
         """`#Name` words that match no project: they stay in the title."""
         if self.project is not None:
             return []
-        return UNKNOWN_PROJECT.findall(self.result.content)
+        return UNKNOWN_PROJECT.findall(LINK.sub("", self.result.content))
 
 
 def preview(

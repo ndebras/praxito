@@ -2,6 +2,7 @@ import type { Project, Task } from "../api/client";
 import type { components } from "../api/schema";
 import { projectColor } from "../projects/colors";
 import type { ColorKey } from "../views/viewOptions";
+import { plainTitle } from "../tasks/format";
 
 export type Appointment = components["schemas"]["AppointmentOut"];
 export type CalendarData = components["schemas"]["CalendarOut"];
@@ -103,7 +104,7 @@ export function toEvents(data: CalendarData, tasks: Task[], by: ColorKey, source
     return [
       {
         id: `${task.id}:${entry.deadline ? "deadline" : entry.projected ? entry.day : "due"}`,
-        title: task.content,
+        title: plainTitle(task.content),
         start,
         end: entry.time ? addMinutes(start, task.duration_minutes ?? DEFAULT_MINUTES) : undefined,
         allDay: !entry.time,

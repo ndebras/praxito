@@ -1,30 +1,39 @@
 import { useRef } from "react";
+import { useLinkTitles } from "../tasks/linkTitles";
 
 /** The title of a new task, typed in its block: Enter or leaving the field saves it, Escape gives up. */
 export function DraftField({ onSave, onCancel }: { onSave: (text: string) => Promise<unknown>; onCancel: () => void }) {
   // Enter saves, then the field loses the focus: once is enough.
   const saving = useRef(false);
-  const save = async (text: string) => {
+  const input = useRef<HTMLInputElement>(null);
+  const links = useLinkTitles((change) => {
+    if (input.current) input.current.value = change(input.current.value);
+  });
+  const save = async (field: HTMLInputElement) => {
     if (saving.current) return;
-    if (!text.trim()) return onCancel();
+    if (!field.value.trim()) return onCancel();
     saving.current = true;
+    await links.settled();
+    if (!input.current) return; // given up meanwhile
     // Not saved: the text stays, to try again.
-    await onSave(text.trim()).catch(() => {
+    await onSave(field.value.trim()).catch(() => {
       saving.current = false;
     });
   };
   return (
     <input
+      ref={input}
+      onPaste={links.onPaste}
       autoFocus
       className="praxis-draft"
       aria-label="New task"
       placeholder="New task"
       maxLength={2000}
-      onBlur={(e) => void save(e.currentTarget.value)}
+      onBlur={(e) => void save(e.currentTarget)}
       onKeyDown={(e) => {
         // Not for the block around, which would open on Enter.
         e.stopPropagation();
-        if (e.key === "Enter") void save(e.currentTarget.value);
+        if (e.key === "Enter") void save(e.currentTarget);
         if (e.key === "Escape") {
           saving.current = true;
           onCancel();
