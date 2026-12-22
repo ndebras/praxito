@@ -47,3 +47,22 @@ test("writes a description without typing Markdown, and ticks a box", async ({ p
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("button", { name: "Open Prepare the trip" })).toContainText("Plan");
 });
+
+test("keeps signs typed between spaces, and shapes the others", async ({ page }) => {
+  const headers = { "X-CSRF-Token": await signIn(page) };
+  const post = async (path: string, data: object) => (await page.request.post(`/api/v1/${path}`, { data, headers })).json();
+  const project = await post("projects", { name: unique("E2E signs") });
+  const task = await post("tasks", { content: "Count", project_id: project.id });
+
+  await page.goto(`/projects/${project.id}?task=${task.id}`);
+  const text = page.getByRole("dialog", { name: "Task details" }).getByRole("textbox", { name: "Description" });
+  await text.click();
+  await page.keyboard.type("2 * 3 * 4 a ** b ** c _ d _ e ~~ f ~~ g");
+  await expect(text).toHaveText("2 * 3 * 4 a ** b ** c _ d _ e ~~ f ~~ g");
+  await expect(text.locator("em, strong, s")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("*i* **b** ~~s~~ end");
+  await expect(text.locator("em")).toHaveText("i");
+  await expect(text.locator("strong")).toHaveText("b");
+  await expect(text.locator("s")).toHaveText("s");
+});

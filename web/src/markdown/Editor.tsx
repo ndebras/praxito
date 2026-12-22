@@ -7,6 +7,7 @@ import FormatListNumberedIcon from "@mui/icons-material/FormatListNumbered";
 import InsertLinkIcon from "@mui/icons-material/InsertLink";
 import TitleIcon from "@mui/icons-material/Title";
 import { Box, Button, Menu, MenuItem, Popover, Stack, TextField, ToggleButton, Typography } from "@mui/material";
+import { InputRule, PasteRule, type Extensions } from "@tiptap/core";
 import { Code } from "@tiptap/extension-code";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Slice } from "@tiptap/pm/model";
@@ -32,8 +33,31 @@ export type EditorProps = {
   minHeight?: number;
 };
 
+/** As in Markdown, signs with a space inside are only signs: "2 * 3 * 4" has no italic. */
+const spaced = (match: RegExpMatchArray) => /^\s|\s$/.test(match.at(-1) ?? "");
+
+const TextKit = StarterKit.extend({
+  addExtensions() {
+    const kit: Extensions = this.parent?.() ?? [];
+    return kit.map((extension) =>
+      ["bold", "italic", "strike"].includes(extension.name)
+        ? extension.extend({
+            addInputRules() {
+              const rules: InputRule[] = this.parent?.() ?? [];
+              return rules.map((rule) => new InputRule({ find: rule.find, undoable: rule.undoable, handler: (props) => (spaced(props.match) ? null : rule.handler(props)) }));
+            },
+            addPasteRules() {
+              const rules: PasteRule[] = this.parent?.() ?? [];
+              return rules.map((rule) => new PasteRule({ find: rule.find, handler: (props) => (spaced(props.match) ? null : rule.handler(props)) }));
+            },
+          })
+        : extension,
+    );
+  },
+});
+
 const extensions = [
-  StarterKit.configure({
+  TextKit.configure({
     underline: false, // not in Markdown
     code: false,
     link: { openOnClick: true, defaultProtocol: "https", isAllowedUri: (url) => isSafeLink(url), HTMLAttributes: { rel: "noopener noreferrer", target: "_blank" } },
