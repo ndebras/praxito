@@ -13,7 +13,7 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
-import { Alert, Box, List, ListItem } from "@mui/material";
+import { Alert, Box, List } from "@mui/material";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../api/client";
@@ -21,6 +21,7 @@ import { FoldButton } from "./FoldButton";
 import { parentsOf, setFolded, unfoldedRows, useFolded } from "./folding";
 import { INDENT_PX, project, withDescendants, type Projection } from "./projection";
 import { useSelection } from "../selection/selection";
+import { SwipeRow } from "./SwipeRow";
 import { useTaskActions } from "./TaskActions";
 import { ROW_ACTIONS, TaskRowContent } from "./TaskList";
 import { taskKeys, type TaskNode } from "./useTasks";
@@ -48,7 +49,9 @@ function SortableRow({ task, today, depth, dragging, fold }: RowProps) {
   const selecting = useSelection().active;
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition } = useSortable({ id: task.id, disabled: selecting });
   return (
-    <ListItem
+    <SwipeRow
+      task={task}
+      today={today}
       ref={setNodeRef}
       divider
       alignItems="flex-start"
@@ -81,7 +84,7 @@ function SortableRow({ task, today, depth, dragging, fold }: RowProps) {
       )}
       {fold && <FoldButton task={task} {...fold} />}
       <TaskRowContent task={task} today={today} nested={task.parent_id !== null} />
-    </ListItem>
+    </SwipeRow>
   );
 }
 

@@ -7,7 +7,7 @@ import EventIcon from "@mui/icons-material/Event";
 import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import RepeatIcon from "@mui/icons-material/Repeat";
-import { Box, ButtonBase, Checkbox, List, ListItem, Stack, Typography } from "@mui/material";
+import { Box, ButtonBase, Checkbox, List, Stack, Typography } from "@mui/material";
 import type { Project, Task } from "../api/client";
 import { dayLabel, deadlineState, dueLabel, durationLabel, isOverdue, priorityColor, plainTitle } from "./format";
 import { firstLine } from "../markdown/doc";
@@ -15,6 +15,7 @@ import { FoldButton } from "./FoldButton";
 import { parentsOf, unfoldedRows, useFolded } from "./folding";
 import { Markdown } from "./Markdown";
 import { RescheduleButton } from "./Reschedule";
+import { SwipeRow } from "./SwipeRow";
 import { useTaskActions } from "./TaskActions";
 import { useOpenTask } from "./TaskDetail";
 import SubdirectoryArrowRightIcon from "@mui/icons-material/SubdirectoryArrowRight";
@@ -187,10 +188,10 @@ export function TaskList({ tasks, today, projects, label }: Props) {
       {rows.map((task) => {
         const depth = task.depth ?? 0;
         return (
-          <ListItem key={task.id} divider alignItems="flex-start" sx={{ pl: depth * 4, pr: 0, py: 0.5, ...ROW_ACTIONS }}>
+          <SwipeRow key={task.id} task={task} today={today} divider alignItems="flex-start" sx={{ pl: depth * 4, pr: 0, py: 0.5, ...ROW_ACTIONS }}>
             {parents.size > 0 && <FoldButton task={task} parent={parents.has(task.id)} folded={folded.has(task.id)} />}
             <TaskRowContent task={task} today={today} project={projects?.get(task.project_id)} nested={depth > 0} />
-          </ListItem>
+          </SwipeRow>
         );
       })}
     </List>

@@ -45,6 +45,12 @@ requests, and `unwrap()` turns an error answer into an `ApiError` carrying the A
 - The calendar button of each row (on hover, always on phones) reschedules the task to
   today, tomorrow, this weekend (Saturday), next week (Monday) or no date (PLA-05). On
   Today, **Reschedule to today** moves every overdue task at once. Both offer Undo.
+- On a touch screen, a **swipe** on a task of a list (VUE-11, `src/tasks/SwipeRow.tsx`) to the right
+  completes it, and to the left moves it to another project, with its sub-tasks; both offer Undo.
+  The action shows beside the task, in full color once releasing does it. **Settings › Swipe
+  gestures** changes each side (complete, move, reschedule or nothing) for this device. A swipe
+  that starts at the edge of the screen is left to the Back gesture of the phone. Boards, tables,
+  the calendar and the selection have no swipe.
 - Completing a task refreshes every list (query keys start with `"tasks"`). A recurring
   task moves to its next date instead.
 
@@ -223,6 +229,7 @@ them at the side on wide screens. Code: `src/settings/`.
 | Card | What it does |
 | --- | --- |
 | Notifications | Turns Web Push on or off for this device, sends a test, sets the automatic reminder and the reminders by email ([notifications.md](notifications.md)) |
+| Swipe gestures | Chooses what a swipe to the right and to the left does, on this device |
 | Vacation | Plans or ends a [vacation](#vacation) |
 | Appointments | Connects [other agendas](#appointments-of-other-agendas) |
 | iCal feeds | Creates and deletes the [links of the feeds](#ical-feeds-tasks-in-another-calendar-app) |

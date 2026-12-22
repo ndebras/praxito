@@ -37,6 +37,7 @@ import { VacationSettings } from "../vacation/VacationSettings";
 import { Notifications } from "./Notifications";
 import { SettingsSection } from "./SettingsSection";
 import { ShareSettings } from "./ShareSettings";
+import { SwipeSettings } from "./SwipeSettings";
 
 type Token = components["schemas"]["ApiTokenOut"];
 type NewToken = components["schemas"]["NewApiTokenOut"];
@@ -239,6 +240,7 @@ function Export() {
 /** The cards of the page, in their order. */
 const SUBJECTS = [
   { id: "notifications", title: "Notifications" },
+  { id: "gestures", title: "Swipe gestures" },
   { id: "vacation", title: "Vacation" },
   { id: "agendas", title: "Appointments" },
   { id: "feeds", title: "iCal feeds" },
@@ -265,6 +267,7 @@ export function SettingsPage() {
         </List>
         <Stack spacing={3} sx={{ flexGrow: 1, minWidth: 0, maxWidth: 760 }}>
           <Notifications />
+          <SwipeSettings />
           <VacationSettings />
           <AgendaSettings />
           <FeedSettings />
