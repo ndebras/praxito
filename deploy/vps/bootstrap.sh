@@ -32,7 +32,8 @@ python3 -c "import sys; assert sys.version_info[:2] == (3, 12), sys.version"
 echo "== deploy scripts"
 install -m 755 -o root -g root "$HERE/praxis-deploy" /usr/local/sbin/praxis-deploy
 install -m 755 -o root -g root "$HERE/praxis-deploy-ssh" /usr/local/sbin/praxis-deploy-ssh
-install -m 755 -o root -g root "$HERE/praxis-restore" /usr/local/sbin/praxis-restore
+install -m 755 -o root -g root "$HERE/praxito-restore" /usr/local/sbin/praxito-restore
+rm -f /usr/local/sbin/praxis-restore  # its name before V1.5
 cat > /etc/sudoers.d/praxis-deploy <<'SUDOERS'
 deploy ALL=(root) NOPASSWD: /usr/local/sbin/praxis-deploy
 SUDOERS

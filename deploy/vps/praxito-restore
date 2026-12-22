@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Restores one environment's database and attached files from a backup in Google Drive (docs/backups.md).
-#   praxis-restore <dev|prod> list           backups in Drive, newest first
-#   praxis-restore <dev|prod> [backup-name]  restore one (default: the newest)
+#   praxito-restore <dev|prod> list           backups in Drive, newest first
+#   praxito-restore <dev|prod> [backup-name]  restore one (default: the newest)
 # Steps: download and check the backup (as praxis), put back the attached files that are
 # missing, stop praxis@<env>, keep the current database in /srv/praxis/<env>/backups, put
 # the backup in place, migrate, restart, check /health. Run as root.
@@ -9,11 +9,11 @@ set -Eeuo pipefail
 umask 022
 
 readonly ROOT=/srv/praxis
-log() { printf '[praxis-restore %s] %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
+log() { printf '[praxito-restore %s] %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
 die() { log "ERROR: $*"; exit 1; }
 
 env="${1:-}"; name="${2:-}"
-[[ "$env" == dev || "$env" == prod ]] || die "usage: praxis-restore <dev|prod> [list|backup-name]"
+[[ "$env" == dev || "$env" == prod ]] || die "usage: praxito-restore <dev|prod> [list|backup-name]"
 [[ -z "$name" || "$name" == list || "$name" =~ ^praxis-[a-z]+-[0-9]{8}T[0-9]{6}Z\.db\.gz$ ]] \
   || die "invalid backup name: $name"
 [[ $EUID -eq 0 ]] || die "run as root"
@@ -54,7 +54,7 @@ name="${fetched%% -> *}"
 log "downloaded $name"
 # Attached files never change: only the missing ones are added, nothing is replaced.
 if files="$(as_praxis fetch-files "$name")"; then log "attached files: $files"
-else log "WARNING: attached files not restored; try again with: praxis-restore $env $name"; fi
+else log "WARNING: attached files not restored; try again with: praxito-restore $env $name"; fi
 
 log "stopping $service"
 systemctl stop "$service"

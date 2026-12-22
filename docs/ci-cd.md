@@ -68,7 +68,7 @@ only accepts `deploy <commit-sha>`, so a stolen key gives no shell (SEC-01).
 
 Manual rollback, on the VPS: `sudo praxis-deploy prod <previous-sha> < /dev/null`
 (the last 5 releases stay on disk; restore a backup from `backups/` if a migration must
-be undone). Nightly backups to Google Drive and `praxis-restore`: [backups.md](backups.md).
+be undone). Nightly backups to Google Drive and `praxito-restore`: [backups.md](backups.md).
 
 ## One-time setup
 
