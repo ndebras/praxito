@@ -117,12 +117,40 @@ export function InlineAdd({
   );
 }
 
-/** Name of a section, with its actions: rename, move, archive, delete. */
+/** What a section is for, shown under its name. */
+function DescriptionDialog({ section, onClose }: { section: Section; onClose: () => void }) {
+  const change = useSectionChange();
+  const [text, setText] = useState(section.description);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    change.mutate({ kind: "describe", section, description: text.trim() }, { onSuccess: onClose });
+  };
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="xs" aria-labelledby="section-description-title">
+      <form onSubmit={submit}>
+        <DialogTitle id="section-description-title">Description of “{section.name}”</DialogTitle>
+        <DialogContent>
+          <TextField autoFocus fullWidth multiline minRows={2} maxRows={8} label="Description" value={text} onChange={(e) => setText(e.target.value)} sx={{ mt: 1 }} />
+          {change.isError && <Alert severity="error" sx={{ mt: 2 }}>{change.error.message}</Alert>}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant="contained" disabled={change.isPending}>
+            Save
+          </Button>
+        </DialogActions>
+      </form>
+    </Dialog>
+  );
+}
+
+/** Name and description of a section, with its actions: rename, describe, move, archive, delete. */
 export function SectionHeader({ section, index, count, column = false, onHide }: { section: Section; index: number; count: number; /** At the top of a board column. */ column?: boolean; onHide?: () => void }) {
   const change = useSectionChange();
   const { offerUndo } = useTaskActions();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [renaming, setRenaming] = useState(false);
+  const [describing, setDescribing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const close = () => setAnchor(null);
   const act = (action: () => void) => () => {
@@ -161,8 +189,14 @@ export function SectionHeader({ section, index, count, column = false, onHide }:
           <MoreHorizIcon fontSize="small" />
         </IconButton>
       </Stack>
+      {section.description && (
+        <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", ...(column ? { pl: 0.5, pb: 1 } : { py: 0.5 }) }}>
+          {section.description}
+        </Typography>
+      )}
       <Menu anchorEl={anchor} open={anchor !== null} onClose={close}>
         <MenuItem onClick={act(() => setRenaming(true))}>Rename</MenuItem>
+        <MenuItem onClick={act(() => setDescribing(true))}>{section.description ? "Edit description" : "Add description"}</MenuItem>
         <MenuItem disabled={index === 0} onClick={act(() => change.mutate({ kind: "move", section, index: index - 1 }))}>
           {column ? "Move left" : "Move up"}
         </MenuItem>
@@ -180,6 +214,7 @@ export function SectionHeader({ section, index, count, column = false, onHide }:
           {change.error.message}
         </Alert>
       )}
+      {describing && <DescriptionDialog section={section} onClose={() => setDescribing(false)} />}
       <Dialog open={confirming} onClose={() => setConfirming(false)}>
         <DialogTitle>Delete “{section.name}”?</DialogTitle>
         <DialogContent>

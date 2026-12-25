@@ -41,6 +41,9 @@ user can untick some. Approving issues a code (5 minutes, single use).
 - Codes and tokens are random 256-bit strings stored as SHA-256 hashes
   (`oauth_tokens` table). Everything issued from one approval shares a grant id:
   revoking any token, or refreshing, ends the grant's previous tokens.
+- **Settings › Connected apps** lists the grants in force and revokes them: the tokens of the client
+  stop working at once. The API (`GET /api/v1/connections`, `DELETE /api/v1/connections/{id}`) answers a
+  signed-in browser only. The last use shown is that of the last token issued, so right to the hour.
 - Registered clients are kept in `oauth_clients`; the client name is recorded as the
   `client` of every change in the activity log (origin `mcp`).
 

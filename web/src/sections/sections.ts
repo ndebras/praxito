@@ -30,6 +30,7 @@ export function useArchivedSections(projectId: string, enabled: boolean) {
 type SectionChange =
   | { kind: "create"; projectId: string; name: string }
   | { kind: "rename"; section: Section; name: string }
+  | { kind: "describe"; section: Section; description: string }
   | { kind: "move"; section: Section; index: number }
   | { kind: "archive"; section: Section }
   | { kind: "unarchive"; section: Section }
@@ -47,6 +48,8 @@ export function useSectionChange() {
       switch (change.kind) {
         case "rename":
           return unwrap(api.PATCH("/api/v1/sections/{section_id}", { ...path, body: { name: change.name } }));
+        case "describe":
+          return unwrap(api.PATCH("/api/v1/sections/{section_id}", { ...path, body: { description: change.description } }));
         case "move":
           return unwrap(api.POST("/api/v1/sections/{section_id}/move", { ...path, body: { index: change.index } }));
         case "archive":

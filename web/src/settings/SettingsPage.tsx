@@ -32,6 +32,7 @@ import { localMoment } from "../activity/ActivityPage";
 import { dayLabel, isoToday } from "../tasks/format";
 import { AccountSettings } from "./AccountSettings";
 import { AgendaSettings } from "./AgendaSettings";
+import { ConnectionSettings } from "./ConnectionSettings";
 import { FeedSettings } from "./FeedSettings";
 import { VacationSettings } from "../vacation/VacationSettings";
 import { Notifications } from "./Notifications";
@@ -245,12 +246,13 @@ const SUBJECTS = [
   { id: "agendas", title: "Appointments" },
   { id: "feeds", title: "iCal feeds" },
   { id: "share", title: "Add from a web page" },
+  { id: "connections", title: "Connected apps" },
   { id: "tokens", title: "API tokens" },
   { id: "export", title: "Export" },
   { id: "account", title: "Account" },
 ];
 
-/** Account settings: notifications, vacation, appointments, iCal feeds, API tokens (API-02), export (API-07) and sign-out. */
+/** Account settings: notifications, vacation, appointments, iCal feeds, connected apps (MCP-11), API tokens (API-02), export (API-07) and sign-out. */
 export function SettingsPage() {
   return (
     <>
@@ -272,6 +274,7 @@ export function SettingsPage() {
           <AgendaSettings />
           <FeedSettings />
           <ShareSettings />
+          <ConnectionSettings />
           <Tokens />
           <Export />
           <AccountSettings />

@@ -95,4 +95,27 @@ describe("sections", () => {
       "DELETE /api/v1/sections/G",
     ]);
   });
+
+  it("shows the description of a section, and changes it", async () => {
+    const { calls } = fakeApi({
+      ...base,
+      "GET /api/v1/sections": [section({ id: "K", project_id: "HOME", name: "Kitchen", description: "Before the works" }), section({ id: "G", project_id: "HOME", name: "Garden", section_order: 1 })],
+      "PATCH /api/v1/sections/K": section({ id: "K" }),
+    });
+    renderAt("/projects/HOME");
+    expect(await screen.findByText("Before the works")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Actions for section Garden" }));
+    expect(screen.getByRole("menuitem", { name: "Add description" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for section Kitchen" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Edit description" }));
+    const dialog = await screen.findByRole("dialog", { name: "Description of “Kitchen”" });
+    const field = within(dialog).getByRole("textbox", { name: "Description" });
+    await userEvent.clear(field);
+    await userEvent.type(field, "After the works");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    const sent = calls.find((c) => c.method === "PATCH");
+    expect(await sent?.clone().json()).toEqual({ description: "After the works" });
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
 });

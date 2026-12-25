@@ -59,7 +59,7 @@ tasks, with your consent: plan your day, sort your Inbox, turn an email into tas
 - Share a page from an Android phone to Praxito, or add the one you read on a computer with a
   bookmark button: quick add opens with its title and its link.
 - Descriptions and comments have a small text editor (bold, links, titles, lists,
-  checkboxes) and are kept in Markdown.
+  checkboxes) and are kept in Markdown. A small bar shows how many boxes of a task are ticked.
 
 **Organize**
 - Inbox, projects with an emoji and a description, sections, sub-tasks that fold, with a
@@ -101,7 +101,7 @@ tasks, with your consent: plan your day, sort your Inbox, turn an email into tas
 **Work with Claude**
 - A built-in MCP server with OAuth 2.1: add it to claude.ai as a custom connector and
   Claude can read, create, update and complete tasks, and attach files to them, with your
-  consent per scope.
+  consent per scope. The settings show who has access, and revoke it.
 - Ready-made prompts: *Plan my day*, *Weekly review*, *Triage the Inbox*.
 - Every change made through Claude is recorded in the activity log.
 
@@ -189,7 +189,7 @@ procedure is in [docs/ci-cd.md](docs/ci-cd.md); in short, from your own fork:
 
 ## Versions
 
-The current version is 1.6. Praxito is a personal project, in daily use, built for one user
+The current version is 1.6.1. Praxito is a personal project, in daily use, built for one user
 per installation.
 
 | Version | Content |
@@ -201,6 +201,7 @@ per installation.
 | 1.4 | Productivity, Karma, project insights, vacation mode |
 | 1.5 | Text editor for descriptions and comments, titles of pasted links, project templates, label management, `praxito` command |
 | 1.6 | Pages shared from a phone or a bookmarklet, swipe gestures, folded sub-tasks, favorites, emoji and description of projects, archived sections restored |
+| 1.6.1 | Progress of the checkboxes of a task, connected apps to revoke, completed tasks by period and project, description of sections |
 
 ## Contributing
 

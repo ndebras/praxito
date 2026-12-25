@@ -81,6 +81,7 @@ the faulty part.
 | `GET /api/v1/templates/{id}/export`, `POST /api/v1/templates/import` | The template as a JSON document (SAI-07), days being numbers from the start (`due_day`, `deadline_day`); an invalid document is refused with the place of the error, a name already taken gets a number |
 | `GET /api/v1/activity` | Activity log, latest first (SUI-01): `object_type`, `object_id`, `origin`, `since`, `until`, `limit` (≤ 500), `before_id` (last id of the previous page). Each event gives `origin`, `client`, `title` and the changed fields `before` and `after` |
 | `GET/POST /api/v1/tokens`, `DELETE /api/v1/tokens/{id}` | Personal API tokens (web session only): list, create (value shown once), revoke |
+| `GET /api/v1/connections`, `DELETE /api/v1/connections/{id}` | Apps connected through MCP, such as Claude (web session only, MCP-11): list (`client`, `scopes`, `created_at`, `renewed_at`), revoke |
 | `GET /api/v1/sync?since=` | Incremental sync (API-03): without `since`, every project, section, label, filter, template, comment and task (open and completed; `full: true`); with the previous `cursor`, only the objects changed since then and `deleted: [{type, id}]` (trash included). Changes come from the activity log, with a 10-second overlap, so an object may come twice |
 | `GET /api/v1/export?format=json\|csv` | Export (API-07): everything as one JSON file, or the tasks as CSV (UTF-8 with BOM, one row per task, labels space-separated), as a download |
 | `GET /api/v1/mcp-calls?before_id=&limit=100` | Journal of MCP tool calls (MCP-13), latest first |

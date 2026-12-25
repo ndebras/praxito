@@ -293,6 +293,15 @@ export function toMarkdown(doc: DocNode): string {
   return writeBlocks(doc.content ?? []).replace(/^\n+|\s+$/g, "");
 }
 
+const boxes = (nodes: DocNode[]): DocNode[] => nodes.flatMap((n) => [...(n.type === "taskItem" ? [n] : []), ...boxes(n.content ?? [])]);
+
+/** How many checkboxes of a text are ticked, or null when it has none. */
+export function ticked(markdown: string): { done: number; total: number } | null {
+  if (!/\[[ xX]\]/.test(markdown)) return null; // most texts: no need to read them
+  const all = boxes(toDoc(markdown).content ?? []);
+  return all.length ? { done: all.filter((n) => n.attrs?.checked).length, total: all.length } : null;
+}
+
 /** The first line with some text, without the signs of its title, list or checkbox. */
 export function firstLine(markdown: string): string {
   const line = markdown.split("\n").find((l) => /[^\s#>*+`~-]/.test(l)) ?? "";

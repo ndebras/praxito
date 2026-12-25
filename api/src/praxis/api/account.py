@@ -1,4 +1,5 @@
-"""Personal API tokens (API-02), incremental sync (API-03) and export (API-07)."""
+"""Personal API tokens (API-02), access of MCP clients (MCP-11), incremental sync (API-03)
+and export (API-07)."""
 
 import csv
 import io
@@ -18,6 +19,8 @@ from praxis.auth import web_actor
 from praxis.db import utcnow
 from praxis.domain import sync, templates, tokens
 from praxis.domain.actor import Actor
+from praxis.domain.errors import NotFoundError
+from praxis.mcp import oauth
 
 router = APIRouter(tags=["account"])
 WebActor = Annotated[Actor, Depends(web_actor)]
@@ -68,6 +71,31 @@ def create_token(body: TokenIn, actor: WebActor, db: Db) -> NewApiTokenOut:
 @router.delete("/tokens/{token_id}", status_code=status.HTTP_204_NO_CONTENT)
 def revoke_token(token_id: str, actor: WebActor, db: Db) -> None:
     tokens.revoke_token(db, actor, token_id)
+    db.commit()
+
+
+class ConnectionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    client: str = Field(description="The name the app gave itself, e.g. 'Claude'")
+    scopes: list[str] = Field(description="Among tasks:read, tasks:write and tasks:delete")
+    created_at: datetime = Field(description="When the access was allowed")
+    renewed_at: datetime = Field(description="The last use of the access, to the hour")
+
+
+@router.get("/connections")
+def list_connections(actor: WebActor, db: Db) -> list[ConnectionOut]:
+    """The MCP clients allowed to use Praxito, such as Claude (MCP-11)."""
+    return [ConnectionOut.model_validate(g) for g in oauth.list_grants(db, actor.user_id)]
+
+
+@router.delete("/connections/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_connection(connection_id: str, actor: WebActor, db: Db) -> None:
+    """Ends the access at once; the client must ask for it again."""
+    if all(g.id != connection_id for g in oauth.list_grants(db, actor.user_id)):
+        raise NotFoundError(f"connection {connection_id} not found", field="connection_id")
+    oauth.revoke_grant(db, connection_id)
     db.commit()
 
 
