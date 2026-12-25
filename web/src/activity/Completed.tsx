@@ -1,4 +1,4 @@
-import { Alert, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, LinearProgress, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { api, unwrap, type Task } from "../api/client";
@@ -110,17 +110,21 @@ export function Completed({ timezone, today }: { timezone: string; today: string
       {!problem && found.isError && <Alert severity="error" sx={{ mt: 2 }}>Could not load completed tasks: {found.error.message}</Alert>}
       {!problem && found.isSuccess && (
         <>
-          <Typography role="status" color="text.secondary" sx={{ mt: 2 }}>
-            {count === 0 ? "Nothing completed over this period." : `${count} task${count === 1 ? "" : "s"} completed`}
+          {/* Until the answer comes, the list is still the one of the previous choice: say so. */}
+          <Box sx={{ height: 4, mt: 2 }}>{found.isPlaceholderData && <LinearProgress aria-label="Loading completed tasks" />}</Box>
+          <Typography role="status" color="text.secondary" sx={{ mt: 1 }}>
+            {found.isPlaceholderData ? "Loading completed tasks…" : count === 0 ? "Nothing completed over this period." : `${count} task${count === 1 ? "" : "s"} completed`}
           </Typography>
-          {[...byDay].map(([day, tasks]) => (
-            <section key={day} aria-label={dayLabel(day, today)}>
-              <Typography variant="subtitle2" component="h2" sx={{ fontWeight: 700, mt: 3, mb: 0.5 }}>
-                {dayLabel(day, today)} · {tasks.length}
-              </Typography>
-              <TaskList label={`Completed ${dayLabel(day, today)}`} tasks={tasks} today={today} projects={projects} />
-            </section>
-          ))}
+          <Box aria-busy={found.isPlaceholderData} sx={{ opacity: found.isPlaceholderData ? 0.5 : 1 }}>
+            {[...byDay].map(([day, tasks]) => (
+              <section key={day} aria-label={dayLabel(day, today)}>
+                <Typography variant="subtitle2" component="h2" sx={{ fontWeight: 700, mt: 3, mb: 0.5 }}>
+                  {dayLabel(day, today)} · {tasks.length}
+                </Typography>
+                <TaskList label={`Completed ${dayLabel(day, today)}`} tasks={tasks} today={today} projects={projects} />
+              </section>
+            ))}
+          </Box>
         </>
       )}
     </>
