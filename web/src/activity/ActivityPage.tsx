@@ -99,7 +99,7 @@ function Changes({ timezone, today }: { timezone: string; today: string }) {
         day={(e) => localMoment(e.occurred_at, timezone).day}
         render={(e) => (
           <ListItem key={e.id} disableGutters secondaryAction={<Chip size="small" variant="outlined" label={origin(e)} />}>
-            <ListItemText primary={describe(e)} secondary={localMoment(e.occurred_at, timezone).time} sx={{ pr: 16 }} />
+            <ListItemText primary={describe(e)} secondary={localMoment(e.occurred_at, timezone).time} sx={{ pr: 16, overflowWrap: "anywhere" }} />
           </ListItem>
         )}
       />

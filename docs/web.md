@@ -224,7 +224,8 @@ or another day, with Undo; or to leave them overdue.
 `/activity` (sidebar) has three tabs: Changes (the activity log by day,
 each change with its origin and client, "Show older changes" pages by 100), Completed
 (completed tasks by completion day, SUI-02: over the last 7, 30 or 90 days, 12 months or chosen
-dates, one year at most, in all the projects or in one; the choice is in the address) and MCP calls (the
+dates, one year at most, in all the projects or in one; the choice is in the address; until the
+answer to a new choice comes, a progress bar shows and the previous list is dimmed) and MCP calls (the
 journal of Claude's tool calls, errors flagged). Times are in the user's zone. Code:
 `src/activity/`.
 

@@ -129,4 +129,31 @@ describe("activity", () => {
     expect(calls.slice(before).every((c) => new URL(c.url).searchParams.get("start")?.startsWith("20"))).toBe(true);
     expect(daysBetween("2026-10-20", "2026-10-31")).toBe(12); // over the end of summer time
   });
+
+  it("says that it is loading while the list of the previous choice is still there", async () => {
+    let answer = () => {};
+    const late = new Promise<void>((resolve) => (answer = resolve));
+    fakeApi({
+      "GET /api/v1/me": me,
+      "GET /api/v1/projects": [project({ id: "INBOX", name: "Inbox", is_inbox: true })],
+      "GET /api/v1/labels": [],
+      "GET /api/v1/filters": [],
+      "GET /api/v1/views/completed": async (request: Request) => {
+        if (new URL(request.url).searchParams.get("days") !== "7") return [task({ id: "T9", content: "Pay rent", is_completed: true, completed_at: now })];
+        await late;
+        return [];
+      },
+    });
+    renderAt("/activity?tab=completed");
+    expect(await screen.findByText("1 task completed")).toBeVisible();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+
+    await userEvent.click(screen.getByRole("combobox", { name: /Period/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Last 7 days" }));
+    expect(await screen.findByRole("progressbar", { name: "Loading completed tasks" })).toBeVisible();
+    expect(screen.queryByText("1 task completed")).toBeNull();
+    answer();
+    expect(await screen.findByText("Nothing completed over this period.")).toBeVisible();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
 });
