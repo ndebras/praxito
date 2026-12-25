@@ -15,6 +15,7 @@ import hashlib
 import secrets
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -29,7 +30,7 @@ from mcp.server.auth.provider import (
     TokenError,
 )
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from praxis.db import get_session_factory, new_id, utcnow
@@ -114,6 +115,51 @@ def revoke_grant(session: Session, grant_id: str, now: datetime | None = None) -
         .where(TokenRow.grant_id == grant_id, TokenRow.revoked_at.is_(None))
         .values(revoked_at=now or utcnow())
     )
+
+
+@dataclass(frozen=True)
+class Grant:
+    """The access a user gave to a client on the consent page, still in force."""
+
+    id: str
+    client: str
+    scopes: list[str]
+    created_at: datetime
+    # Tokens last an hour: a client in use renews them, so this is right to the hour.
+    renewed_at: datetime
+
+
+def list_grants(session: Session, owner_id: str) -> list[Grant]:
+    """The live grants of a user, the last used first. One whose client has not come back
+    for the life of a refresh token is over, and left out."""
+    began = (
+        select(TokenRow.grant_id, func.min(TokenRow.created_at).label("at"))
+        .where(TokenRow.owner_id == owner_id)
+        .group_by(TokenRow.grant_id)
+        .subquery()
+    )
+    rows = session.execute(
+        select(TokenRow, OAuthClient.client_name, began.c.at)
+        .join(OAuthClient, OAuthClient.client_id == TokenRow.client_id)
+        .join(began, began.c.grant_id == TokenRow.grant_id)
+        .where(
+            TokenRow.owner_id == owner_id,
+            TokenRow.kind == "refresh",
+            TokenRow.revoked_at.is_(None),
+            TokenRow.expires_at > utcnow(),
+        )
+        .order_by(TokenRow.created_at.desc(), TokenRow.id.desc())
+    )
+    return [
+        Grant(
+            id=row.grant_id,
+            client=name or row.client_id,
+            scopes=row.scopes.split(),
+            created_at=at,
+            renewed_at=row.created_at,
+        )
+        for row, name, at in rows
+    ]
 
 
 def issue_code(

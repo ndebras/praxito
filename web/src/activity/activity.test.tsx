@@ -1,10 +1,11 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, Providers } from "../App";
 import { fakeApi, me, project, task } from "../test/fakeApi";
 import { describe as describeEvent, localMoment } from "./ActivityPage";
+import { daysBetween } from "./Completed";
 
 function renderAt(path: string) {
   return render(
@@ -91,8 +92,41 @@ describe("activity", () => {
     renderAt("/activity");
     expect(await screen.findByText("No change yet.")).toBeVisible();
     await userEvent.click(screen.getByRole("tab", { name: "Completed" }));
-    expect(await screen.findByText("Nothing completed in the last 30 days.")).toBeVisible();
+    expect(await screen.findByText("Nothing completed over this period.")).toBeVisible();
     await userEvent.click(screen.getByRole("tab", { name: "MCP calls" }));
     expect(await screen.findByText("No MCP call yet.")).toBeVisible();
+  });
+
+  it("chooses the period and the project of the completed tasks", async () => {
+    const { calls } = fakeApi({
+      "GET /api/v1/me": me,
+      "GET /api/v1/projects": [project({ id: "INBOX", name: "Inbox", is_inbox: true }), project({ id: "HOME", name: "Home" })],
+      "GET /api/v1/labels": [],
+      "GET /api/v1/filters": [],
+      "GET /api/v1/views/completed": [task({ id: "T9", content: "Pay rent", is_completed: true, completed_at: now })],
+    });
+    const asked = () => Object.fromEntries(new URL(calls.filter((c) => c.url.includes("/views/completed")).at(-1)!.url).searchParams);
+    renderAt("/activity?tab=completed&from=2026-11-01&to=2026-11-30&project=HOME");
+    expect(await screen.findByText("1 task completed")).toBeVisible();
+    expect(asked()).toEqual({ start: "2026-11-01", days: "30", project_id: "HOME" });
+
+    const choose = async (field: string, option: string) => {
+      await userEvent.click(screen.getByRole("combobox", { name: new RegExp(field) }));
+      await userEvent.click(await screen.findByRole("option", { name: option }));
+    };
+    await choose("Period", "Last 7 days");
+    await vi.waitFor(() => expect(asked()).toEqual({ days: "7", project_id: "HOME" }));
+    expect(screen.queryByLabelText("From")).toBeNull();
+    await choose("Project", "All projects");
+    await vi.waitFor(() => expect(asked()).toEqual({ days: "7" }));
+
+    await choose("Period", "Choose dates");
+    const before = calls.length;
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2020-01-01" } });
+    expect(await screen.findByText("Choose a period of one year at most.")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2999-01-01" } });
+    expect(await screen.findByText("The first day is after the last one.")).toBeVisible();
+    expect(calls.slice(before).every((c) => new URL(c.url).searchParams.get("start")?.startsWith("20"))).toBe(true);
+    expect(daysBetween("2026-10-20", "2026-10-31")).toBe(12); // over the end of summer time
   });
 });

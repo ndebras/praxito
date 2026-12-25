@@ -39,6 +39,9 @@ requests, and `unwrap()` turns an error answer into an `ApiError` carrying the A
   them, in every list of the browser, which remembers it (`src/tasks/folding.ts`). A folded task
   is dragged with its sub-tasks, and unfolds when a task is dropped into it. Hidden sub-tasks are
   not selected with the others.
+- A description with checkboxes shows a small bar and how many are ticked (`1/2`), on the row or
+  card and in the task panel (`src/tasks/TickedBar.tsx`). Sub-tasks are not counted in it, and ticking
+  the last box does not complete the task.
 - A deadline (PLA-03) shows with a flag, in orange within two days and in red once
   passed; a duration (PLA-04) shows as `45 min` or `1 h 30`. Both are set in the task
   panel, or by quick add (`{friday}`, `for 30 min`).
@@ -220,7 +223,8 @@ or another day, with Undo; or to leave them overdue.
 
 `/activity` (sidebar) has three tabs: Changes (the activity log by day,
 each change with its origin and client, "Show older changes" pages by 100), Completed
-(tasks completed in the last 30 days, by completion day, SUI-02) and MCP calls (the
+(completed tasks by completion day, SUI-02: over the last 7, 30 or 90 days, 12 months or chosen
+dates, one year at most, in all the projects or in one; the choice is in the address) and MCP calls (the
 journal of Claude's tool calls, errors flagged). Times are in the user's zone. Code:
 `src/activity/`.
 
@@ -237,6 +241,7 @@ them at the side on wide screens. Code: `src/settings/`.
 | Appointments | Connects [other agendas](#appointments-of-other-agendas) |
 | iCal feeds | Creates and deletes the [links of the feeds](#ical-feeds-tasks-in-another-calendar-app) |
 | Add from a web page | Gives the [bookmarklet](#pages-shared-with-praxito), and says how to share from Android |
+| Connected apps | Lists Claude and the other apps connected through the [MCP server](mcp.md), with what they can do and their last use, and revokes their access |
 | API tokens | Creates tokens (name, lifetime, read-only or not; the value is shown once with a copy button) and revokes them; shows how to install the [`praxito` command](cli.md) |
 | Export | Downloads everything as JSON, or the tasks as CSV |
 | Account | Shows the GitHub account signed in, and signs out (the only place that does) |
@@ -256,7 +261,7 @@ outlives an emptied list.
 Project pages and the Inbox show the tasks outside any section first, then each section
 (ORG-03) with its own drag-and-drop list and an **Add task** field (quick add, filed in
 that section). **Add section** at the bottom creates one; each section's **⋯** menu
-renames, moves up or down, archives (its tasks are hidden with it) or deletes it after a
+renames, adds or changes the description (shown under the name), moves up or down, archives (its tasks are hidden with it) or deletes it after a
 confirmation (its tasks go to the trash). The task panel has a **Section** field.
 Archiving offers Undo; later, **Archived sections** in the **⋯** menu of the project, or of the
 Inbox, lists them with **Restore**, which brings their tasks back.

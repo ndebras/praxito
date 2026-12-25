@@ -19,7 +19,7 @@ import {
 import ReplayIcon from "@mui/icons-material/Replay";
 import { useTheme } from "@mui/material/styles";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { useSearchParams } from "react-router";
 import { api, unwrap, type Task } from "../api/client";
 import { projectTree, useProjects } from "../app/projects";
@@ -30,10 +30,12 @@ import type { Span } from "./Highlighted";
 import { repeatChoices, repeatPhrases } from "./repeat";
 import { Comments } from "../comments/Comments";
 import { Reminders } from "../reminders/Reminders";
+import { ticked } from "../markdown/doc";
 import { MarkdownEditor } from "../markdown/MarkdownEditor";
 import { useLinkTitles } from "./linkTitles";
 import { PickerField } from "./PickerField";
 import { useTaskActions } from "./TaskActions";
+import { TickedBar } from "./TickedBar";
 import { TitleField } from "./TitleField";
 import { asTyped, readTitle, type TitleChange as TaskPatch } from "./titleWords";
 import { withDescendants } from "./projection";
@@ -281,6 +283,7 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
     await completeAndReset(task);
     setResetting(false);
   };
+  const boxes = useMemo(() => ticked(task.description), [task.description]);
   const [moveError, setMoveError] = useState<string | null>(null);
   const projects = useProjects();
   const labels = useQuery({ queryKey: ["labels"], queryFn: fetchLabels });
@@ -367,6 +370,7 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
         </Alert>
       )}
       <TitleField task={task} onSave={saveTitle} />
+      {boxes && <TickedBar wide {...boxes} />}
       <MarkdownEditor label="Description" value={task.description} onSave={(description) => save({ description })} />
       <Stack direction="row" spacing={1.5}>
         <PickerField

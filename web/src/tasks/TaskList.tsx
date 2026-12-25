@@ -8,15 +8,17 @@ import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import RepeatIcon from "@mui/icons-material/Repeat";
 import { Box, ButtonBase, Checkbox, List, Stack, Typography } from "@mui/material";
+import { useMemo } from "react";
 import type { Project, Task } from "../api/client";
 import { dayLabel, deadlineState, dueLabel, durationLabel, isOverdue, priorityColor, plainTitle } from "./format";
-import { firstLine } from "../markdown/doc";
+import { firstLine, ticked } from "../markdown/doc";
 import { FoldButton } from "./FoldButton";
 import { parentsOf, unfoldedRows, useFolded } from "./folding";
 import { Markdown } from "./Markdown";
 import { RescheduleButton } from "./Reschedule";
 import { SwipeRow } from "./SwipeRow";
 import { useTaskActions } from "./TaskActions";
+import { TickedBar } from "./TickedBar";
 import { useOpenTask } from "./TaskDetail";
 import SubdirectoryArrowRightIcon from "@mui/icons-material/SubdirectoryArrowRight";
 import { SELECTABLE, useSelection, useSelectOnClick } from "../selection/selection";
@@ -32,6 +34,7 @@ type Props = {
 
 function Meta({ task, today, project, nested }: { task: Task; today: string; project?: Project; nested?: boolean }) {
   const due = dueLabel(task, today);
+  const boxes = useMemo(() => ticked(task.description), [task.description]);
   const items = [];
   // A sub-task shown without its parent says which task it belongs to.
   if (task.parent_content && !nested) {
@@ -74,6 +77,7 @@ function Meta({ task, today, project, nested }: { task: Task; today: string; pro
       </Box>,
     );
   }
+  if (boxes) items.push(<TickedBar key="boxes" {...boxes} />);
   if (task.subtasks) {
     items.push(
       <Box component="span" key="subtasks" aria-label={`${task.subtasks.completed} of ${task.subtasks.total} sub-tasks done`} sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>

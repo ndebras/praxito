@@ -2,18 +2,16 @@ import { Alert, Box, Button, Chip, CircularProgress, List, ListItem, ListItemTex
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
-import { api, unwrap, type Task } from "../api/client";
+import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
-import { useProjects } from "../app/projects";
 import { useMe } from "../app/session";
 import { dayLabel, isoToday } from "../tasks/format";
-import { TaskList } from "../tasks/TaskList";
+import { Completed } from "./Completed";
 
 type Event = components["schemas"]["ActivityOut"];
 type McpCall = components["schemas"]["McpCallOut"];
 
 const PAGE = 100;
-const COMPLETED_DAYS = 30;
 
 /** Day (YYYY-MM-DD) and time (HH:MM) of an instant in a time zone. */
 export function localMoment(iso: string, timeZone: string): { day: string; time: string } {
@@ -73,7 +71,7 @@ function ByDay<T>({ items, day, render, today, label }: { items: T[]; day: (item
   );
 }
 
-function Pending({ label }: { label: string }) {
+export function Pending({ label }: { label: string }) {
   return (
     <Box sx={{ display: "grid", placeItems: "center", py: 6 }}>
       <CircularProgress aria-label={label} />
@@ -110,36 +108,6 @@ function Changes({ timezone, today }: { timezone: string; today: string }) {
           Show older changes
         </Button>
       )}
-    </>
-  );
-}
-
-function Completed({ timezone, today }: { timezone: string; today: string }) {
-  const projects = new Map((useProjects().data ?? []).map((p) => [p.id, p]));
-  const found = useQuery({
-    queryKey: ["tasks", "completed", COMPLETED_DAYS],
-    queryFn: () => unwrap(api.GET("/api/v1/views/completed", { params: { query: { days: COMPLETED_DAYS } } })),
-  });
-  if (found.isPending) return <Pending label="Loading completed tasks" />;
-  if (found.isError) return <Alert severity="error">Could not load completed tasks: {found.error.message}</Alert>;
-  if (found.data.length === 0) {
-    return <Typography color="text.secondary" sx={{ py: 4, textAlign: "center" }}>Nothing completed in the last {COMPLETED_DAYS} days.</Typography>;
-  }
-  const byDay = new Map<string, Task[]>();
-  for (const task of found.data) {
-    const day = localMoment(task.completed_at ?? task.updated_at, timezone).day;
-    byDay.set(day, [...(byDay.get(day) ?? []), task]);
-  }
-  return (
-    <>
-      {[...byDay].map(([day, tasks]) => (
-        <section key={day} aria-label={dayLabel(day, today)}>
-          <Typography variant="subtitle2" component="h2" sx={{ fontWeight: 700, mt: 3, mb: 0.5 }}>
-            {dayLabel(day, today)} · {tasks.length}
-          </Typography>
-          <TaskList label={`Completed ${dayLabel(day, today)}`} tasks={tasks} today={today} projects={projects} />
-        </section>
-      ))}
     </>
   );
 }

@@ -176,6 +176,49 @@ def test_revocation_ends_the_grant(mcp: McpClient) -> None:
     assert mcp.rpc("tools/list").status_code == 401
 
 
+def test_connections_are_listed_and_revoked(
+    mcp: McpClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    http = mcp.http
+    reader = McpClient(http)
+    reader.connect(scopes=["tasks:read"])
+    headers = {"X-CSRF-Token": reader.csrf}
+    # A renewed access stays one connection, with the date it was first allowed.
+    before = {c["id"]: c for c in http.get("/api/v1/connections").json()}
+    assert len(before) == 2
+    renewed = http.post(
+        "/token",
+        data={
+            "grant_type": "refresh_token",
+            "refresh_token": mcp.refresh_token,
+            "client_id": mcp.client_id,
+        },
+    ).json()
+    first, second = http.get("/api/v1/connections").json()
+    assert first["client"] == "claude.ai" and first["scopes"] == oauth.SCOPES
+    assert first["created_at"] == before[first["id"]]["created_at"]
+    assert first["renewed_at"] > before[first["id"]]["renewed_at"]
+    assert second["scopes"] == ["tasks:read"]
+
+    # An API token cannot see nor end them.
+    secret = http.post("/api/v1/tokens", json={"name": "Script"}, headers=headers).json()["token"]
+    api = TestClient(http.app, base_url=BASE)
+    bearer = {"Authorization": f"Bearer {secret}"}
+    assert api.get("/api/v1/connections", headers=bearer).status_code == 403
+
+    path = f"/api/v1/connections/{first['id']}"
+    assert http.delete(path, headers=headers).status_code == 204
+    assert mcp.rpc("tools/list", token=renewed["access_token"]).status_code == 401
+    assert reader.rpc("tools/list").status_code == 200
+    assert [c["id"] for c in http.get("/api/v1/connections").json()] == [second["id"]]
+    assert http.delete(path, headers=headers).status_code == 404
+
+    # Unused for a month, an access is over.
+    later = utcnow() + timedelta(days=31)
+    monkeypatch.setattr(oauth, "utcnow", lambda: later)
+    assert http.get("/api/v1/connections").json() == []
+
+
 def test_expired_access_token(mcp: McpClient, monkeypatch: pytest.MonkeyPatch) -> None:
     later = utcnow() + timedelta(hours=2)
     monkeypatch.setattr(oauth, "utcnow", lambda: later)

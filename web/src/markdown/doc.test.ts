@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstLine, toDoc, toMarkdown, type DocNode } from "./doc";
+import { firstLine, toDoc, ticked, toMarkdown, type DocNode } from "./doc";
 
 const again = (markdown: string) => toMarkdown(toDoc(markdown));
 
@@ -63,5 +63,15 @@ describe("Markdown through the editor", () => {
     expect(firstLine("---\n1. One")).toBe("One");
     expect(firstLine("**Bold** start")).toBe("**Bold** start");
     expect(firstLine("")).toBe("");
+  });
+});
+
+describe("ticked", () => {
+  it("counts the checkboxes the editor shows, nested ones too", () => {
+    expect(ticked("- [x] Ask for a copy\n- [ ] Put it in the Drive\n\n## Steps\n1. Go there")).toEqual({ done: 1, total: 2 });
+    expect(ticked("* [X] Pack\n  - [x] Shoes\n  - [ ] Coat\n- [ ]")).toEqual({ done: 2, total: 4 });
+  });
+  it("has nothing to say without a checkbox", () => {
+    for (const text of ["", "Just text", "- a list", "see [x] and [ ] here", "```\n- [ ] code\n```"]) expect(ticked(text)).toBeNull();
   });
 });
