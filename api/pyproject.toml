@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Praxito API and MCP server"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "fastapi>=0.168",
+    "fastapi>=0.168.4",
     "uvicorn[standard]>=0.58",
     "sqlalchemy>=2.1",
     "alembic>=1.20",
@@ -13,7 +13,7 @@ dependencies = [
     "itsdangerous>=2.2.0",
     "httpx>=0.29.0",
     "python-dateutil>=4.0.0",
-    "mcp>=2.4.0",
+    "mcp>=2.4.1",
     "pywebpush>=2.5.0",
     "icalendar>=7.3.3",
     "recurring-ical-events>=3.10.3",
