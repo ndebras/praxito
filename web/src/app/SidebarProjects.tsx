@@ -1,5 +1,5 @@
-import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type KeyboardCoordinateGetter } from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import { Box, List } from "@mui/material";
@@ -61,18 +61,34 @@ function SidebarProject({ project, tree, alone }: { project: ProjectNode; tree: 
 }
 
 /**
+ * One arrow press is one place. A project is as tall as its unfolded sub-projects, so the
+ * dragged one is centred on its neighbour: dnd-kit's own getter skips or ignores tall ones.
+ */
+function toNeighbour(ids: string[]): KeyboardCoordinateGetter {
+  return (event, { currentCoordinates, context: { active, over, droppableRects, collisionRect } }) => {
+    const step = event.code === "ArrowDown" ? 1 : event.code === "ArrowUp" ? -1 : 0;
+    if (!step || !active || !collisionRect) return;
+    event.preventDefault();
+    const target = droppableRects.get(ids[ids.indexOf(String(over?.id ?? active.id)) + step]);
+    if (!target) return currentCoordinates;
+    const delta = target.top + target.height / 2 - (collisionRect.top + collisionRect.height / 2);
+    return { x: currentCoordinates.x, y: currentCoordinates.y + delta };
+  };
+}
+
+/**
  * The projects of one parent, each followed by its sub-projects, reordered by drag and drop
  * (ORG-02). A project stays under its parent, which its Edit dialog changes.
  */
 export function SidebarProjects({ tree, parent }: { tree: ProjectNode[]; parent?: ProjectNode }) {
   const move = useMoveProject();
   const { offerUndo, fail } = useTaskActions();
+  const siblings = tree.filter((p) => p.parent_id === (parent?.id ?? null));
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: toNeighbour(siblings.map((p) => p.id)) }),
   );
-  const siblings = tree.filter((p) => p.parent_id === (parent?.id ?? null));
   if (siblings.length === 0) return null;
 
   const onDragEnd = async ({ active, over }: DragEndEvent) => {
