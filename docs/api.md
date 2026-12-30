@@ -39,6 +39,7 @@ the faulty part.
 | `GET /api/v1/me` | The signed-in user, their settings and the CSRF token (web session only) |
 | `PATCH /api/v1/settings/reminders` | `{auto_reminder_minutes, reminder_email}` (see `docs/notifications.md`) |
 | `GET/POST /api/v1/projects`, `GET/PATCH/DELETE /api/v1/projects/{id}` | Projects (`?include_archived=true`) |
+| `POST /api/v1/projects/{id}/move` | `{index}`: new position among the projects of the same parent, which are renumbered; the Inbox and archived projects do not count |
 | `POST /api/v1/projects/{id}/archive`, `/unarchive` | Archive or restore with sub-projects |
 | `GET /api/v1/projects/{id}/tasks` | Open tasks of a project, manual order |
 | `GET/POST /api/v1/sections`, `PATCH/DELETE /api/v1/sections/{id}` | Sections (ORG-03); list with `?project_id=` and `?include_archived=true`; DELETE sends the section's tasks to the trash (they come back without a section) |

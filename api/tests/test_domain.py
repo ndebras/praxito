@@ -77,6 +77,36 @@ def test_project_order_and_cycles(session: Session, actor: Actor) -> None:
         projects.update_project(session, actor, a.id, parent_id=a.id)
 
 
+def test_move_project(session: Session, actor: Actor) -> None:
+    a, b, _, d = (projects.create_project(session, actor, name) for name in "ABCD")
+    child = projects.create_project(session, actor, "Child", parent_id=a.id)
+    projects.archive_project(session, actor, b.id)
+
+    def order() -> str:
+        found = projects.list_projects(session, actor, include_archived=True)
+        return "".join(p.name for p in found if p.parent_id is None and not p.is_inbox)
+
+    projects.move_project(session, actor, d.id, 0)
+    assert order() == "DABC"
+    # The archived project does not count in the index.
+    projects.move_project(session, actor, d.id, 1)
+    assert order() == "ABDC"
+    projects.move_project(session, actor, a.id, 99)
+    assert order() == "BDCA"
+    assert child.child_order == 0
+
+    # Under another parent, a project comes last.
+    projects.update_project(session, actor, d.id, parent_id=a.id)
+    assert d.child_order == 1
+    projects.update_project(session, actor, d.id, parent_id=None)
+    assert order() == "BCAD"
+
+    with pytest.raises(InvalidError, match="archived"):
+        projects.move_project(session, actor, b.id, 0)
+    with pytest.raises(InvalidError, match="Inbox"):
+        projects.move_project(session, actor, projects.get_inbox(session, actor).id, 0)
+
+
 def test_inbox_rules(session: Session, actor: Actor) -> None:
     inbox = projects.get_inbox(session, actor)
     with pytest.raises(InvalidError, match="sub-projects"):

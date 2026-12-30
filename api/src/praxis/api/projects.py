@@ -1,5 +1,5 @@
 from fastapi import APIRouter, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from praxis.api.deps import CurrentActor, Db
 from praxis.api.schemas import ProjectIn, ProjectOut, ProjectPatch, TaskOut, patch_fields
@@ -54,6 +54,20 @@ def project_insights(project_id: str, actor: CurrentActor, db: Db) -> InsightsOu
 def update_project(project_id: str, body: ProjectPatch, actor: CurrentActor, db: Db) -> ProjectOut:
     fields = patch_fields(body, nullable={"icon", "parent_id"})
     project = projects.update_project(db, actor, project_id, **fields)
+    db.commit()
+    return ProjectOut.model_validate(project)
+
+
+class ProjectMove(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    index: int = Field(ge=0, description="Position among the projects of the same parent, from 0")
+
+
+@router.post("/{project_id}/move")
+def move_project(project_id: str, body: ProjectMove, actor: CurrentActor, db: Db) -> ProjectOut:
+    """Changes the place of the project in the sidebar; its sub-projects follow."""
+    project = projects.move_project(db, actor, project_id, body.index)
     db.commit()
     return ProjectOut.model_validate(project)
 

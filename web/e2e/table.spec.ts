@@ -8,7 +8,7 @@ test("shows a project as a table, sorts it and completes a task", async ({ page 
   await post("tasks", { content: "Later", project_id: project.id, priority: 3 });
   await post("tasks", { content: "First", project_id: project.id, priority: 1, due_date: "2030-01-05" });
   await page.goto(`/projects/${project.id}`);
-  await page.getByRole("button", { name: "Table" }).click();
+  await page.getByRole("button", { name: "Table", exact: true }).click();
   const table = page.getByRole("table", { name: `${project.name} tasks` });
   const names = table.getByRole("rowheader");
   await expect(names).toContainText(["Later", "First"]);

@@ -8,7 +8,7 @@ test("shows a project as a calendar and opens a task from it", async ({ page }) 
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" }).format(new Date());
   await post("tasks", { content: "Standup", project_id: project.id, due_date: today, due_time: "09:00", recurrence_rule: "FREQ=DAILY" });
   await page.goto(`/projects/${project.id}`);
-  await page.getByRole("button", { name: "Calendar" }).click();
+  await page.getByRole("button", { name: "Calendar", exact: true }).click();
   const calendar = page.getByRole("region", { name: `${project.name} calendar` });
   await calendar.getByRole("button", { name: "Month" }).click();
 

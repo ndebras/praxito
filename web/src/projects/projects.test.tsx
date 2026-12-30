@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, Providers } from "../App";
+import { movedProject, projectTree } from "../app/projects";
 import { fakeApi, me, project, task } from "../test/fakeApi";
 import { projectColor } from "./colors";
 
@@ -65,7 +66,10 @@ function setup(routes: Record<string, unknown> = {}) {
 const sidebar = () => screen.getByRole("navigation", { name: "Main" });
 
 describe("projects", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
 
   it("shows the insights of a project, and its tasks at risk on request", async () => {
     const insights = { completed: 3, total: 8, percent: 37, this_week: 1, last_week: 3, at_risk: [task({ id: "LATE", content: "Late", due_date: "2020-01-01" })] };
@@ -170,6 +174,38 @@ describe("projects", () => {
     expect(await screen.findByRole("heading", { name: "Inbox" })).toBeVisible();
     const deleted = calls.find((c) => c.method === "DELETE");
     expect(deleted?.headers.get("X-CSRF-Token")).toBe("csrf-1");
+  });
+
+  it("reorders the projects of one parent at once, whatever the order of the others", () => {
+    const all = [
+      project({ id: "INBOX", is_inbox: true }),
+      project({ id: "A", child_order: 1 }),
+      project({ id: "B", child_order: 2 }),
+      project({ id: "C", child_order: 3 }),
+      project({ id: "SUB", parent_id: "A", child_order: 5 }),
+    ];
+    const moved = movedProject(all, "C", 0);
+    expect(projectTree(moved).map((p) => p.id)).toEqual(["C", "A", "SUB", "B"]);
+    expect(moved.find((p) => p.id === "SUB")?.child_order).toBe(5);
+  });
+
+  it("folds the sub-projects in the sidebar, remembers it, and unfolds for a new one", async () => {
+    setup();
+    const { unmount } = renderAt("/inbox");
+    await userEvent.click(await screen.findByRole("button", { name: "Sub-projects of Home" }));
+    expect(within(sidebar()).queryByRole("link", { name: "Garden" })).toBeNull();
+    unmount();
+    renderAt("/inbox");
+    expect(await screen.findByRole("button", { name: "Sub-projects of Home" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(sidebar()).queryByRole("link", { name: "Garden" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Add project" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add project" });
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "Name" }), "Kitchen");
+    await userEvent.click(within(dialog).getByRole("combobox", { name: "Parent project" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Home" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add project" }));
+    expect(await screen.findByRole("link", { name: "Garden" })).toBeVisible();
   });
 
   it("says when there is no project yet", async () => {
