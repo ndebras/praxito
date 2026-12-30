@@ -53,3 +53,38 @@ test("reorders and folds the projects of the sidebar, and remembers both", async
   await arrow.click();
   await expect(list.getByRole("link")).toHaveCount(3);
 });
+
+test("moves a project one place per arrow press, next to unfolded sub-projects", async ({ page }) => {
+  const headers = { "X-CSRF-Token": await signIn(page) };
+  const create = async (data: object) => (await page.request.post("/api/v1/projects", { data, headers })).json();
+  const parent = await create({ name: unique("E2E keys") });
+  const tall = await create({ name: "Tall", parent_id: parent.id });
+  for (const name of ["One", "Two", "Three"]) await create({ name, parent_id: tall.id });
+  for (const name of ["Short", "Last"]) await create({ name, parent_id: parent.id });
+
+  await page.goto("/inbox");
+  await openMenu(page);
+  const list = page.getByRole("list", { name: `Sub-projects of ${parent.name}` });
+  const names = list.getByRole("link", { name: /^(Tall|Short|Last)$/ });
+
+  const press = async (project: string, key: string) => {
+    await list.getByLabel(`Move project ${project}`).focus();
+    await page.keyboard.press("Space");
+    await expect(list.getByLabel(`Move project ${project}`)).toHaveAttribute("aria-pressed", "true");
+    await page.waitForTimeout(300);
+    await page.keyboard.press(key);
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Space");
+  };
+  await expect(names).toHaveText(["Tall", "Short", "Last"]);
+  await press("Short", "ArrowUp");
+  await expect(names).toHaveText(["Short", "Tall", "Last"]);
+  await press("Short", "ArrowDown");
+  await expect(names).toHaveText(["Tall", "Short", "Last"]);
+  await press("Tall", "ArrowDown");
+  await expect(names).toHaveText(["Short", "Tall", "Last"]);
+  await press("Last", "ArrowUp");
+  await expect(names).toHaveText(["Short", "Last", "Tall"]);
+  await press("Last", "ArrowDown");
+  await expect(names).toHaveText(["Short", "Tall", "Last"]);
+});
