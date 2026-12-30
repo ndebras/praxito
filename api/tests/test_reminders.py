@@ -1,3 +1,4 @@
+import ssl
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from unittest.mock import MagicMock
@@ -275,6 +276,8 @@ def test_worker_sends_by_push_and_email(
     assert len(pushed) == 1 and '"title": "Call Bob"' in pushed[0]["data"]
     assert f'"task_id": "{task.id}", "reminder_id": "{reminder.id}"' in pushed[0]["data"]
     assert pushed[0]["vapid_private_key"] == "priv"
+    context = smtp.return_value.__enter__.return_value.starttls.call_args.kwargs["context"]
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
     sent = smtp.return_value.__enter__.return_value.send_message.call_args.args[0]
     assert sent["Subject"] == "Praxito: Call Bob" and "About the roof" in sent.get_content()
 

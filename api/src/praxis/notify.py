@@ -7,6 +7,7 @@ that answers 404 or 410 has forgotten the subscription: it is deleted.
 import json
 import logging
 import smtplib
+import ssl
 from dataclasses import asdict, dataclass
 from email.message import EmailMessage
 
@@ -90,7 +91,8 @@ def send_email(settings: Settings, message: Message) -> bool:
     email["To"] = settings.notify_email
     email.set_content(f"{message.body}\n\n{message.url}\n")
     with smtplib.SMTP(str(settings.smtp_host), settings.smtp_port, timeout=20) as smtp:
-        smtp.starttls()
+        # Without a context, smtplib accepts any certificate and would hand over the password.
+        smtp.starttls(context=ssl.create_default_context())
         smtp.login(str(settings.smtp_user), settings.smtp_password.get_secret_value())
         smtp.send_message(email)
     return True
