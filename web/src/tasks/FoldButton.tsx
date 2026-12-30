@@ -6,18 +6,17 @@ import { plainTitle } from "./format";
 
 const SIZE = 28;
 
-/** Folds or unfolds the sub-tasks of a row; an empty space keeps the other rows aligned. */
-export function FoldButton({ task, parent, folded }: { task: Task; parent: boolean; folded: boolean }) {
-  if (!parent) return <Box sx={{ width: SIZE, flexShrink: 0 }} />;
+/** The arrow that folds what `label` names. */
+export function FoldArrow({ label, folded, onFold, sx }: { label: string; folded: boolean; onFold: (fold: boolean) => void; sx?: { mt: number } }) {
   return (
-    <IconButton
-      size="small"
-      aria-label={`Sub-tasks of ${plainTitle(task.content)}`}
-      aria-expanded={!folded}
-      onClick={() => setFolded(task.id, !folded)}
-      sx={{ width: SIZE, height: SIZE, p: 0, mt: 0.5, flexShrink: 0 }}
-    >
+    <IconButton size="small" aria-label={label} aria-expanded={!folded} onClick={() => onFold(!folded)} sx={{ width: SIZE, height: SIZE, p: 0, flexShrink: 0, ...sx }}>
       <ChevronRightIcon fontSize="small" sx={{ transform: folded ? "none" : "rotate(90deg)", transition: "transform 0.15s" }} />
     </IconButton>
   );
+}
+
+/** Folds or unfolds the sub-tasks of a row; an empty space keeps the other rows aligned. */
+export function FoldButton({ task, parent, folded }: { task: Task; parent: boolean; folded: boolean }) {
+  if (!parent) return <Box sx={{ width: SIZE, flexShrink: 0 }} />;
+  return <FoldArrow label={`Sub-tasks of ${plainTitle(task.content)}`} folded={folded} onFold={(fold) => setFolded(task.id, fold)} sx={{ mt: 0.5 }} />;
 }

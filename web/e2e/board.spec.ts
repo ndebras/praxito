@@ -15,7 +15,7 @@ test("moves cards between the columns of a board, and completes one", async ({ p
   test.skip(isMobile, "drag with a mouse; touch drag uses a long press");
   const project = await boardProject(page);
   await page.goto(`/projects/${project.id}`);
-  await page.getByRole("button", { name: "Board" }).click();
+  await page.getByRole("button", { name: "Board", exact: true }).click();
   await page.getByRole("switch", { name: "Show completed tasks" }).click();
 
   const cards = (column: string) => page.getByRole("list", { name: `${column} tasks`, exact: true }).getByRole("listitem");
@@ -56,7 +56,7 @@ test("moves cards between the columns of a board, and completes one", async ({ p
 test("a board scrolls column by column without widening the page", async ({ page }) => {
   const project = await boardProject(page);
   await page.goto(`/projects/${project.id}`);
-  await page.getByRole("button", { name: "Board" }).click();
+  await page.getByRole("button", { name: "Board", exact: true }).click();
   await expect(page.getByRole("region", { name: "Doing" })).toBeAttached();
   const width = page.viewportSize()!.width;
   expect(await page.locator("html").evaluate((html) => html.scrollWidth)).toBeLessThanOrEqual(width);
@@ -71,7 +71,7 @@ test("shows a label as a board, by priority then by date, and hides a column", a
   const response = await page.request.post("/api/v1/tasks", { data: { content: "Pay the invoice", labels: [label] }, headers });
   expect(response.ok()).toBe(true);
   await page.goto(`/labels/${label}`);
-  await page.getByRole("button", { name: "Board" }).click();
+  await page.getByRole("button", { name: "Board", exact: true }).click();
 
   const cards = (column: string) => page.getByRole("list", { name: `${column} tasks`, exact: true }).getByRole("listitem");
   await expect(cards("Priority 4 (none)")).toHaveCount(1);

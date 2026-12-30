@@ -110,6 +110,16 @@ def test_tasks_crud(client: TestClient) -> None:
     assert client.get(f"/api/v1/tasks/{task['id']}").status_code == 404
 
 
+def test_move_project(client: TestClient) -> None:
+    ids = [post(client, "/api/v1/projects", name=name)["id"] for name in ("A", "B", "C")]
+    post(client, f"/api/v1/projects/{ids[2]}/move", index=0)
+    names = [p["name"] for p in client.get("/api/v1/projects").json() if not p["is_inbox"]]
+    assert names == ["C", "A", "B"]
+    url = f"/api/v1/projects/{ids[0]}/move"
+    assert client.post(url, json={"index": -1}).status_code == 422
+    assert client.post("/api/v1/projects/missing/move", json={"index": 0}).status_code == 404
+
+
 def test_inbox_and_project_views(client: TestClient) -> None:
     first = post(client, "/api/v1/tasks", content="First")
     second = post(client, "/api/v1/tasks", content="Second", child_order=-1)

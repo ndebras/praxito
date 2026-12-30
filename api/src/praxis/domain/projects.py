@@ -144,12 +144,38 @@ def update_project(session: Session, actor: Actor, project_id: str, **fields: An
     if fields.get("parent_id") is not None and fields["parent_id"] != project.parent_id:
         _check_parent(session, actor, project, fields["parent_id"])
     before = activity.snapshot(project)
+    if "parent_id" in fields and fields["parent_id"] != project.parent_id:
+        # Last under its new parent, as a new project.
+        project.child_order = _next_order(session, actor, fields["parent_id"])
     for key, value in fields.items():
         setattr(project, key, value)
     session.flush()
     old, new = activity.diff(before, activity.snapshot(project))
     if new:
         activity.record(actor, project, "updated", before=old, after=new)
+    return project
+
+
+def move_project(session: Session, actor: Actor, project_id: str, index: int) -> Project:
+    """Puts the project at `index` among the projects of the same parent (ORG-02). The Inbox
+    and archived projects do not count; archived ones stay next to the same project."""
+    project = get_project(session, actor, project_id)
+    if project.is_inbox:
+        raise InvalidError("the Inbox cannot be moved", field="project_id")
+    if project.is_archived:
+        raise InvalidError("the project is archived", field="project_id")
+    siblings = [
+        p
+        for p in list_projects(session, actor, include_archived=True)
+        if p.parent_id == project.parent_id and not p.is_inbox and p.id != project.id
+    ]
+    shown = [p for p in siblings if not p.is_archived]
+    at = siblings.index(shown[index]) if index < len(shown) else len(siblings)
+    siblings.insert(at, project)
+    for order, sibling in enumerate(siblings):
+        sibling.child_order = order
+    activity.record(actor, project, "moved", after={"child_order": project.child_order})
+    session.flush()
     return project
 
 

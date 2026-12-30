@@ -29,8 +29,8 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import { useState, type ReactNode } from "react";
-import { NavLink, Outlet, useLocation, useMatch, useNavigate } from "react-router";
+import { useState } from "react";
+import { Outlet, useLocation, useMatch, useNavigate } from "react-router";
 import type { Me, Project } from "../api/client";
 import { FilterDialog } from "../filters/FilterDialog";
 import { useLabels, useSavedFilters, type Label, type SavedFilter } from "../filters/filters";
@@ -39,13 +39,16 @@ import { ArchivedProjects } from "../projects/ArchivedProjects";
 import { projectColor } from "../projects/colors";
 import { ProjectIcon } from "../projects/ProjectIcon";
 import { ProjectDialog } from "../projects/ProjectDialog";
+import { setProjectFolded } from "../tasks/folding";
 import { isoToday } from "../tasks/format";
 import { QuickAdd, type QuickAddDefaults } from "../tasks/QuickAdd";
 import { BULK_BAR_HEIGHT, BulkBar } from "../selection/BulkBar";
 import { SelectionProvider, useSelection } from "../selection/selection";
 import { TemplatesDialog } from "../templates/TemplatesDialog";
 import { TaskDetail } from "../tasks/TaskDetail";
+import { NavItem } from "./NavItem";
 import { projectTree, useProjects } from "./projects";
+import { SidebarProjects } from "./SidebarProjects";
 import { Shortcuts } from "./Shortcuts";
 
 const DRAWER_WIDTH = 264;
@@ -72,17 +75,8 @@ function useSidebar(): [boolean, () => void] {
   return [shown, toggle];
 }
 
-function NavItem({ to, icon, label, depth = 0 }: { to: string; icon: ReactNode; label: string; depth?: number }) {
-  return (
-    <ListItemButton component={NavLink} to={to} sx={{ pl: 2 + depth * 2, "&.active": { bgcolor: "action.selected" } }}>
-      <ListItemIcon sx={{ minWidth: 36 }}>{icon}</ListItemIcon>
-      <ListItemText primary={label} slotProps={{ primary: { noWrap: true } }} />
-    </ListItemButton>
-  );
-}
-
-function ProjectLink({ project, depth }: { project: Project; depth?: number }) {
-  return <NavItem to={`/projects/${project.id}`} depth={depth} icon={<ProjectIcon project={project} />} label={project.name} />;
+function ProjectLink({ project }: { project: Project }) {
+  return <NavItem to={`/projects/${project.id}`} icon={<ProjectIcon project={project} />} label={project.name} />;
 }
 
 function FilterLink({ filter }: { filter: SavedFilter }) {
@@ -219,9 +213,7 @@ function Sidebar() {
             Could not load projects.
           </Typography>
         )}
-        {tree.map((project) => (
-          <ProjectLink key={project.id} project={project} depth={project.depth} />
-        ))}
+        <SidebarProjects tree={tree} />
         {projects.isSuccess && tree.length === 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1 }}>
             No project yet.
@@ -251,7 +243,14 @@ function Sidebar() {
       <List disablePadding>
         <NavItem to="/settings" icon={<SettingsOutlinedIcon fontSize="small" />} label="Settings" />
       </List>
-      <ProjectDialog open={adding} onClose={() => setAdding(false)} onSaved={(p) => navigate(`/projects/${p.id}`)} />
+      <ProjectDialog
+        open={adding}
+        onClose={() => setAdding(false)}
+        onSaved={(p) => {
+          if (p.parent_id) setProjectFolded(p.parent_id, false);
+          navigate(`/projects/${p.id}`);
+        }}
+      />
       <TemplatesDialog open={templates} onClose={() => setTemplates(false)} onCreated={(p) => navigate(`/projects/${p.id}`)} />
       <ArchivedProjects open={archived} onClose={() => setArchived(false)} />
     </Box>

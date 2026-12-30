@@ -363,6 +363,16 @@ page, the **⋯** menu edits, archives (with its sub-projects) or deletes the pr
 a confirmation (its tasks are deleted for good). *Archived projects* in the sidebar lists
 archived projects with **Restore**.
 
+In the sidebar, the handle at the right of each project (always shown on phones, on hover
+elsewhere) drags it up or down among the projects of the same parent, with its sub-projects
+(`src/app/SidebarProjects.tsx`). With the keyboard, focus the handle, press Space, move with the
+arrows and press Space again. The order is saved by the API (`POST /api/v1/projects/{id}/move`), so it
+is the same on every device and in the lists of projects; **Undo** puts it back. A new project, or
+one moved under another parent, comes last. To change the parent, use **Edit project**.
+
+The arrow of a project that has sub-projects folds them, at any level. Each browser remembers what
+is folded (`src/tasks/folding.ts`), as for sub-tasks. Adding a sub-project unfolds its parent.
+
 ### Templates (ORG-09)
 
 **⋯**, **Save as template** on a project page keeps its sections, tasks, sub-tasks, labels,

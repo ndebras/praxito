@@ -57,7 +57,9 @@ async function drag(card: HTMLElement, to: { x: number; y: number }) {
   const end = { clientX: to.x, clientY: to.y };
   fireEvent.mouseDown(card, { button: 0, ...start });
   fireEvent.mouseMove(document, { clientX: start.clientX + 10, clientY: start.clientY });
-  await waitFor(() => expect(document.querySelector("[aria-live]")).toHaveTextContent(/Picked up|is over/));
+  // The projects of the sidebar have live regions too.
+  const announced = () => [...document.querySelectorAll("[aria-live]")].map((region) => region.textContent).join(" ");
+  await waitFor(() => expect(announced()).toMatch(/Picked up|is over/));
   fireEvent.mouseMove(document, end);
   await new Promise((resolve) => setTimeout(resolve, 50));
   fireEvent.mouseMove(document, { ...end, clientY: end.clientY + 1 });
@@ -192,7 +194,7 @@ describe("board by priority, date or label", () => {
     const { calls } = fakeApi(routes);
     renderAt("/today");
     await userEvent.click(await screen.findByRole("button", { name: "Board" }));
-    expect(screen.getByRole("combobox", { name: "Columns" })).toHaveTextContent("Priority");
+    expect(await screen.findByRole("combobox", { name: "Columns" })).toHaveTextContent("Priority");
     await screen.findByRole("region", { name: "Priority 1" });
     expect(cards("Priority 4 (none)")[0]).toHaveTextContent("Call the bank");
     fakeLayout();
