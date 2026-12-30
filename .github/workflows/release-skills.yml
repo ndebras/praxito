@@ -1,0 +1,26 @@
+name: Release skills
+
+# Attaches each Claude skill to a published release as a ZIP, for claude.ai, where
+# skills are uploaded one by one. Claude Code installs them from the repository instead.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: One ZIP per skill, with its folder at the root
+        run: |
+          mkdir -p /tmp/skills
+          cd plugins/praxito/skills
+          for skill in */; do zip -qr "/tmp/skills/${skill%/}.zip" "$skill"; done
+      - name: Attach them to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" /tmp/skills/*.zip --clobber

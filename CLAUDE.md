@@ -12,6 +12,8 @@ and the installed app); technical names still say `praxis`, see
 - `cli/`: the `praxito` command, one Python file with the standard library only (3.10+);
   tested in `api/tests/test_cli.py`, copied to `/cli/praxito` by the web build.
 - `web/`: React + Vite + TypeScript; built files are served by the API (`PRAXIS_WEB_DIR`).
+- `plugins/praxito/`: public Claude skills for Praxito users, see `docs/skills.md`. A change to an
+  MCP tool also updates the skills that name it.
 - `deploy/`: release build, SOPS-encrypted secrets, VPS scripts and systemd unit. No Docker
   for now. See `docs/ci-cd.md`.
 - `docs/`: one document per subsystem, indexed in `README.md`. Update the matching document

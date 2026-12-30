@@ -1,0 +1,11 @@
+{
+  "name": "praxito",
+  "description": "Plan your day, review your week, empty the Inbox, capture tasks and plan projects in Praxito",
+  "author": {
+    "name": "ndebras"
+  },
+  "homepage": "https://github.com/ndebras/praxito",
+  "repository": "https://github.com/ndebras/praxito",
+  "license": "MIT",
+  "keywords": ["praxito", "tasks", "todo", "planning"]
+}
