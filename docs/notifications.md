@@ -99,7 +99,7 @@ are kept in `push_subscriptions.last_error`.
 ## Email (NOT-02)
 
 Set in the environment's configuration file (not secrets): `PRAXIS_SMTP_HOST`,
-`PRAXIS_SMTP_PORT` (587, STARTTLS), `PRAXIS_SMTP_USER`, `PRAXIS_SMTP_FROM` and
+`PRAXIS_SMTP_PORT` (587, STARTTLS; the server's certificate must be valid for that host), `PRAXIS_SMTP_USER`, `PRAXIS_SMTP_FROM` and
 `PRAXIS_NOTIFY_EMAIL` (the recipient). The password, `PRAXIS_SMTP_PASSWORD`, goes in SOPS.
 Email is off until host, user, password and recipient are set.
 
