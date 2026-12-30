@@ -1,0 +1,14 @@
+{
+  "name": "praxito",
+  "description": "Skills to run your Praxito to-do list with Claude",
+  "owner": {
+    "name": "ndebras"
+  },
+  "plugins": [
+    {
+      "name": "praxito",
+      "source": "./plugins/praxito",
+      "description": "Plan your day, review your week, empty the Inbox, capture tasks and plan projects in Praxito"
+    }
+  ]
+}

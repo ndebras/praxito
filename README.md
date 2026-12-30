@@ -102,6 +102,9 @@ tasks, with your consent: plan your day, sort your Inbox, turn an email into tas
 - A built-in MCP server with OAuth 2.1: add it to claude.ai as a custom connector and
   Claude can read, create, update and complete tasks, and attach files to them, with your
   consent per scope. The settings show who has access, and revoke it.
+- Six [skills](docs/skills.md) that teach Claude to plan your day, review your week, sort the
+  Inbox, capture tasks from a text and plan a project. In Claude Code:
+  `/plugin install praxito --marketplace ndebras/praxito`.
 - Ready-made prompts: *Plan my day*, *Weekly review*, *Triage the Inbox*.
 - Every change made through Claude is recorded in the activity log.
 
@@ -119,6 +122,7 @@ tasks, with your consent: plan your day, sort your Inbox, turn an email into tas
 | `api/` | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, SQLite, managed with `uv` |
 | `web/` | React 19, Vite, TypeScript, MUI, TanStack Query, served by the API |
 | `cli/` | The `praxito` command: one Python file, standard library only |
+| `plugins/` | Claude skills for Praxito, installable as a Claude Code plugin |
 | MCP | Official Python SDK, Streamable HTTP at `/mcp`, or stdio with `praxito-mcp` |
 | `deploy/` | Release archive, SOPS-encrypted secrets, systemd units, Apache example |
 
@@ -183,6 +187,7 @@ procedure is in [docs/ci-cd.md](docs/ci-cd.md); in short, from your own fork:
 | Performance benchmark and results | [docs/performance.md](docs/performance.md) |
 | Web app | [docs/web.md](docs/web.md) |
 | MCP server, OAuth, tools, connecting claude.ai | [docs/mcp.md](docs/mcp.md) |
+| Claude skills: use, install, change | [docs/skills.md](docs/skills.md) |
 | Backups to Google Drive, restore | [docs/backups.md](docs/backups.md) |
 | Supervision: Uptime Kuma, external check | [docs/supervision.md](docs/supervision.md) |
 | Rules for AI assistants working on the code | [CLAUDE.md](CLAUDE.md) |

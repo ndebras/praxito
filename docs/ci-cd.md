@@ -12,6 +12,7 @@ environment runs as a systemd service with its own Python venv, behind Apache.
 | `@claude` by the owner | `claude.yml` | Claude answers or works on the issue / PR |
 | Merge into `main` | `deploy-dev.yml` | CI again, release archive built **once** (`praxis-<sha>.tar.gz`, kept 90 days as a workflow artifact), deployed to dev |
 | Tag `vX.Y.Z` pushed by the owner | `deploy-prod.yml` | Checks the tag author, that the commit is on `main` and that `web/package.json` has the version of the tag, fetches the same archive (no rebuild), deploys it to production |
+| GitHub release published | `release-skills.yml` | Attaches a ZIP of each [Claude skill](skills.md) to the release |
 | Weekly | Dependabot | uv, npm and GitHub Actions updates, through the same CI |
 
 The release archive (`deploy/build-release.sh`) holds the app wheel and the wheels of
