@@ -36,7 +36,7 @@ function SidebarProject({ project, tree, alone }: { project: ProjectNode; tree: 
           "&:hover > .drag-handle, & > .drag-handle:focus-visible": { opacity: 1 },
         }}
       >
-        <NavItem to={`/projects/${project.id}`} depth={project.depth} icon={<ProjectIcon project={project} />} label={project.name} />
+        <NavItem to={`/projects/${project.id}`} projectId={project.id} depth={project.depth} icon={<ProjectIcon project={project} />} label={project.name} />
         {isParent && (
           <Box sx={{ position: "absolute", top: 0, bottom: 0, right: 34, display: "flex", alignItems: "center" }}>
             <FoldArrow label={`Sub-projects of ${project.name}`} folded={folded} onFold={(fold) => setProjectFolded(project.id, fold)} />

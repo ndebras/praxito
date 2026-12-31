@@ -1,3 +1,5 @@
+import { DndContext, PointerSensor, useDraggable, useSensor, useSensors } from "@dnd-kit/core";
+import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import FlagOutlinedIcon from "@mui/icons-material/FlagOutlined";
 import TimerOutlinedIcon from "@mui/icons-material/TimerOutlined";
 import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
@@ -14,8 +16,10 @@ import { dayLabel, deadlineState, dueLabel, durationLabel, isOverdue, priorityCo
 import { firstLine, ticked } from "../markdown/doc";
 import { FoldButton } from "./FoldButton";
 import { parentsOf, unfoldedRows, useFolded } from "./folding";
+import { INDENT_PX } from "./projection";
 import { Markdown } from "./Markdown";
 import { RescheduleButton } from "./Reschedule";
+import { useSidebarDrop } from "./sidebarDrop";
 import { SwipeRow } from "./SwipeRow";
 import { useTaskActions } from "./TaskActions";
 import { TickedBar } from "./TickedBar";
@@ -180,6 +184,25 @@ export function TaskRowContent({ task, today, project, nested }: { task: Task; t
   );
 }
 
+/** Drags a task onto a project of the sidebar, in the margin of its row; on phones, the sidebar is closed. */
+function ProjectHandle({ task, left }: { task: Task; left: number }) {
+  const { listeners, setNodeRef } = useDraggable({ id: task.id });
+  return (
+    <Box
+      ref={setNodeRef}
+      className="drag-handle"
+      {...listeners}
+      // The Project field of the task panel does the same with the keyboard.
+      aria-hidden
+      title="Drag to a project"
+      data-testid={`drag-${task.id}`}
+      sx={{ position: "absolute", left, top: 12, width: 20, cursor: "grab", touchAction: "none", color: "text.secondary", display: { xs: "none", md: "flex" } }}
+    >
+      <DragIndicatorIcon fontSize="small" />
+    </Box>
+  );
+}
+
 export function TaskList({ tasks, today, projects, label }: Props) {
   // Lists in date or query order (Today, Upcoming, filters) put sub-tasks under their
   // parent when both are shown; the order of the rest is kept.
@@ -187,17 +210,44 @@ export function TaskList({ tasks, today, projects, label }: Props) {
   const folded = useFolded();
   const parents = parentsOf(all);
   const rows = unfoldedRows(all, folded);
+  const selection = useSelection();
+  const sidebar = useSidebarDrop({ alwaysShown: true });
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   return (
-    <List aria-label={label} disablePadding>
-      {rows.map((task) => {
-        const depth = task.depth ?? 0;
-        return (
-          <SwipeRow key={task.id} task={task} today={today} divider alignItems="flex-start" sx={{ pl: depth * 4, pr: 0, py: 0.5, ...ROW_ACTIONS }}>
-            {parents.size > 0 && <FoldButton task={task} parent={parents.has(task.id)} folded={folded.has(task.id)} />}
-            <TaskRowContent task={task} today={today} project={projects?.get(task.project_id)} nested={depth > 0} />
-          </SwipeRow>
-        );
-      })}
-    </List>
+    <DndContext
+      sensors={sensors}
+      autoScroll={false}
+      onDragStart={(event) => sidebar.onStart(rows.find((t) => t.id === event.active.id), event)}
+      onDragEnd={() => void sidebar.onDrop()}
+      onDragCancel={sidebar.onCancel}
+    >
+      <List aria-label={label} disablePadding>
+        {rows.map((task) => {
+          const depth = task.depth ?? 0;
+          return (
+            <SwipeRow
+              key={task.id}
+              task={task}
+              today={today}
+              divider
+              alignItems="flex-start"
+              sx={{
+                pl: depth * 4,
+                pr: 0,
+                py: 0.5,
+                position: "relative",
+                "& .drag-handle": { opacity: selection.active ? 0.6 : 0 },
+                "&:hover .drag-handle": { opacity: 1 },
+                ...ROW_ACTIONS,
+              }}
+            >
+              {(!selection.active || selection.ids.has(task.id)) && !task.is_completed && <ProjectHandle task={task} left={depth * INDENT_PX - 20} />}
+              {parents.size > 0 && <FoldButton task={task} parent={parents.has(task.id)} folded={folded.has(task.id)} />}
+              <TaskRowContent task={task} today={today} project={projects?.get(task.project_id)} nested={depth > 0} />
+            </SwipeRow>
+          );
+        })}
+      </List>
+    </DndContext>
   );
 }

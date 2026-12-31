@@ -1834,6 +1834,11 @@ export interface components {
              */
             client: string;
             /**
+             * Site
+             * @description Where it connected from, e.g. 'claude.ai' or 'localhost'
+             */
+            site: string | null;
+            /**
              * Scopes
              * @description Among tasks:read, tasks:write and tasks:delete
              */

@@ -289,7 +289,12 @@ function writeBlock(node: DocNode, other: boolean): string {
   }
 }
 
+/** Titles, lists and quotes emptied of their text say nothing: their signs would stay alone. */
+const saysSomething = (node: DocNode): boolean =>
+  Boolean(node.text?.trim()) || ["horizontalRule", "codeBlock"].includes(node.type) || (node.content ?? []).some(saysSomething);
+
 export function toMarkdown(doc: DocNode): string {
+  if (!saysSomething(doc)) return "";
   return writeBlocks(doc.content ?? []).replace(/^\n+|\s+$/g, "");
 }
 

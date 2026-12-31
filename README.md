@@ -72,6 +72,7 @@ tasks, with your consent: plan your day, sort your Inbox, turn an email into tas
   `tous les lundis`), from the due date or from completion (`every! 2 weeks`).
 - Comments on tasks and projects, with attached files.
 - Project templates: save a project, create it again from a start date, share it as a file.
+- Drag a task, or all the selected ones, onto a project of the sidebar.
 - Bulk actions on several tasks, drag and drop, undo, and a trash you can restore from.
 - A short reference on each task (`T-42`), to find it or name it to Claude.
 
@@ -196,7 +197,7 @@ procedure is in [docs/ci-cd.md](docs/ci-cd.md); in short, from your own fork:
 
 ## Versions
 
-The current version is 1.6.3. Praxito is a personal project, in daily use, built for one user
+The current version is 1.6.4. Praxito is a personal project, in daily use, built for one user
 per installation.
 
 | Version | Content |
@@ -211,6 +212,7 @@ per installation.
 | 1.6.1 | Progress of the checkboxes of a task, connected apps to revoke, completed tasks by period and project, description of sections |
 | 1.6.2 | Order of the projects by drag and drop, sub-projects folded in the sidebar |
 | 1.6.3 | Claude skills, certificate of the mail server checked before reminder emails |
+| 1.6.4 | Tasks dragged to a project of the sidebar, alone or as a selection, long press to select on a phone, connected apps told apart |
 
 ## Contributing
 
