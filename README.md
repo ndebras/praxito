@@ -64,6 +64,7 @@ tasks, with your consent: plan your day, sort your Inbox, turn an email into tas
 **Organize**
 - Inbox, projects with an emoji and a description, sections, sub-tasks that fold, with a
   progress counter, colored labels, four priorities.
+- Drag the projects of the sidebar into the order you want, and fold their sub-projects.
 - Your favorite projects, filters and labels at the top of the menu.
 - On the phone, swipe a task to complete it or to move it to another project; you choose what
   each side does.
@@ -104,7 +105,8 @@ tasks, with your consent: plan your day, sort your Inbox, turn an email into tas
   consent per scope. The settings show who has access, and revoke it.
 - Six [skills](docs/skills.md) that teach Claude to plan your day, review your week, sort the
   Inbox, capture tasks from a text and plan a project. In Claude Code:
-  `/plugin install praxito --marketplace ndebras/praxito`.
+  `/plugin install praxito --marketplace ndebras/praxito`. For claude.ai, upload the ZIP files of
+  the [latest release](https://github.com/ndebras/praxito/releases/latest).
 - Ready-made prompts: *Plan my day*, *Weekly review*, *Triage the Inbox*.
 - Every change made through Claude is recorded in the activity log.
 
@@ -194,7 +196,7 @@ procedure is in [docs/ci-cd.md](docs/ci-cd.md); in short, from your own fork:
 
 ## Versions
 
-The current version is 1.6.1. Praxito is a personal project, in daily use, built for one user
+The current version is 1.6.3. Praxito is a personal project, in daily use, built for one user
 per installation.
 
 | Version | Content |
@@ -207,6 +209,8 @@ per installation.
 | 1.5 | Text editor for descriptions and comments, titles of pasted links, project templates, label management, `praxito` command |
 | 1.6 | Pages shared from a phone or a bookmarklet, swipe gestures, folded sub-tasks, favorites, emoji and description of projects, archived sections restored |
 | 1.6.1 | Progress of the checkboxes of a task, connected apps to revoke, completed tasks by period and project, description of sections |
+| 1.6.2 | Order of the projects by drag and drop, sub-projects folded in the sidebar |
+| 1.6.3 | Claude skills, certificate of the mail server checked before reminder emails |
 
 ## Contributing
 
