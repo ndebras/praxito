@@ -20,11 +20,12 @@ import { CSS } from "@dnd-kit/utilities";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
-import { Box, Button, IconButton, List, Menu, MenuItem, Paper, Stack, Typography } from "@mui/material";
+import { Box, Button, IconButton, List, Menu, MenuItem, Paper, Stack, Typography, useMediaQuery, type Theme } from "@mui/material";
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 import type { Project, Task } from "../api/client";
 import { BULK_BAR_HEIGHT } from "../selection/BulkBar";
 import { useSelection } from "../selection/selection";
+import { overSidebar, useSidebarDrop } from "../tasks/sidebarDrop";
 import { ROW_ACTIONS, TaskRowContent } from "../tasks/TaskList";
 import { boardKeyboardCoordinates, COLUMN } from "./keyboard";
 import { columnOf, moveCard, type BoardOrder } from "./order";
@@ -56,12 +57,18 @@ const cardId = (column: string, task: Task) => `${task.id}@${column}`;
 const taskId = (card: UniqueIdentifier) => String(card).split("@")[0];
 const isColumn = (id: UniqueIdentifier) => String(id).startsWith(COLUMN);
 
-/** Under the pointer, the card rather than its column; else (keyboard, gaps) the closest. */
+/** Under the pointer, the card rather than its column; else (keyboard, gaps) the closest, and none over the sidebar. */
 const collisions: CollisionDetection = (args) => {
+  if (overSidebar()) return [];
   const under = pointerWithin(args);
   if (under.length === 0) return closestCorners(args).slice(0, 1);
   return [under.find((hit) => !isColumn(hit.id)) ?? under[0]];
 };
+
+/** While selecting, cards only go to the sidebar. */
+const nowhere: CollisionDetection = () => [];
+/** A finger held on a card that moved less than this, in pixels, selects it. */
+const STILL = 6;
 
 type CardProps = { task: Task; today: string; project?: Project };
 
@@ -216,7 +223,7 @@ function Column({
 /**
  * Tasks as cards in columns (VUE-02), dragged from one to another. `onDrop` saves the
  * move; the board keeps the card where it was dropped until that settles, then shows
- * the `columns` it is given again.
+ * the `columns` it is given again. Dropped on a project of the sidebar, it moves there.
  */
 export function Board({
   label,
@@ -247,7 +254,9 @@ export function Board({
   /** Height in pixels of what the page shows between its view bar and the board. */
   above?: number;
 }) {
-  const selecting = useSelection().active;
+  const selection = useSelection();
+  const selecting = selection.active;
+  const wide = useMediaQuery((theme: Theme) => theme.breakpoints.up("md"));
   const covered = above + (selecting ? BULK_BAR_HEIGHT : 0);
   const columns = all.filter((c) => !hidden?.ids.includes(c.id));
   const away = all.filter((c) => hidden?.ids.includes(c.id));
@@ -257,6 +266,7 @@ export function Board({
     useSensor(KeyboardSensor, { coordinateGetter: boardKeyboardCoordinates }),
   );
   const [activeId, setActiveId] = useState<string | null>(null);
+  const sidebar = useSidebarDrop();
   const [moved, setMoved] = useState<BoardOrder | null>(null);
 
   const saved: BoardOrder = Object.fromEntries(columns.map((c) => [c.id, c.cards.map((t) => cardId(c.id, t))]));
@@ -276,12 +286,20 @@ export function Board({
   };
   // Between columns the card moves while it is dragged, to show where it would land.
   const onDragOver = ({ active: card, over }: DragOverEvent) => {
-    const to = over && target(over.id);
+    // Over the sidebar, it goes back to where it was.
+    if (!over) return setMoved(null);
+    const to = target(over.id);
     if (!to || to.column === columnOf(order, String(card.id))) return;
     // Over a column that takes no card, it goes back to where it was.
     setMoved(refuses(to.column) ? null : moveCard(order, String(card.id), to));
   };
-  const onDragEnd = ({ active: card, over }: DragEndEvent) => {
+  const onDragEnd = ({ active: card, over, delta, activatorEvent }: DragEndEvent) => {
+    if (sidebar.onDrop()) return reset();
+    const held = tasks.get(String(card.id));
+    if ("touches" in activatorEvent && !selecting && held && !held.is_completed && Math.hypot(delta.x, delta.y) < STILL) {
+      selection.toggle(held.id);
+      return reset();
+    }
     const id = String(card.id);
     const task = tasks.get(id);
     const from = columnOf(saved, id);
@@ -309,14 +327,21 @@ export function Board({
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={collisions}
+      collisionDetection={selecting ? nowhere : collisions}
       accessibility={{ announcements }}
       // Slower than the default, which runs past several columns of a phone at once.
       autoScroll={{ acceleration: 3 }}
-      onDragStart={({ active: card }) => setActiveId(String(card.id))}
+      onDragStart={(event) => {
+        const id = String(event.active.id);
+        setActiveId(id);
+        sidebar.onStart(tasks.get(id), event);
+      }}
       onDragOver={onDragOver}
       onDragEnd={onDragEnd}
-      onDragCancel={reset}
+      onDragCancel={() => {
+        sidebar.onCancel();
+        reset();
+      }}
     >
       <Stack
         direction="row"
@@ -345,7 +370,7 @@ export function Board({
             })}
             today={today}
             projects={projects}
-            fixed={(task) => selecting || fixed(task)}
+            fixed={(task) => (selecting ? !wide || !selection.ids.has(task.id) : fixed(task))}
             ordered={ordered}
             onHide={hidden && (() => hidden.onChange([...hidden.ids, column.id]))}
           />

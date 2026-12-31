@@ -79,6 +79,7 @@ class ConnectionOut(BaseModel):
 
     id: str
     client: str = Field(description="The name the app gave itself, e.g. 'Claude'")
+    site: str | None = Field(description="Where it connected from, e.g. 'claude.ai' or 'localhost'")
     scopes: list[str] = Field(description="Among tasks:read, tasks:write and tasks:delete")
     created_at: datetime = Field(description="When the access was allowed")
     renewed_at: datetime = Field(description="The last use of the access, to the hour")

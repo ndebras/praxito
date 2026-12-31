@@ -1,6 +1,6 @@
 import ChecklistIcon from "@mui/icons-material/Checklist";
 import { Button } from "@mui/material";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import type { Task } from "../api/client";
 import { isTyping } from "../tasks/keys";
@@ -99,6 +99,64 @@ export function useSelectOnClick(task: Task) {
     else if (active || event.ctrlKey || event.metaKey) toggle(task.id);
     else return false;
     return true;
+  };
+}
+
+/** Longer than the 250 ms that pick a task up by its handle. */
+const LONG_PRESS_MS = 500;
+/** A finger never stays perfectly still. */
+const LONG_PRESS_TOLERANCE = 10;
+
+/** On what can be pressed: a long press does not select its text nor open a menu of the browser. */
+export const LONG_PRESSABLE = { "@media (pointer: coarse)": { userSelect: "none", WebkitTouchCallout: "none" } } as const;
+
+/**
+ * On a touch screen, a long press on a task starts the selection with it, or extends the
+ * selection to it as Shift+click does. Moving the finger, to scroll or swipe, gives up.
+ */
+export function useLongPress(task: Task, onLongPress?: () => void) {
+  const { active, toggle, extend } = useSelection();
+  const press = useRef<{ x: number; y: number; timer: number } | null>(null);
+  const done = useRef(false);
+  const cancel = () => {
+    clearTimeout(press.current?.timer);
+    press.current = null;
+  };
+  useEffect(() => cancel, []);
+  return {
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      cancel();
+      done.current = false;
+      const target = event.target as Element;
+      if (task.is_completed || event.pointerType !== "touch" || !event.isPrimary) return;
+      // A menu opened from the row is its child for React only; the handle drags the task.
+      if (!event.currentTarget.contains(target) || target.closest(".drag-handle")) return;
+      const timer = window.setTimeout(() => {
+        press.current = null;
+        done.current = true;
+        if (active) extend(task.id);
+        else toggle(task.id);
+        navigator.vibrate?.(20);
+        onLongPress?.();
+      }, LONG_PRESS_MS);
+      press.current = { x: event.clientX, y: event.clientY, timer };
+    },
+    onPointerMove: (event: PointerEvent) => {
+      const from = press.current;
+      if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) > LONG_PRESS_TOLERANCE) cancel();
+    },
+    onPointerUp: cancel,
+    onPointerCancel: cancel,
+    // The click that ends a long press neither opens the task nor unselects it.
+    onClickCapture: (event: MouseEvent) => {
+      if (!done.current) return;
+      done.current = false;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    onContextMenu: (event: MouseEvent) => {
+      if (press.current || done.current) event.preventDefault();
+    },
   };
 }
 

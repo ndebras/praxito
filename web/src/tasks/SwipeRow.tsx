@@ -4,7 +4,7 @@ import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
 import { Box, ListItem, type ListItemProps } from "@mui/material";
 import { useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import type { Task } from "../api/client";
-import { useSelection } from "../selection/selection";
+import { LONG_PRESSABLE, useLongPress, useSelection } from "../selection/selection";
 import { MoveDialog } from "./MoveDialog";
 import { RescheduleDialog } from "./Reschedule";
 import { direction, SCREEN_EDGE, SWIPE_DISTANCE, SWIPE_LABELS, swipeStore, type SwipeAction } from "./swipe";
@@ -51,7 +51,7 @@ function Uncovered({ action, offset }: { action: Exclude<SwipeAction, "none">; o
 
 /**
  * The row of a task in a list. On a touch screen, a swipe to the right or to the left acts on it
- * (VUE-11); the round box and the task panel do the same without a gesture.
+ * (VUE-11), and a long press selects it (ORG-10); the round box and the task panel do the same without a gesture.
  */
 export function SwipeRow({ task, today, sx, children, ...props }: { task: Task; today: string } & Omit<ListItemProps, "onClick">) {
   const actions = swipeStore.useValue();
@@ -68,7 +68,9 @@ export function SwipeRow({ task, today, sx, children, ...props }: { task: Task; 
     finger.current = null;
     setOffset(0);
   };
+  const longPress = useLongPress(task, () => (finger.current = null));
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
+    longPress.onPointerDown(event);
     finger.current = null;
     const target = event.target as Element;
     if (!enabled || event.pointerType !== "touch" || !event.isPrimary) return;
@@ -78,6 +80,7 @@ export function SwipeRow({ task, today, sx, children, ...props }: { task: Task; 
     finger.current = { x: event.clientX, y: event.clientY, swiping: false };
   };
   const onPointerMove = (event: PointerEvent) => {
+    longPress.onPointerMove(event);
     const from = finger.current;
     if (!from || !event.isPrimary) return;
     const dx = event.clientX - from.x;
@@ -90,6 +93,7 @@ export function SwipeRow({ task, today, sx, children, ...props }: { task: Task; 
     setOffset(actionFor(dx) === "none" ? 0 : dx);
   };
   const onPointerUp = (event: PointerEvent) => {
+    longPress.onPointerUp();
     const from = finger.current;
     if (!from?.swiping || !event.isPrimary) return;
     const dx = event.clientX - from.x;
@@ -102,6 +106,7 @@ export function SwipeRow({ task, today, sx, children, ...props }: { task: Task; 
   };
   // The click that ends a swipe does not open the task.
   const onClickCapture = (event: MouseEvent) => {
+    longPress.onClickCapture(event);
     if (event.timeStamp - swipedAt.current > 300) return;
     event.preventDefault();
     event.stopPropagation();
@@ -115,9 +120,14 @@ export function SwipeRow({ task, today, sx, children, ...props }: { task: Task; 
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={stop}
+        onPointerCancel={() => {
+          longPress.onPointerCancel();
+          stop();
+        }}
+        onContextMenu={longPress.onContextMenu}
         onClickCapture={onClickCapture}
         sx={[
+          LONG_PRESSABLE,
           // The finger scrolls up and down; sideways is for the swipe.
           enabled && { touchAction: "pan-y pinch-zoom" },
           ...(Array.isArray(sx) ? sx : [sx]),

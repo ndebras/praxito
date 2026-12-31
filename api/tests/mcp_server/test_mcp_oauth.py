@@ -196,6 +196,7 @@ def test_connections_are_listed_and_revoked(
     ).json()
     first, second = http.get("/api/v1/connections").json()
     assert first["client"] == "claude.ai" and first["scopes"] == oauth.SCOPES
+    assert first["site"] == "claude.ai"
     assert first["created_at"] == before[first["id"]]["created_at"]
     assert first["renewed_at"] > before[first["id"]]["renewed_at"]
     assert second["scopes"] == ["tasks:read"]

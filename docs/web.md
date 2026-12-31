@@ -242,7 +242,7 @@ them at the side on wide screens. Code: `src/settings/`.
 | Appointments | Connects [other agendas](#appointments-of-other-agendas) |
 | iCal feeds | Creates and deletes the [links of the feeds](#ical-feeds-tasks-in-another-calendar-app) |
 | Add from a web page | Gives the [bookmarklet](#pages-shared-with-praxito), and says how to share from Android |
-| Connected apps | Lists Claude and the other apps connected through the [MCP server](mcp.md), with what they can do and their last use, and revokes their access |
+| Connected apps | Lists Claude and the other apps connected through the [MCP server](mcp.md), with where they connected from, what they can do, when they were allowed and last used, and revokes their access |
 | API tokens | Creates tokens (name, lifetime, read-only or not; the value is shown once with a copy button) and revokes them; shows how to install the [`praxito` command](cli.md) |
 | Export | Downloads everything as JSON, or the tasks as CSV |
 | Account | Shows the GitHub account signed in, and signs out (the only place that does) |
@@ -276,6 +276,15 @@ long press starts the drag; with the keyboard, focus the handle, press Space, mo
 the arrows and press Space again. The pure logic is in `src/tasks/projection.ts`; each
 drop calls `POST /api/v1/tasks/{id}/move`. The **Parent task** field of the task panel does
 the same without dragging. Today is sorted by date and has no manual order.
+
+A task can also be dropped on a project of the sidebar, the Inbox or a favorite project
+(`src/tasks/sidebarDrop.tsx`): it goes there with its sub-tasks, with
+**Undo**. This works from every list and board. Lists without a manual order (Today, Upcoming,
+filters, labels, search) show a handle in the margin for it. Next to the pointer is the title of
+the task, the project under it is outlined, and the sidebar scrolls near its top and bottom.
+Released elsewhere on the sidebar, or on its own project, the task stays where it was. Tables, the
+calendar and phones, where the sidebar is closed, do not have it: use the **Project** field of the
+task panel, the swipe or the bulk actions.
 
 ## Board
 
@@ -321,13 +330,17 @@ browser; changing **Columns** shows them all again.
 
 **Select**, in the view bar and on search results, turns the round boxes of a list or a board
 into boxes that select tasks (ORG-10, `src/selection/`). Ctrl+click (Cmd on a Mac) on a task
-starts a selection too, Shift+click extends it. A bar at the bottom of the window then sets
+starts a selection too, Shift+click extends it. On a touch screen, a long press (half a second,
+without moving) on a task of a list or a table does both; on a board it starts the selection, and a
+card that moves is dragged instead. A bar at the bottom of the window then sets
 the date, deadline, priority, project or labels of the selected tasks, completes them or
 moves them to the trash. Esc, the cross, or another page ends the selection.
 
 Each action is one `POST /api/v1/tasks/batch`: every task changes, or none. The answer holds
 the operations that undo it, which **Undo** and Ctrl+Z send back. While tasks are being
-selected, rows and cards cannot be dragged; completed tasks cannot be selected.
+selected, rows and cards cannot be reordered, but dragging one of the selected tasks onto a
+[project of the sidebar](#drag-and-drop-and-sub-tasks) moves them all. Completed tasks cannot be
+selected.
 
 ## Short references
 
@@ -467,6 +480,7 @@ Markdown, which Claude, the API and the feeds read and write.
   saved again.
 - A click on a link opens it; the link button changes or removes it. Only `http`, `https` and
   `mailto` links are links.
+- A text whose titles, lists and quotes were all emptied is saved empty, without their signs.
 - `doc.ts` converts Markdown to the documents of the editor and back. Line breaks count. What the
   editor has no button for is kept: quotes, code blocks, rules and struck text with their shape;
   tables, images and HTML as the text they are. Characters are escaped only when they would

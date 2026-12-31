@@ -45,6 +45,7 @@ import { QuickAdd, type QuickAddDefaults } from "../tasks/QuickAdd";
 import { BULK_BAR_HEIGHT, BulkBar } from "../selection/BulkBar";
 import { SelectionProvider, useSelection } from "../selection/selection";
 import { TemplatesDialog } from "../templates/TemplatesDialog";
+import { DraggedTask, SIDEBAR, SIDEBAR_SCROLL } from "../tasks/sidebarDrop";
 import { TaskDetail } from "../tasks/TaskDetail";
 import { NavItem } from "./NavItem";
 import { projectTree, useProjects } from "./projects";
@@ -76,7 +77,7 @@ function useSidebar(): [boolean, () => void] {
 }
 
 function ProjectLink({ project }: { project: Project }) {
-  return <NavItem to={`/projects/${project.id}`} icon={<ProjectIcon project={project} />} label={project.name} />;
+  return <NavItem to={`/projects/${project.id}`} projectId={project.id} icon={<ProjectIcon project={project} />} label={project.name} />;
 }
 
 function FilterLink({ filter }: { filter: SavedFilter }) {
@@ -182,11 +183,11 @@ function Sidebar() {
   const [archived, setArchived] = useState(false);
   const [templates, setTemplates] = useState(false);
   return (
-    <Box component="nav" aria-label="Main" sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0 }}>
+    <Box component="nav" aria-label="Main" {...{ [SIDEBAR]: "" }} sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0 }}>
       {/* Settings stay in sight below what scrolls. */}
-      <Box sx={{ flexGrow: 1, overflowY: "auto" }}>
+      <Box {...{ [SIDEBAR_SCROLL]: "" }} sx={{ flexGrow: 1, overflowY: "auto" }}>
       <List>
-        <NavItem to="/inbox" icon={<InboxIcon color="primary" />} label="Inbox" />
+        <NavItem to="/inbox" projectId={projects.data?.find((p) => p.is_inbox)?.id} icon={<InboxIcon color="primary" />} label="Inbox" />
         <NavItem to="/today" icon={<TodayIcon color="success" />} label="Today" />
         <NavItem to="/upcoming" icon={<DateRangeIcon color="secondary" />} label="Upcoming" />
         <NavItem to="/calendar" icon={<CalendarMonthIcon color="info" />} label="Calendar" />
@@ -323,6 +324,7 @@ export function Layout({ me }: { me: Me }) {
         </SelectionProvider>
         <TaskDetail />
       </Box>
+      <DraggedTask />
       <Shortcuts />
     </Box>
   );

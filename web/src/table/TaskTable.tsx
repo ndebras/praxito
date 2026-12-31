@@ -1,7 +1,7 @@
 import RepeatIcon from "@mui/icons-material/Repeat";
 import { Box, ButtonBase, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, Typography } from "@mui/material";
 import type { Project, Task } from "../api/client";
-import { SELECTABLE, useSelectOnClick } from "../selection/selection";
+import { LONG_PRESSABLE, SELECTABLE, useLongPress, useSelectOnClick } from "../selection/selection";
 import { dayLabel, deadlineState, dueLabel, isOverdue, priorityColor, plainTitle } from "../tasks/format";
 import { Markdown } from "../tasks/Markdown";
 import { useOpenTask } from "../tasks/TaskDetail";
@@ -17,10 +17,11 @@ const DEADLINE_COLORS = { past: "error.main", soon: "warning.main" } as const;
 function Row({ task, today, project }: { task: Task; today: string; project?: Project }) {
   const [, openTask] = useOpenTask();
   const select = useSelectOnClick(task);
+  const longPress = useLongPress(task);
   const selectable = { [SELECTABLE]: task.is_completed ? undefined : task.id };
   const deadline = deadlineState(task, today);
   return (
-    <TableRow hover>
+    <TableRow hover {...longPress} sx={LONG_PRESSABLE}>
       <TableCell component="th" scope="row" sx={NAME_CELL}>
         <Box sx={{ display: "flex", alignItems: "center", "& .MuiCheckbox-root": { mt: 0 } }}>
           <TaskCheckbox task={task} />

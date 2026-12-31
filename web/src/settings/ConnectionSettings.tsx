@@ -18,9 +18,14 @@ const RIGHTS: [string, string][] = [
 ];
 
 function details(connection: Connection, timezone: string, today: string): string {
-  const when = (iso: string) => dayLabel(localMoment(iso, timezone).day, today);
+  const when = (iso: string) => {
+    const { day, time } = localMoment(iso, timezone);
+    return `${dayLabel(day, today)} ${time}`;
+  };
   const rights = RIGHTS.filter(([scope]) => connection.scopes.includes(scope)).map(([, name]) => name);
-  return `Can ${rights.join(", ")} · allowed ${when(connection.created_at)} · last used ${when(connection.renewed_at)}`;
+  const site = connection.site && connection.site !== connection.client ? `${connection.site} · ` : "";
+  // The last use is known to the hour.
+  return `${site}Can ${rights.join(", ")} · allowed ${when(connection.created_at)} · last used around ${when(connection.renewed_at)}`;
 }
 
 /** The apps that use Praxito through its MCP server, such as Claude, and the end of their access (MCP-11). */
@@ -56,12 +61,12 @@ export function ConnectionSettings() {
               key={connection.id}
               disableGutters
               secondaryAction={
-                <Button color="error" aria-label={`Revoke ${connection.client}`} onClick={() => setRevoking(connection)}>
+                <Button color="error" aria-label={`Revoke ${connection.client}`} aria-describedby={`connection-${connection.id}`} onClick={() => setRevoking(connection)}>
                   Revoke
                 </Button>
               }
             >
-              <ListItemText primary={connection.client} secondary={details(connection, timezone, today)} sx={{ pr: 6, overflowWrap: "anywhere" }} />
+              <ListItemText primary={connection.client} secondary={details(connection, timezone, today)} slotProps={{ secondary: { id: `connection-${connection.id}` } }} sx={{ pr: 6, overflowWrap: "anywhere" }} />
             </ListItem>
           ))}
         </List>
@@ -69,6 +74,7 @@ export function ConnectionSettings() {
       <Dialog open={revoking !== null} onClose={close} aria-labelledby="revoke-connection-title">
         <DialogTitle id="revoke-connection-title">Revoke the access of “{revoking?.client}”?</DialogTitle>
         <DialogContent>
+          {revoking && <DialogContentText sx={{ mb: 1 }}>{details(revoking, timezone, today)}</DialogContentText>}
           <DialogContentText>It loses access to your tasks at once. To use it again, connect it again from that app.</DialogContentText>
           {revoke.isError && <Alert severity="error" sx={{ mt: 2 }}>{revoke.error.message}</Alert>}
         </DialogContent>

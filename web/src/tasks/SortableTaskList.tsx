@@ -6,6 +6,7 @@ import {
   closestCenter,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragMoveEvent,
   type DragStartEvent,
@@ -21,6 +22,7 @@ import { FoldButton } from "./FoldButton";
 import { parentsOf, setFolded, unfoldedRows, useFolded } from "./folding";
 import { INDENT_PX, project, withDescendants, type Projection } from "./projection";
 import { useSelection } from "../selection/selection";
+import { overSidebar, useSidebarDrop } from "./sidebarDrop";
 import { SwipeRow } from "./SwipeRow";
 import { useTaskActions } from "./TaskActions";
 import { ROW_ACTIONS, TaskRowContent } from "./TaskList";
@@ -46,8 +48,11 @@ type RowProps = {
 };
 
 function SortableRow({ task, today, depth, dragging, fold }: RowProps) {
-  const selecting = useSelection().active;
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition } = useSortable({ id: task.id, disabled: selecting });
+  const selection = useSelection();
+  const selecting = selection.active;
+  // While selecting, a selected task is dragged to the sidebar only, with the others.
+  const selected = selection.ids.has(task.id);
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition } = useSortable({ id: task.id, disabled: { draggable: selecting && !selected, droppable: selecting } });
   return (
     <SwipeRow
       task={task}
@@ -59,25 +64,25 @@ function SortableRow({ task, today, depth, dragging, fold }: RowProps) {
         pl: `${depth * INDENT_PX}px`,
         pr: 0,
         py: 0.5,
-        transform: CSS.Translate.toString(transform),
+        transform: selecting ? undefined : CSS.Translate.toString(transform),
         transition,
         opacity: dragging ? 0.6 : 1,
         bgcolor: dragging ? "action.hover" : undefined,
         position: "relative",
         zIndex: dragging ? 1 : undefined,
-        "& .drag-handle": { opacity: { xs: 0.6, md: 0 } },
+        "& .drag-handle": { opacity: { xs: 0.6, md: selecting ? 0.6 : 0 } },
         "&:hover .drag-handle, & .drag-handle:focus-visible": { opacity: 1 },
         ...ROW_ACTIONS,
       }}
     >
-      {!selecting && (
+      {(!selecting || selected) && (
       <Box
         ref={setActivatorNodeRef}
         className="drag-handle"
         {...attributes}
         {...listeners}
         aria-label={`Move ${plainTitle(task.content)}`}
-        sx={{ cursor: "grab", touchAction: "none", color: "text.secondary", display: "flex", alignItems: "center", mt: 0.75, ml: -0.5, mr: 0.5 }}
+        sx={{ cursor: "grab", touchAction: "none", color: "text.secondary", display: { xs: selecting ? "none" : "flex", md: "flex" }, alignItems: "center", mt: 0.75, ml: -0.5, mr: 0.5 }}
       >
         <DragIndicatorIcon fontSize="small" />
       </Box>
@@ -88,9 +93,13 @@ function SortableRow({ task, today, depth, dragging, fold }: RowProps) {
   );
 }
 
+/** Over the sidebar, the task has no place in its list. */
+const collisions: CollisionDetection = (args) => (overSidebar() ? [] : closestCenter(args));
+
 /**
  * Open tasks of the Inbox or a project, reordered by drag and drop (ORG-07): up and down
- * to change the order, right or left to make a sub-task or take it out.
+ * to change the order, right or left to make a sub-task or take it out, or onto a project of
+ * the sidebar.
  */
 export function SortableTaskList({ tasks, today, label, projectId, sectionId = null }: Props) {
   const client = useQueryClient();
@@ -104,6 +113,8 @@ export function SortableTaskList({ tasks, today, label, projectId, sectionId = n
   const [offsetX, setOffsetX] = useState(0);
 
   const { offerUndo } = useTaskActions();
+  const sidebar = useSidebarDrop();
+  const selecting = useSelection().active;
   const moveTo = (id: string, to: Projection) =>
     unwrap(
       api.POST("/api/v1/tasks/{task_id}/move", {
@@ -122,7 +133,7 @@ export function SortableTaskList({ tasks, today, label, projectId, sectionId = n
   const folded = useFolded();
   const parents = parentsOf(tasks);
   const items = unfoldedRows(tasks, folded).filter((t) => !hidden.has(t.id));
-  const projection = activeId && overId ? project(items, activeId, overId, offsetX) : null;
+  const projection = !selecting && activeId && overId ? project(items, activeId, overId, offsetX) : null;
   // Dropped in a folded task: after the sub-tasks that are not shown.
   const intoFolded = projection?.parentId && folded.has(projection.parentId) && parents.has(projection.parentId) ? projection.parentId : null;
   if (projection && intoFolded) projection.index = tasks.filter((t) => t.parent_id === intoFolded && t.id !== activeId).length;
@@ -132,7 +143,9 @@ export function SortableTaskList({ tasks, today, label, projectId, sectionId = n
     setOverId(null);
     setOffsetX(0);
   };
-  const onDragStart = ({ active }: DragStartEvent) => {
+  const onDragStart = (event: DragStartEvent) => {
+    const { active } = event;
+    sidebar.onStart(tasks.find((t) => t.id === active.id), event);
     setActiveId(String(active.id));
     setOverId(String(active.id));
   };
@@ -141,6 +154,7 @@ export function SortableTaskList({ tasks, today, label, projectId, sectionId = n
     if (over) setOverId(String(over.id));
   };
   const onDragEnd = ({ active }: DragEndEvent) => {
+    if (sidebar.onDrop() || selecting) return reset();
     const task = tasks.find((t) => t.id === active.id);
     if (task && projection && (projection.parentId !== task.parent_id || overId !== task.id || projection.depth !== task.depth)) {
       const siblings = tasks.filter((t) => t.parent_id === task.parent_id);
@@ -160,12 +174,15 @@ export function SortableTaskList({ tasks, today, label, projectId, sectionId = n
       )}
       <DndContext
         sensors={sensors}
-        collisionDetection={closestCenter}
+        collisionDetection={collisions}
         onDragStart={onDragStart}
         onDragMove={onDragMove}
         onDragOver={({ over }) => over && setOverId(String(over.id))}
         onDragEnd={onDragEnd}
-        onDragCancel={reset}
+        onDragCancel={() => {
+          sidebar.onCancel();
+          reset();
+        }}
       >
         <SortableContext items={items.map((t) => t.id)} strategy={verticalListSortingStrategy}>
           <List aria-label={label} disablePadding>

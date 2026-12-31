@@ -254,8 +254,8 @@ describe("settings", () => {
 
   it("lists the connected apps and revokes one", async () => {
     let connections = [
-      { id: "C1", client: "Claude", scopes: ["tasks:read", "tasks:write", "tasks:delete"], created_at: "2026-12-21T10:00:00Z", renewed_at: new Date().toISOString() },
-      { id: "C2", client: "Reader", scopes: ["tasks:read"], created_at: "2026-12-22T10:00:00Z", renewed_at: "2026-12-22T10:00:00Z" },
+      { id: "C1", client: "Claude", site: "claude.ai", scopes: ["tasks:read", "tasks:write", "tasks:delete"], created_at: "2026-12-21T10:00:00Z", renewed_at: new Date().toISOString() },
+      { id: "C2", client: "Reader", site: null, scopes: ["tasks:read"], created_at: "2026-12-22T10:00:00Z", renewed_at: "2026-12-22T10:00:00Z" },
     ];
     fakeApi({
       "GET /api/v1/me": me,
@@ -267,10 +267,11 @@ describe("settings", () => {
     });
     renderAt("/settings");
     const list = await screen.findByRole("list", { name: "Connected apps" });
-    expect(within(list).getByText(/^Can read, change, delete · allowed .* · last used Today$/)).toBeVisible();
+    expect(within(list).getByText(/^claude\.ai · Can read, change, delete · allowed .* \d\d:\d\d · last used around Today \d\d:\d\d$/)).toBeVisible();
     expect(within(list).getByText(/^Can read · allowed/)).toBeVisible();
     await userEvent.click(within(list).getByRole("button", { name: "Revoke Claude" }));
     const confirm = await screen.findByRole("dialog", { name: "Revoke the access of “Claude”?" });
+    expect(within(confirm).getByText(/^claude\.ai · /)).toBeVisible();
     await userEvent.click(within(confirm).getByRole("button", { name: "Revoke" }));
     await vi.waitFor(() => expect(within(list).queryByText("Claude")).toBeNull());
     expect(within(list).getByText("Reader")).toBeVisible();

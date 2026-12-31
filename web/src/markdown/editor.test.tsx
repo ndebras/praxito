@@ -76,6 +76,19 @@ describe("MarkdownEditor", () => {
     expect(onSave.mock.calls[0][0]).toContain("three");
   });
 
+  it.each(["# T", "- T", "- [ ] T", "> T"])("leaves no sign behind when %s is emptied", async (value) => {
+    const onSave = vi.fn();
+    render(<MarkdownEditor label="Notes" value={value} autoFocus onSave={onSave} />);
+    const text = await field();
+    act(() => text.focus());
+    fireEvent.keyDown(text, { key: "Backspace" });
+    const block = text.querySelector("h1, li p, blockquote p")!;
+    block.textContent = "";
+    await act(async () => void (await new Promise((done) => setTimeout(done, 50))));
+    act(() => text.blur());
+    await vi.waitFor(() => expect(onSave).toHaveBeenLastCalledWith(""));
+  });
+
   it("adds a link", async () => {
     const onChange = vi.fn();
     render(<MarkdownEditor label="Notes" value="" onChange={onChange} />);

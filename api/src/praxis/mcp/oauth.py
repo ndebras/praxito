@@ -18,6 +18,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from mcp.server.auth.provider import (
@@ -123,10 +124,17 @@ class Grant:
 
     id: str
     client: str
+    # Where the approval was sent back to: tells apart clients of the same name.
+    site: str | None
     scopes: list[str]
     created_at: datetime
     # Tokens last an hour: a client in use renews them, so this is right to the hour.
     renewed_at: datetime
+
+
+def _site(info: dict[str, Any]) -> str | None:
+    uris = info.get("redirect_uris") or [""]
+    return urlsplit(str(uris[0])).hostname
 
 
 def list_grants(session: Session, owner_id: str) -> list[Grant]:
@@ -139,7 +147,7 @@ def list_grants(session: Session, owner_id: str) -> list[Grant]:
         .subquery()
     )
     rows = session.execute(
-        select(TokenRow, OAuthClient.client_name, began.c.at)
+        select(TokenRow, OAuthClient.client_name, OAuthClient.info, began.c.at)
         .join(OAuthClient, OAuthClient.client_id == TokenRow.client_id)
         .join(began, began.c.grant_id == TokenRow.grant_id)
         .where(
@@ -154,11 +162,12 @@ def list_grants(session: Session, owner_id: str) -> list[Grant]:
         Grant(
             id=row.grant_id,
             client=name or row.client_id,
+            site=_site(info),
             scopes=row.scopes.split(),
             created_at=at,
             renewed_at=row.created_at,
         )
-        for row, name, at in rows
+        for row, name, info, at in rows
     ]
 
 

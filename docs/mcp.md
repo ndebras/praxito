@@ -44,6 +44,8 @@ user can untick some. Approving issues a code (5 minutes, single use).
 - **Settings › Connected apps** lists the grants in force and revokes them: the tokens of the client
   stop working at once. The API (`GET /api/v1/connections`, `DELETE /api/v1/connections/{id}`) answers a
   signed-in browser only. The last use shown is that of the last token issued, so right to the hour.
+  Apps of the same name are told apart by where they connected from (`site`, the host of their redirect
+  address) and by the date and time of the approval and of the last use.
 - Registered clients are kept in `oauth_clients`; the client name is recorded as the
   `client` of every change in the activity log (origin `mcp`).
 
