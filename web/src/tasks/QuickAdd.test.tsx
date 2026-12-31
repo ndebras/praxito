@@ -23,7 +23,7 @@ const preview = {
   section: null,
   labels: ["admin", "money"],
   new_labels: ["money"],
-  due_date: "2027-01-01",
+  due_date: "2100-01-01",
   due_time: "09:00:00",
   recurrence_text: "every 1st",
   recurrence_rule: "FREQ=MONTHLY;BYMONTHDAY=1",
@@ -60,7 +60,7 @@ describe("quick add", () => {
 
     const group = await within(dialog).findByRole("group", { name: "Preview" });
     expect(group).toHaveTextContent("Title: Pay the bill");
-    for (const chip of ["Fri 1 Jan 2027 09:00", "↻ every 1st", "P2", "# Home", "@admin", "@money (new)", "30 min"]) {
+    for (const chip of ["Fri 1 Jan 2100 09:00", "↻ every 1st", "P2", "# Home", "@admin", "@money (new)", "30 min"]) {
       expect(within(group).getByText(chip)).toBeVisible();
     }
 
