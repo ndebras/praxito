@@ -11,7 +11,7 @@ const answer = (fields: Record<string, unknown>) => ({ cursor: "1", full: false,
 let content = "Before";
 let reads = 0;
 function Screen() {
-  useLiveUpdates("U1");
+  useLiveUpdates("U1", "Europe/Brussels");
   const { data } = useQuery({ queryKey: ["tasks", "x"], queryFn: () => (reads++, content) });
   return <p>{data}</p>;
 }

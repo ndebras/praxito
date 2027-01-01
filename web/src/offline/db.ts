@@ -1,10 +1,18 @@
+import type { Me } from "../api/client";
+import type { components } from "../api/schema";
+
+type FilterGroup = components["schemas"]["FilterGroup"];
+
 /** The copy kept on the device, in IndexedDB. Without it (private browsing), it lives in memory only. */
 export const KINDS = ["project", "section", "label", "filter", "task", "comment"] as const;
 export type Kind = (typeof KINDS)[number];
 
 const NAME = "praxito";
-const VERSION = 1;
+const VERSION = 2;
 const META = "meta";
+/** The last results of the saved filters, which only the server can run. */
+const RESULTS = "result";
+const STORES = [...KINDS, META, RESULTS];
 
 let opening: Promise<IDBDatabase | null> | null = null;
 
@@ -29,8 +37,10 @@ function open(): Promise<IDBDatabase | null> {
       return resolve(null);
     }
     request.onupgradeneeded = () => {
-      for (const kind of KINDS) request.result.createObjectStore(kind, { keyPath: "id" });
-      request.result.createObjectStore(META);
+      const db = request.result;
+      const missing = (name: string) => !db.objectStoreNames.contains(name);
+      for (const kind of KINDS) if (missing(kind)) db.createObjectStore(kind, { keyPath: "id" });
+      for (const name of [META, RESULTS]) if (missing(name)) db.createObjectStore(name);
     };
     request.onsuccess = () => {
       const db = request.result;
@@ -56,17 +66,22 @@ export type Meta = {
   syncedAt: number;
 };
 
-export type Stored = { meta: Meta; objects: Record<Kind, { id: string }[]> };
+/** What a saved filter found, and when (milliseconds). */
+export type FilterResult = { query: string; at: number; groups: FilterGroup[] };
+
+export type Stored = { meta: Meta; me: Me | undefined; objects: Record<Kind, { id: string }[]>; results: FilterResult[] };
 
 export async function readCopy(): Promise<Stored | null> {
   const db = await open();
   if (!db) return null;
-  const tx = db.transaction([...KINDS, META]);
+  const tx = db.transaction(STORES);
   const meta = result<Meta | undefined>(tx.objectStore(META).get("sync"));
+  const me = result<Me | undefined>(tx.objectStore(META).get("me"));
+  const results = result<FilterResult[]>(tx.objectStore(RESULTS).getAll());
   const lists = KINDS.map((kind) => result<{ id: string }[]>(tx.objectStore(kind).getAll()));
   const [found, ...objects] = [await meta, ...(await Promise.all(lists))];
   if (!found) return null;
-  return { meta: found, objects: Object.fromEntries(KINDS.map((kind, i) => [kind, objects[i]])) as Stored["objects"] };
+  return { meta: found, me: await me, results: await results, objects: Object.fromEntries(KINDS.map((kind, i) => [kind, objects[i]])) as Stored["objects"] };
 }
 
 export type Changes = { replace: boolean; put: [Kind, { id: string }][]; remove: [Kind, string][] };
@@ -87,12 +102,33 @@ export async function writeCopy(meta: Meta, { replace, put, remove }: Changes): 
   await finished;
 }
 
+/** Keeps who is signed in, to open the app without the network. */
+export async function writeMe(me: Me): Promise<void> {
+  const db = await open();
+  if (!db) return;
+  const tx = db.transaction(META, "readwrite");
+  const finished = done(tx);
+  tx.objectStore(META).put(me, "me");
+  await finished;
+}
+
+/** Keeps the result of a filter, and forgets those of filters that are gone. */
+export async function writeResult(found: FilterResult, gone: string[]): Promise<void> {
+  const db = await open();
+  if (!db) return;
+  const tx = db.transaction(RESULTS, "readwrite");
+  const finished = done(tx);
+  for (const query of gone) tx.objectStore(RESULTS).delete(query);
+  tx.objectStore(RESULTS).put(found, found.query);
+  await finished;
+}
+
 /** Forgets everything: nothing of the tasks stays on the device. */
 export async function clearDevice(): Promise<void> {
   const db = await open();
   if (!db) return;
-  const tx = db.transaction([...KINDS, META], "readwrite");
+  const tx = db.transaction(STORES, "readwrite");
   const finished = done(tx);
-  for (const store of [...KINDS, META]) tx.objectStore(store).clear();
+  for (const store of STORES) tx.objectStore(store).clear();
   await finished;
 }

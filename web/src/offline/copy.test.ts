@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
-import { beforeEach, describe, expect, it } from "vitest";
-import { project, section, task } from "../test/fakeApi";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { me, project, section, task } from "../test/fakeApi";
 import { copy, type Sync } from "./copy";
 import { readCopy } from "./db";
 
@@ -30,15 +30,15 @@ describe("the copy on the device", () => {
   });
 
   it("is found again at the next launch", async () => {
-    copy.data.task.clear();
-    copy.meta = null;
-    await copy.load("U1");
-    expect([...copy.data.task.keys()]).toEqual(["A", "B"]);
-    expect(copy.meta).toMatchObject({ userId: "U1", cursor: "2027-01-01T10:00:00Z" });
+    vi.resetModules();
+    const { copy: next } = await import("./copy");
+    await next.load();
+    expect([...next.data.task.keys()]).toEqual(["A", "B"]);
+    expect(next.meta).toMatchObject({ userId: "U1", cursor: "2027-01-01T10:00:00Z" });
   });
 
   it("is erased when someone else signs in", async () => {
-    await copy.load("U2");
+    await copy.setMe({ ...me, id: "U2" });
     expect(copy.data.task.size).toBe(0);
     expect(await ids()).toBeNull();
   });

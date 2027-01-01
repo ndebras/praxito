@@ -2,11 +2,10 @@ import HubOutlinedIcon from "@mui/icons-material/HubOutlined";
 import { Alert, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, List, ListItem, ListItemText, Typography } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { localMoment } from "../activity/ActivityPage";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { useMe } from "../app/session";
-import { dayLabel, isoToday } from "../tasks/format";
+import { dayLabel, isoToday, localMoment } from "../tasks/format";
 import { SettingsSection } from "./SettingsSection";
 
 type Connection = components["schemas"]["ConnectionOut"];

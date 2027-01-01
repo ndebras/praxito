@@ -3,11 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../api/client";
 import { compared } from "../productivity/compared";
+import { useOffline } from "../offline/network";
 import { TaskList } from "../tasks/TaskList";
 
 /** Progress of a project, this week against the last one, and its tasks at risk (SUI-05). */
 export function ProjectInsights({ projectId, today }: { projectId: string; today: string }) {
   const [open, setOpen] = useState(false);
+  const offline = useOffline();
   // Under "tasks": every change to a task refreshes it.
   const query = useQuery({
     queryKey: ["tasks", "insights", projectId],
@@ -15,6 +17,7 @@ export function ProjectInsights({ projectId, today }: { projectId: string; today
     // Changes to tasks wait for the queries of "tasks": this one must not hold them up.
     retry: false,
   });
+  if (offline) return null;
   if (query.isError) {
     return (
       <Alert severity="error" sx={{ mb: 1 }} action={<Button color="inherit" size="small" onClick={() => query.refetch()}>Retry</Button>}>

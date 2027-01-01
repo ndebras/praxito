@@ -28,9 +28,10 @@ import { useState, type FormEvent } from "react";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { useMe } from "../app/session";
-import { localMoment } from "../activity/ActivityPage";
-import { dayLabel, isoToday } from "../tasks/format";
+import { dayLabel, isoToday, localMoment } from "../tasks/format";
+import { NeedsNetwork } from "../offline/OfflineNotice";
 import { AccountSettings } from "./AccountSettings";
+import { useOffline } from "../offline/network";
 import { AgendaSettings } from "./AgendaSettings";
 import { ConnectionSettings } from "./ConnectionSettings";
 import { FeedSettings } from "./FeedSettings";
@@ -254,6 +255,7 @@ const SUBJECTS = [
 
 /** Account settings: notifications, vacation, appointments, iCal feeds, connected apps (MCP-11), API tokens (API-02), export (API-07) and sign-out. */
 export function SettingsPage() {
+  const offline = useOffline();
   return (
     <>
       <Typography variant="h5" component="h1" sx={{ fontWeight: 600 }}>
@@ -268,15 +270,25 @@ export function SettingsPage() {
           ))}
         </List>
         <Stack spacing={3} sx={{ flexGrow: 1, minWidth: 0, maxWidth: 760 }}>
-          <Notifications />
+          <NeedsNetwork what="Most settings need">
+            <Notifications />
+          </NeedsNetwork>
           <SwipeSettings />
-          <VacationSettings />
-          <AgendaSettings />
-          <FeedSettings />
+          {!offline && (
+            <>
+              <VacationSettings />
+              <AgendaSettings />
+              <FeedSettings />
+            </>
+          )}
           <ShareSettings />
-          <ConnectionSettings />
-          <Tokens />
-          <Export />
+          {!offline && (
+            <>
+              <ConnectionSettings />
+              <Tokens />
+              <Export />
+            </>
+          )}
           <AccountSettings />
           <Typography variant="caption" color="text.disabled" sx={{ textAlign: "center" }}>
             Praxito {__APP_VERSION__}

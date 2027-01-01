@@ -6,11 +6,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
-import { localMoment } from "../activity/ActivityPage";
 import { useProjects } from "../app/projects";
 import { useMe } from "../app/session";
 import { useSavedFilters } from "../filters/filters";
-import { dayLabel, isoToday } from "../tasks/format";
+import { dayLabel, isoToday, localMoment } from "../tasks/format";
 import { SettingsSection } from "./SettingsSection";
 
 type Feed = components["schemas"]["FeedOut"];

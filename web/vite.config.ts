@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -13,11 +14,36 @@ const cli: Plugin = {
   },
 };
 
+/** The service worker, with the list of the files it keeps and a name that changes with them. */
+const serviceWorker: Plugin = {
+  name: "praxito-sw",
+  apply: "build",
+  enforce: "post",
+  generateBundle(_, bundle) {
+    const shared = new URL("public/", import.meta.url);
+    const icons = readdirSync(shared);
+    const built = Object.keys(bundle).filter((name) => name.startsWith("assets/"));
+    const hash = createHash("sha256").update(built.sort().join());
+    for (const icon of icons) hash.update(readFileSync(new URL(icon, shared)));
+    const page = bundle["index.html"];
+    if (page?.type === "asset") hash.update(page.source);
+    const source = readFileSync(new URL("sw.js", import.meta.url), "utf8");
+    hash.update(source);
+    this.emitFile({
+      type: "asset",
+      fileName: "sw.js",
+      source: source
+        .replace("self.__FILES__", JSON.stringify([...built, ...icons].map((name) => `/${name}`)))
+        .replace("self.__BUILD__", JSON.stringify(hash.digest("hex").slice(0, 12))),
+    });
+  },
+};
+
 const { version } = JSON.parse(readFileSync(new URL("package.json", import.meta.url), "utf8")) as { version: string };
 
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version) },
-  plugins: [react(), cli],
+  plugins: [react(), cli, serviceWorker],
   build: {
     rolldownOptions: {
       output: {

@@ -11,6 +11,8 @@ import { SignIn } from "./app/SignIn";
 import { bootStep } from "./app/boot";
 import { useMe } from "./app/session";
 import { theme } from "./app/theme";
+import { NeedsNetwork } from "./offline/OfflineNotice";
+import { OfflineError } from "./offline/network";
 import { TaskActionsProvider } from "./tasks/TaskActions";
 import { CalendarPage, InboxPage, ProjectPage, TodayPage, UpcomingPage } from "./views/pages";
 import { SettingsPage } from "./settings/SettingsPage";
@@ -62,17 +64,17 @@ export function AppRoutes() {
         <Route path="inbox" element={<InboxPage />} />
         <Route path="today" element={<TodayPage />} />
         <Route path="upcoming" element={<UpcomingPage />} />
-        <Route path="calendar" element={<CalendarPage />} />
+        <Route path="calendar" element={<NeedsNetwork what="The calendar needs"><CalendarPage /></NeedsNetwork>} />
         <Route path="projects/:projectId" element={<ProjectPage />} />
         <Route path="filters/:filterId" element={<FilterPage />} />
         <Route path="labels/:labelName" element={<LabelPage />} />
         <Route path="search" element={<SearchPage />} />
-        <Route path="productivity" element={<ProductivityPage />} />
-        <Route path="activity" element={<ActivityPage />} />
+        <Route path="productivity" element={<NeedsNetwork what="Productivity needs"><ProductivityPage /></NeedsNetwork>} />
+        <Route path="activity" element={<NeedsNetwork what="Activity needs"><ActivityPage /></NeedsNetwork>} />
         <Route path="settings" element={<SettingsPage />} />
         {/* Quick add takes what is shared, then leaves this address. */}
         <Route path="add" element={null} />
-        <Route path="trash" element={<TrashPage />} />
+        <Route path="trash" element={<NeedsNetwork what="The trash needs"><TrashPage /></NeedsNetwork>} />
         <Route path="*" element={<Navigate to="/today" replace />} />
       </Route>
     </Routes>
@@ -81,7 +83,15 @@ export function AppRoutes() {
 
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true } } }),
+    () => new QueryClient({ defaultOptions: {
+        queries: {
+          // The app itself tells whether the server answers, and the device answers in its place.
+          networkMode: "always",
+          retry: (failures, error) => failures < 1 && !(error instanceof OfflineError),
+          refetchOnWindowFocus: true,
+        },
+        mutations: { networkMode: "always" },
+      } }),
   );
   return (
     <QueryClientProvider client={client}>

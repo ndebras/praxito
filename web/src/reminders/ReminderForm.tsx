@@ -1,8 +1,7 @@
 import { Box, Button, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { useState } from "react";
-import { localMoment } from "../activity/ActivityPage";
 import type { Task } from "../api/client";
-import { addDays, isoToday } from "../tasks/format";
+import { addDays, isoToday, localMoment } from "../tasks/format";
 import { firesAt, instantLabel, zonedInstant, type Reminder, type ReminderBody } from "./moments";
 
 const UNITS = { minutes: 1, hours: 60, days: 1440 };

@@ -85,7 +85,7 @@ keys, push is off and Settings says so.
 In the web app, **Settings › Notifications › Turn on for this device** asks for the
 permission, subscribes with the public key (`GET /api/v1/push/config`) and registers the
 subscription (`POST /api/v1/push/subscriptions`). **Send a test** calls
-`POST /api/v1/push/test`. The service worker (`web/public/sw.js`) shows the notification,
+`POST /api/v1/push/test`. The service worker (`web/sw.js`) shows the notification,
 opens the task when it is tapped, and postpones the reminder from its buttons, with the
 session of the browser; if that fails, it says so in a new notification.
 

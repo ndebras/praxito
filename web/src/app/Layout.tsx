@@ -47,6 +47,7 @@ import { SelectionProvider, useSelection } from "../selection/selection";
 import { TemplatesDialog } from "../templates/TemplatesDialog";
 import { DraggedTask, SIDEBAR, SIDEBAR_SCROLL } from "../tasks/sidebarDrop";
 import { TaskDetail } from "../tasks/TaskDetail";
+import { OfflineBanner } from "../offline/OfflineNotice";
 import { useLiveUpdates } from "../offline/useLiveUpdates";
 import { NavItem } from "./NavItem";
 import { projectTree, useProjects } from "./projects";
@@ -265,7 +266,7 @@ function BulkBarSpace() {
 }
 
 export function Layout({ me }: { me: Me }) {
-  useLiveUpdates(me.id);
+  useLiveUpdates(me.id, me.timezone);
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up("md"));
   const [open, setOpen] = useState(false);
@@ -319,6 +320,7 @@ export function Layout({ me }: { me: Me }) {
       </Drawer>
       <Box component="main" sx={{ flexGrow: 1, minWidth: 0, p: { xs: 2, sm: 3 } }}>
         <Toolbar />
+        <OfflineBanner />
         <SelectionProvider>
           <Outlet />
           <BulkBarSpace />
