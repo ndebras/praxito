@@ -200,6 +200,8 @@ test("keeps what is added without the network in Waiting, then adds it", async (
   await waiting.getByRole("textbox", { name: "Task" }).fill(`Buy six batteries ${label} tomorrow p2`);
   await waiting.getByRole("button", { name: "Save" }).click();
   await expect(waiting.getByRole("listitem")).toHaveCount(3);
+  // Shown once it is kept: a page reloaded before that would show the former sentence.
+  await expect(waiting.getByText("Buy six batteries")).toBeVisible();
   await page.reload();
   await expect(waiting.getByText("Buy six batteries")).toBeVisible();
 
