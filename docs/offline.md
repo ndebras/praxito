@@ -8,6 +8,26 @@ Praxito opens, reads and changes tasks without the network (V1.7). Three parts m
 | `GET /api/v1/sync`: what changed since the last time | [api.md](api.md#incremental-sync) |
 | `POST /api/v1/offline/changes`: the changes made offline, once the network is back | below |
 
+## On the device
+
+Everything on tasks and their comments works offline: change, complete, move, delete, comment, on one
+task or a selection. Projects, settings, reminders and files need the network.
+
+- `transport.ts` gives the write requests to `writes.ts`, which turns each into a change (`changes.ts`:
+  its shape and its effect on the lists). `queue.ts` keeps the changes in IndexedDB, in order, shared by
+  the tabs. A request that got no answer is kept the same way: sent twice, a change counts once (but a
+  comment whose answer got lost may be added twice).
+- The screen shows the last answer of the server with the waiting changes applied over it. Such a task
+  says **Not sent yet**, and the offline banner counts the changes to send.
+- **Undo**, or putting a value back, removes a change that has not been sent.
+- A recurring task completed offline leaves the lists: its next date comes from the server.
+- Words typed in a title ("tomorrow p1") or in **Repeat** are kept as typed (`X-Praxito-Typed` header,
+  which the server ignores) and read when they are sent, as on the day they were written.
+- `sendChanges.ts` sends the changes, one tab at a time, before the next synchronisation. Until all are
+  received, the device goes on answering. An ended session keeps them until the user signs in again.
+- What the user does not expect (a task brought back, a value that lost, a refusal) shows above the
+  page until it is closed.
+
 ## Receiving changes
 
 `src/praxis/domain/offline.py` applies the changes of a device one by one, in order. The body holds

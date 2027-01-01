@@ -14,6 +14,8 @@ import { useMemo } from "react";
 import type { Project, Task } from "../api/client";
 import { dayLabel, deadlineState, dueLabel, durationLabel, isOverdue, priorityColor, plainTitle } from "./format";
 import { firstLine, ticked } from "../markdown/doc";
+import { NotSent } from "../offline/NotSent";
+import { usePending } from "../offline/queue";
 import { FoldButton } from "./FoldButton";
 import { parentsOf, unfoldedRows, useFolded } from "./folding";
 import { INDENT_PX } from "./projection";
@@ -39,7 +41,7 @@ type Props = {
 function Meta({ task, today, project, nested }: { task: Task; today: string; project?: Project; nested?: boolean }) {
   const due = dueLabel(task, today);
   const boxes = useMemo(() => ticked(task.description), [task.description]);
-  const items = [];
+  const items = usePending(task.id) ? [<NotSent key="not-sent" taskId={task.id} />] : [];
   // A sub-task shown without its parent says which task it belongs to.
   if (task.parent_content && !nested) {
     items.push(

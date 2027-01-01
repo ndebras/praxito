@@ -27,9 +27,12 @@ import { useSections } from "../sections/sections";
 import { useMe } from "../app/session";
 import { isoToday, priorityColor, plainTitle } from "./format";
 import type { Span } from "./Highlighted";
-import { repeatChoices, repeatPhrases } from "./repeat";
+import { repeatChoices } from "./repeat";
 import { Comments } from "../comments/Comments";
+import { OfflineError } from "../offline/network";
 import { NeedsNetwork } from "../offline/OfflineNotice";
+import { NotSent } from "../offline/NotSent";
+import { TYPED } from "../offline/writes";
 import { Reminders } from "../reminders/Reminders";
 import { ticked } from "../markdown/doc";
 import { MarkdownEditor } from "../markdown/MarkdownEditor";
@@ -38,13 +41,17 @@ import { PickerField } from "./PickerField";
 import { useTaskActions } from "./TaskActions";
 import { TickedBar } from "./TickedBar";
 import { TitleField } from "./TitleField";
-import { asTyped, readTitle, type TitleChange as TaskPatch } from "./titleWords";
+import { addReminders, asTyped, readRepeat, readTitle, type TitleChange as TaskPatch } from "./titleWords";
 import { withDescendants } from "./projection";
 import { fetchProjectTasks, refreshTasksAndLabels, taskKeys, taskTree } from "./useTasks";
 
 const fetchTask = (id: string) => unwrap(api.GET("/api/v1/tasks/{task_id}", { params: { path: { task_id: id } } }));
 const filterLabels = createFilterOptions<string>();
 const fetchLabels = () => unwrap(api.GET("/api/v1/labels"));
+
+/** Which words of a change only the server can read: kept as typed, and read once sent. */
+type Typed = "title" | "repeat";
+type Reading = { change: TaskPatch; reminders: number[]; typed?: Typed };
 
 /** The task shown in the side panel is in the URL (?task=<id>), so it survives a reload. */
 export function useOpenTask(): [string | null, (id: string | null) => void] {
@@ -118,7 +125,7 @@ function BlurField({
 }
 
 /** How the task repeats: a choice, or a few words in English or French (PLA-02). */
-function RecurrenceField({ task, onSave }: { task: Task; onSave: (patch: TaskPatch) => void }) {
+function RecurrenceField({ task, onSave }: { task: Task; onSave: (patch: TaskPatch, typed?: Typed) => void }) {
   const today = isoToday(useMe().data?.timezone ?? "Europe/Brussels");
   const value = task.recurrence_text ?? task.recurrence_rule ?? "";
   const [draft, setDraft] = useState(value);
@@ -139,20 +146,12 @@ function RecurrenceField({ task, onSave }: { task: Task; onSave: (patch: TaskPat
     setError(null);
     if (!text.trim()) return onSave({ recurrence_rule: null });
     try {
-      for (const phrase of repeatPhrases(text)) {
-        const parsed = await unwrap(api.POST("/api/v1/quick-add/parse", { body: { text: phrase, parse_dates: true } }));
-        // Words left over mean that it was read as something else.
-        if (!parsed.recurrence_rule || parsed.content.trim() || parsed.reminders.length > 0) continue;
-        return onSave({
-          recurrence_text: parsed.recurrence_text,
-          recurrence_rule: parsed.recurrence_rule,
-          recurrence_from_completion: parsed.recurrence_from_completion,
-          recurrence_until: parsed.recurrence_until,
-          due_date: task.due_date ?? parsed.due_date,
-        });
-      }
+      const found = await readRepeat(task, text);
+      if (found) return onSave(found);
       setError("Not understood. Try “3 days”, “2 semaines”, “monday, thursday” or “1er du mois”.");
     } catch (e) {
+      // Without the network, the words are read when they are sent.
+      if (e instanceof OfflineError) return onSave({ recurrence_text: text.trim() }, "repeat");
       sent.current = value;
       setError((e as Error).message);
     }
@@ -268,19 +267,6 @@ export function previousValues(task: Task, patch: TaskPatch): TaskPatch {
   return previous as TaskPatch;
 }
 
-/** Adds reminders, in minutes before the task's time, that it does not have yet; returns their ids. */
-async function addReminders(taskId: string, minutes: number[]): Promise<string[]> {
-  if (minutes.length === 0) return [];
-  const path = { task_id: taskId };
-  const existing = await unwrap(api.GET("/api/v1/tasks/{task_id}/reminders", { params: { path } }));
-  const added = [];
-  for (const minutes_before of minutes) {
-    if (existing.some((r) => r.minutes_before === minutes_before)) continue;
-    added.push((await unwrap(api.POST("/api/v1/tasks/{task_id}/reminders", { params: { path }, body: { minutes_before } }))).id);
-  }
-  return added;
-}
-
 function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
   const client = useQueryClient();
   const { remove, offerUndo, complete, reopen, completeAndReset } = useTaskActions();
@@ -296,10 +282,11 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
   const labels = useQuery({ queryKey: ["labels"], queryFn: fetchLabels });
   const update = useMutation({
     // The patch may take a request to work out; the panel can be closed meanwhile.
-    mutationFn: async ({ before, patch }: { before: Task; patch: TaskPatch | (() => Promise<{ change: TaskPatch; reminders: number[] }>) }) => {
-      const send = (body: TaskPatch) => unwrap(api.PATCH("/api/v1/tasks/{task_id}", { params: { path: { task_id: before.id } }, body: body as never }));
-      const { change, reminders } = typeof patch === "function" ? await patch() : { change: patch, reminders: [] };
-      const saved = await send(change);
+    mutationFn: async ({ before, patch }: { before: Task; patch: TaskPatch | (() => Promise<Reading>) }) => {
+      const send = (body: TaskPatch, typed?: Typed) =>
+        unwrap(api.PATCH("/api/v1/tasks/{task_id}", { params: { path: { task_id: before.id } }, headers: typed && { [TYPED]: typed }, body: body as never }));
+      const { change, reminders, typed }: Reading = typeof patch === "function" ? await patch() : { change: patch, reminders: [] };
+      const saved = await send(change, typed);
       const added = await addReminders(before.id, reminders);
       return {
         saved,
@@ -325,7 +312,7 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
     );
     return sent;
   };
-  const save = (patch: TaskPatch) => void send(patch).catch(() => undefined); // shown below the title bar
+  const save = (patch: Parameters<typeof send>[0]) => void send(patch).catch(() => undefined); // shown below the title bar
   const [finishing, setFinishing] = useState(false);
   const finish = async () => {
     setFinishing(true);
@@ -337,8 +324,8 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
     setFinishing(false);
   };
   const saveTitle = async (title: string, kept: Span[]) => {
-    // Unread (no answer), the title is saved as it is typed.
-    const patch = () => readTitle(task, title, kept).catch(() => asTyped(title));
+    // Unread (no answer), the title is saved as it is typed; offline, it is read once sent.
+    const patch = () => readTitle(task, title, kept).catch((e): Reading => ({ ...asTyped(title), typed: e instanceof OfflineError ? "title" : undefined }));
     return (await send(patch)).saved;
   };
   const tree = projectTree(projects.data ?? []);
@@ -351,6 +338,7 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
           Task
         </Typography>
         <CopyRef value={task.ref} />
+        <NotSent taskId={task.id} />
         <Box sx={{ flexGrow: 1 }} />
         {update.isPending && <CircularProgress size={18} aria-label="Saving" sx={{ mr: 1 }} />}
         <Button
@@ -388,7 +376,7 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
         />
         <PickerField label="Time" type="time" disabled={!task.due_date} value={task.due_time?.slice(0, 5) ?? ""} onSave={(time) => save({ due_time: time || null })} />
       </Stack>
-      <RecurrenceField task={task} onSave={save} />
+      <RecurrenceField task={task} onSave={(change, typed) => save(typed ? () => Promise.resolve({ change, reminders: [], typed }) : change)} />
       {task.recurrence_rule && !task.is_completed && !!task.subtasks?.total && (
         <Button size="small" variant="outlined" disabled={resetting} onClick={() => void reset()} title="Moves the task to its next date and reopens its done sub-tasks">
           Complete and reset sub-tasks

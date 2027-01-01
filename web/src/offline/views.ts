@@ -43,7 +43,8 @@ const smart = (tasks: Iterable<Task>, zone: string) =>
     return [day ?? LATE, at === null, at ?? "", t.priority, t.deadline_date ?? LATE, t.child_order, instant(t.created_at), t.id];
   });
 
-const manual = (tasks: Iterable<Task>) => sorted(tasks, (t) => [t.child_order, instant(t.created_at), t.id]);
+/** The order given by hand. */
+export const manual = (tasks: Iterable<Task>) => sorted(tasks, (t) => [t.child_order, instant(t.created_at), t.id]);
 
 const openTasks = (data: Data) => [...data.task.values()].filter((t) => !t.is_completed);
 

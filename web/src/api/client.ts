@@ -1,5 +1,5 @@
 import createClient, { type Middleware } from "openapi-fetch";
-import { send } from "../offline/transport";
+import { reach, send } from "../offline/transport";
 import type { components, paths } from "./schema";
 
 export type Me = components["schemas"]["MeOut"];
@@ -45,13 +45,12 @@ const csrf: Middleware = {
   },
 };
 
-export const api = createClient<paths>({
-  baseUrl: globalThis.location?.origin ?? "",
-  credentials: "same-origin",
-  // Without the network, the device answers (docs/web.md).
-  fetch: send,
-});
-api.use(csrf);
+const options = { baseUrl: globalThis.location?.origin ?? "", credentials: "same-origin" as const };
+/** Without the network, the device answers (docs/web.md). */
+export const api = createClient<paths>({ ...options, fetch: send });
+/** Always asks the server: for what brings the device up to date. */
+export const server = createClient<paths>({ ...options, fetch: reach });
+for (const client of [api, server]) client.use(csrf);
 
 /** Unwraps an openapi-fetch result, throwing ApiError on failure. */
 export async function unwrap<T>(

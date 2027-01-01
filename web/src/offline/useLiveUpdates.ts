@@ -1,10 +1,12 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { api, ApiError, unwrap } from "../api/client";
+import { api, ApiError, server, unwrap } from "../api/client";
 import { isoToday } from "../tasks/format";
 import { copy } from "./copy";
 import type { Kind } from "./db";
-import { isOffline, onNetworkChange } from "./network";
+import { isOffline, onNetworkChange, setOffline } from "./network";
+import { queue } from "./queue";
+import { sendChanges } from "./sendChanges";
 
 /** How often the changes made elsewhere (by Claude, on another device) are asked for. */
 const EVERY_MS = 30_000;
@@ -27,16 +29,17 @@ const SHOWN: Record<Kind, string[]> = {
   comment: ["comments", "tasks"],
 };
 
-/** Brings the copy up to date, then refreshes what is on screen if something changed. */
+/** Sends the changes made offline, brings the copy up to date, then refreshes what is on screen if something changed. */
 export async function pull(client: QueryClient, userId: string): Promise<void> {
   const { erased } = copy;
   const first = copy.meta === null;
   const wasOffline = isOffline();
+  const sent = await sendChanges();
   const since = copy.meta && Date.now() - copy.meta.fullAt < FULL_MS ? copy.meta.cursor : undefined;
-  const found = await unwrap(api.GET("/api/v1/sync", { params: { query: { since, completed: false } } }));
+  const found = await unwrap(server.GET("/api/v1/sync", { params: { query: { since, completed: false } } }));
   if (erased !== copy.erased) return; // signed out meanwhile
   const changed = await copy.apply(found, userId);
-  if (wasOffline) await client.invalidateQueries();
+  if (wasOffline || sent) await client.invalidateQueries();
   else if (!first) {
     const keys = new Set([...changed].flatMap((kind) => SHOWN[kind]));
     await Promise.all([...keys].map((key) => client.invalidateQueries({ queryKey: [key] })));
@@ -84,12 +87,15 @@ export function useLiveUpdates(userId: string, timezone: string): void {
       if (running) return void (again = true);
       running = pull(client, userId)
         .catch((error: unknown) => {
-          // The session ended: the app asks to sign in. Otherwise the next one catches up.
-          if (error instanceof ApiError && error.status === 401) void client.invalidateQueries({ queryKey: ["me"] });
+          // The session ended: the app asks to sign in, and the changes to send wait for it.
+          // Otherwise the next one catches up.
+          if (!(error instanceof ApiError) || (error.status !== 401 && error.status !== 403)) return;
+          setOffline(false);
+          void client.invalidateQueries({ queryKey: ["me"] });
         })
         .finally(() => {
           running = null;
-          plan(again ? 0 : isOffline() ? RETRY_MS : EVERY_MS);
+          plan(again ? 0 : isOffline() || queue.items.length > 0 ? RETRY_MS : EVERY_MS);
           again = false;
         });
     };
@@ -103,6 +109,15 @@ export function useLiveUpdates(userId: string, timezone: string): void {
       void client.invalidateQueries();
       plan(RETRY_MS);
     });
+    // What is done in another tab shows here too; what it sent comes with the next pull.
+    const unqueue = queue.onChange((word, elsewhere) => {
+      if (!elsewhere || word === "news") return;
+      if (word === "sent") return run();
+      copy.rebuild();
+      void client.invalidateQueries({ queryKey: ["tasks"] });
+      void client.invalidateQueries({ queryKey: ["comments"] });
+      plan(AFTER_MS);
+    });
     document.addEventListener("visibilitychange", shown);
     window.addEventListener("online", run);
     void copy.load().then(() => !stopped && run());
@@ -111,6 +126,7 @@ export function useLiveUpdates(userId: string, timezone: string): void {
       clearTimeout(timer);
       unsubscribe();
       unwatch();
+      unqueue();
       document.removeEventListener("visibilitychange", shown);
       window.removeEventListener("online", run);
     };

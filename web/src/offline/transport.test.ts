@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { me as user, project, task } from "../test/fakeApi";
-import { api, unwrap, type Me } from "../api/client";
+import { api, server, unwrap, type Me } from "../api/client";
 import { copy, type Sync } from "./copy";
 import { isOffline, OfflineError, setOffline } from "./network";
 
@@ -35,7 +35,7 @@ it("answers from the device when the server does not", async () => {
   await expect(unwrap(api.POST("/api/v1/projects", { body: { name: "New" } }))).rejects.toThrow("needs the network");
 
   answers(() => Response.json({ ...sync, full: false }));
-  await unwrap(api.GET("/api/v1/sync"));
+  await unwrap(server.GET("/api/v1/sync"));
   expect(isOffline()).toBe(false);
 });
 

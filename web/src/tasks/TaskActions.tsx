@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, unwrap, type Task } from "../api/client";
 import type { components } from "../api/schema";
+import { queue } from "../offline/queue";
 import { isTyping } from "./keys";
 import { refreshTasksAndLabels, taskKeys, useSetCompleted, useSetDeleted } from "./useTasks";
 
@@ -88,7 +89,7 @@ export function TaskActionsProvider({ children }: { children: ReactNode }) {
     }
     if (task.recurrence_rule) {
       // A recurring task moved to its next date: undo puts the date back.
-      offerUndo("Task moved to its next date", () =>
+      offerUndo(queue.isPending(task.id) ? "Task completed. Its next date comes once online" : "Task moved to its next date", () =>
         unwrap(
           api.PATCH("/api/v1/tasks/{task_id}", {
             params: { path: { task_id: task.id } },
@@ -111,7 +112,7 @@ export function TaskActionsProvider({ children }: { children: ReactNode }) {
   const completeAndReset = async (task: Task) => {
     try {
       const { undo } = await change([{ task_id: task.id, action: "complete_and_reset" }]);
-      offerUndo("Task moved to its next date, sub-tasks reset", () => change(undo));
+      offerUndo(queue.isPending(task.id) ? "Task completed. Its next date comes once online" : "Task moved to its next date, sub-tasks reset", () => change(undo));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
