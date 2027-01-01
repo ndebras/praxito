@@ -233,9 +233,11 @@ def _last_order(session: Session, task: Task) -> int:
     return last or 0
 
 
-def create_task(session: Session, actor: Actor, content: str, **fields: Any) -> Task:
+def create_task(
+    session: Session, actor: Actor, content: str, *, new_id: str | None = None, **fields: Any
+) -> Task:
     """Creates a task, last in its list unless `child_order` is given; without a project
-    it goes to the Inbox (ORG-01)."""
+    it goes to the Inbox (ORG-01). `new_id` is the id a device gave it offline."""
     fields = _check({"content": content, **fields})
     if fields.get("section_id") is None:
         fields.setdefault("project_id", None)
@@ -244,7 +246,12 @@ def create_task(session: Session, actor: Actor, content: str, **fields: Any) -> 
     _apply(session, actor, task, fields)
     if task.child_order is None:
         task.child_order = _last_order(session, task)
+    if actor.at is not None:
+        task.created_at = actor.at
     session.add(task)
+    if new_id is not None:
+        # Not before: `_apply` takes a task with an id for one that exists.
+        task.id = new_id
     session.flush()
     activity.record(actor, task, "created", after=task_snapshot(task))
     return task
@@ -337,7 +344,7 @@ def complete_task(
     ):
         session.flush()
         return task
-    now = utcnow()
+    now = actor.at or utcnow()
     for target in [task, *_descendants(session, task)]:
         if not target.is_completed:
             target.is_completed = True
@@ -425,10 +432,13 @@ def move_task(
     index: int,
     project_id: str | None = None,
     section_id: str | type[_Keep] | None = _Keep,
+    after_id: str | type[_Keep] | None = _Keep,
 ) -> Task:
     """Puts the task at `index` among the open sub-tasks of `parent_id` (or among the
     top-level tasks of its project or section, or of `project_id` and `section_id`),
     and renumbers those siblings. `section_id` None takes it out of its section.
+    With `after_id`, its place is after that sibling instead (None: first; one that is
+    not there any more: last).
 
     Used by drag and drop (ORG-07); sub-tasks follow their parent.
     """
@@ -461,6 +471,9 @@ def move_task(
             .order_by(Task.child_order, Task.created_at, Task.id)
         )
     )
+    if after_id is not _Keep:
+        places = {None: 0} | {sibling.id: place for place, sibling in enumerate(siblings, 1)}
+        index = places.get(after_id, len(siblings))  # type: ignore[arg-type]
     siblings.insert(max(0, min(index, len(siblings))), task)
     for order, sibling in enumerate(siblings):
         sibling.child_order = order

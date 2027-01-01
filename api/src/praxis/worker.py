@@ -15,7 +15,7 @@ from fastapi import FastAPI
 
 from praxis import notify
 from praxis.db import get_session_factory, utcnow
-from praxis.domain import attachments, comments, reminders, tasks
+from praxis.domain import attachments, comments, offline, reminders, tasks
 from praxis.domain.text import plain_title
 from praxis.models import UserSettings
 from praxis.settings import Settings
@@ -61,6 +61,7 @@ def purge_trash(settings: Settings) -> int:
     with get_session_factory()() as session:
         count = tasks.purge_trash(session)
         comments.purge_deleted(session)
+        offline.forget_old(session)
         attachments.purge_unused(session)
         session.commit()
         attachments.sweep_files(session, settings)

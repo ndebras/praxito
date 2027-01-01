@@ -84,6 +84,7 @@ the faulty part.
 | `GET/POST /api/v1/tokens`, `DELETE /api/v1/tokens/{id}` | Personal API tokens (web session only): list, create (value shown once), revoke |
 | `GET /api/v1/connections`, `DELETE /api/v1/connections/{id}` | Apps connected through MCP, such as Claude (web session only, MCP-11): list (`client`, `site`, `scopes`, `created_at`, `renewed_at`), revoke |
 | `GET /api/v1/sync?since=&completed=` | Incremental sync (API-03), see [below](#incremental-sync) |
+| `POST /api/v1/offline/changes` | Changes made without the network, applied once each, see [offline.md](offline.md) |
 | `GET /api/v1/export?format=json\|csv` | Export (API-07): everything as one JSON file, or the tasks as CSV (UTF-8 with BOM, one row per task, labels space-separated), as a download |
 | `GET /api/v1/mcp-calls?before_id=&limit=100` | Journal of MCP tool calls (MCP-13), latest first |
 | `GET/POST /api/v1/tasks/{id}/reminders`, `PATCH/DELETE /api/v1/reminders/{id}` | Reminders (PLA-06): `{minutes_before}` or `{remind_at}`, at most 10 per task |

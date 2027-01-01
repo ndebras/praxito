@@ -34,7 +34,8 @@ def user_zone(session: Session, actor: Actor) -> ZoneInfo:
 
 
 def today(session: Session, actor: Actor) -> date:
-    return utcnow().astimezone(user_zone(session, actor)).date()
+    """The user's day; for a change made offline, the day it was made."""
+    return (actor.at or utcnow()).astimezone(user_zone(session, actor)).date()
 
 
 class Dated(Protocol):

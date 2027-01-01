@@ -189,6 +189,7 @@ procedure is in [docs/ci-cd.md](docs/ci-cd.md); in short, from your own fork:
 | Reminders, Web Push, email, background worker | [docs/notifications.md](docs/notifications.md) |
 | Performance benchmark and results | [docs/performance.md](docs/performance.md) |
 | Web app | [docs/web.md](docs/web.md) |
+| Offline: changes made without the network, conflicts | [docs/offline.md](docs/offline.md) |
 | MCP server, OAuth, tools, connecting claude.ai | [docs/mcp.md](docs/mcp.md) |
 | Claude skills: use, install, change | [docs/skills.md](docs/skills.md) |
 | Backups to Google Drive, restore | [docs/backups.md](docs/backups.md) |
