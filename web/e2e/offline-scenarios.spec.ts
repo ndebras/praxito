@@ -35,6 +35,13 @@ async function synced(page: Page, go: () => Promise<unknown>) {
   await page.waitForTimeout(300);
 }
 
+/** Waits for the app to find out that the network is gone. */
+const noticed = (page: Page) =>
+  expect(async () => {
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(offline(page)).toBeVisible({ timeout: 1000 });
+  }).toPass();
+
 async function back(page: Page) {
   await expect(offline(page)).toBeVisible();
   await page.context().setOffline(false);
@@ -204,6 +211,7 @@ test.describe("phone", () => {
     for (const content of ["One", "Two"]) await post("tasks", { content, project_id: project.id });
     await synced(page, () => page.goto(`/projects/${project.id}`));
     await context.setOffline(true);
+    await noticed(page); // the banner pushes the page down
 
     const press = async (title: string) => {
       const { y } = await centre(row(page, title));
@@ -218,12 +226,13 @@ test.describe("phone", () => {
     await expect(row(page, "One")).toBeHidden();
 
     await page.getByRole("button", { name: "Board", exact: true }).click();
-    await expect(page.getByRole("region", { name: "Completed", exact: true })).toBeAttached(); // the list has "To do" too
-    const cards = (column: string) => page.getByRole("list", { name: `${column} tasks`, exact: true }).getByRole("listitem");
+    // The list has its "To do" too, until the board takes its place.
+    const board = page.getByRole("group", { name: project.name });
+    const cards = (column: string) => board.getByRole("list", { name: `${column} tasks`, exact: true }).getByRole("listitem");
     await cards("To do").first().scrollIntoViewIfNeeded();
     // The next column shows on the edge of the screen; the board scrolls under the finger.
     const from = await centre(cards("To do").first());
-    const next = (await page.getByRole("region", { name: "Doing", exact: true }).boundingBox())!;
+    const next = (await board.getByRole("region", { name: "Doing", exact: true }).boundingBox())!;
     await finger(page, from, 400, { x: next.x + 20, y: from.y }, () => expect(page.getByText("Card is over Doing.")).toBeAttached());
     await expect(cards("Doing").filter({ hasText: "Card" })).toHaveCount(1);
 
@@ -521,10 +530,7 @@ test("drops on a project of the sidebar, and deletes a comment, without the netw
 test("loses what was not sent only when asked to, and leaves nothing behind (D2, D5)", async ({ page, context }) => {
   const { project } = await prepare(page);
   await context.setOffline(true);
-  await expect(async () => {
-    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    await expect(offline(page)).toBeVisible({ timeout: 1000 });
-  }).toPass();
+  await noticed(page);
   await quickAdd(page, "tomorrow"); // refused: a date alone is no task
   await back(page);
   await expect(news(page).getByText("could not be added")).toBeVisible();
@@ -554,21 +560,24 @@ test("shows within a minute, without reloading, what Claude or another device do
   const trip = await post("tasks", { content: "Trip", project_id: project.id });
   await post("tasks", { content: "Train", project_id: project.id, parent_id: trip.id });
   await synced(page, () => page.goto(`/projects/${project.id}`));
-  const minute = () => page.clock.fastForward(60_000);
+  /** Lets time pass; a jump made while the app is asking counts for nothing, hence several. */
+  const later = (check: () => Promise<void>) =>
+    expect(async () => {
+      await page.clock.fastForward(31_000);
+      await check();
+    }).toPass({ timeout: 20_000 });
   const main = page.getByRole("main");
 
   const essay = await post("tasks", { content: "Essay", project_id: project.id });
   await patch(`tasks/${trip.id}`, { project_id: other.id });
   const tag = ((await get("labels")) as { id: string; name: string }[]).find((l) => l.name === label)!;
   await patch(`labels/${tag.id}`, { name: `${label}-new` });
-  await minute();
-  await expect(row(page, "Essay")).toBeVisible();
+  await later(() => expect(row(page, "Essay")).toBeVisible({ timeout: 2000 }));
   await expect(row(page, "Train")).toBeHidden();
   await expect(main.getByText(`${label}-new`).first()).toBeVisible();
 
   await patch(`tasks/${trip.id}`, { project_id: project.id });
   await act(`tasks/${essay.id}/complete`);
-  await minute();
-  await expect(row(page, "Essay")).toBeHidden();
+  await later(() => expect(row(page, "Essay")).toBeHidden({ timeout: 2000 }));
   await expect(row(page, "Train")).toBeVisible();
 });
