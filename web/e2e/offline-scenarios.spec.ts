@@ -218,6 +218,7 @@ test.describe("phone", () => {
     await expect(row(page, "One")).toBeHidden();
 
     await page.getByRole("button", { name: "Board", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Completed", exact: true })).toBeAttached(); // the list has "To do" too
     const cards = (column: string) => page.getByRole("list", { name: `${column} tasks`, exact: true }).getByRole("listitem");
     await cards("To do").first().scrollIntoViewIfNeeded();
     // The next column shows on the edge of the screen; the board scrolls under the finger.
