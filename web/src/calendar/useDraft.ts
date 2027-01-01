@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../api/client";
+import { isWaiting } from "../offline/queue";
 import { useTaskActions } from "../tasks/TaskActions";
 import { refreshTasksAndLabels, type CalendarSource } from "../tasks/useTasks";
 import type { ViewOptions } from "../views/viewOptions";
@@ -29,7 +30,7 @@ export function useDraft({ projectId, query }: CalendarSource, options: Pick<Vie
     mutationFn: ({ slot: { day, time }, text }: { slot: Slot; text: string }) =>
       unwrap(api.POST("/api/v1/quick-add", { body: { text: inContext(text, options, query), parse_dates: true, project_id: projectId ?? null, due_date: day, due_time: time } })),
     onSuccess: async (task, { slot: added }) => {
-      offerUndo("Task added", () => unwrap(api.DELETE("/api/v1/tasks/{task_id}", { params: { path: { task_id: task.id } } })));
+      if (!isWaiting(task)) offerUndo("Task added", () => unwrap(api.DELETE("/api/v1/tasks/{task_id}", { params: { path: { task_id: task.id } } })));
       // The block being typed gives way to the task's own.
       await refreshTasksAndLabels(client);
       close(added);

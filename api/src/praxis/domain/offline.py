@@ -21,7 +21,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from praxis.db import utcnow
-from praxis.domain import comments, tasks
+from praxis.domain import comments, quick_add, tasks
 from praxis.domain.activity import Snapshot, json_safe
 from praxis.domain.actor import Actor
 from praxis.domain.errors import DomainError, InvalidError
@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 Kind = Literal[
     "create",
+    "quick_add",
     "update",
     "move",
     "complete",
@@ -77,6 +78,12 @@ class Change:
     occurrence: date | None = None
     reset_subtasks: bool = False
     content: str = ""
+    # Quick add: (sentence, indent) lines, read as on that day; `changes` holds the project,
+    # section and date used when they name none.
+    lines: list[tuple[str, int]] = field(default_factory=list)
+    today: date | None = None
+    parse_dates: bool = True
+    ignored: list[tuple[int, int]] = field(default_factory=list)
 
 
 @dataclass
@@ -146,6 +153,25 @@ def receive(
     return outcome
 
 
+def remember(session: Session, actor: Actor, change_id: str | None, task: Task) -> None:
+    """Keeps the id of what was created at once, as the device sends it again offline when it
+    did not get the answer. The caller commits."""
+    if not change_id:
+        return
+    now = actor.at or utcnow()
+    outcome = Outcome(task_id=task.id, title=task.content)
+    session.add(
+        OfflineChange(
+            id=change_id,
+            owner_id=actor.user_id,
+            device="online",
+            made_at=now,
+            received_at=now,
+            outcome=vars(outcome),
+        )
+    )
+
+
 def forget_old(session: Session, now: datetime | None = None) -> None:
     limit = (now or utcnow()) - REMEMBERED
     for old in session.scalars(select(OfflineChange).where(OfflineChange.received_at < limit)):
@@ -154,6 +180,8 @@ def forget_old(session: Session, now: datetime | None = None) -> None:
 
 def _title(change: Change) -> str | None:
     title = change.task.get("content") or change.changes.get("content")
+    if not title and change.lines:
+        title = change.lines[0][0]
     return str(title) if title else None
 
 
@@ -161,6 +189,9 @@ def _apply(session: Session, actor: Actor, change: Change) -> Outcome:
     outcome = Outcome(task_id=change.task_id, title=_title(change))
     if change.kind in ("edit_comment", "delete_comment", "restore_comment"):
         _change_comment(session, actor, change, outcome)
+        return outcome
+    if change.kind == "quick_add":
+        _quick_add(session, actor, change, outcome)
         return outcome
     if change.task_id is None:
         raise InvalidError("a task is needed", field="task_id")
@@ -261,6 +292,36 @@ def _create(
     return tasks.create_task(
         session, actor, fields.pop("content"), new_id=change.task_id, **fields, **place
     )
+
+
+def _quick_add(session: Session, actor: Actor, change: Change, outcome: Outcome) -> None:
+    lines = [(text, indent) for text, indent in change.lines if text.strip()]
+    if not lines:
+        raise InvalidError("nothing to add", field="lines")
+    defaults = change.changes | _place(session, actor, change.changes, outcome)
+    place = {
+        "default_project_id": defaults.get("project_id"),
+        "default_section_id": defaults.get("section_id"),
+        "default_due_date": defaults.get("due_date"),
+    }
+    if len(lines) > 1:
+        task = quick_add.create_tasks(session, actor, lines, today=change.today, **place)[0]
+    else:
+        task = quick_add.create_task(
+            session,
+            actor,
+            lines[0][0],
+            today=change.today,
+            parse_dates=change.parse_dates,
+            ignored=change.ignored,
+            default_due_time=defaults.get("due_time"),
+            **place,
+        )
+    project = session.get_one(Project, task.project_id)
+    if not (project.is_inbox if "inbox" in outcome.notes else task.section_id is None):
+        # It names its project or section: those it was written in do not matter.
+        outcome.notes.clear()
+    outcome.task_id, outcome.title = task.id, task.content
 
 
 def _bring_back(session: Session, actor: Actor, task: Task, outcome: Outcome) -> None:

@@ -111,7 +111,9 @@ export function useLiveUpdates(userId: string, timezone: string): void {
     });
     // What is done in another tab shows here too; what it sent comes with the next pull.
     const unqueue = queue.onChange((word, elsewhere) => {
-      if (!elsewhere || word === "news") return;
+      if (word === "news") return;
+      // Such as a sentence corrected in Waiting: sent soon, without any other action.
+      if (!elsewhere) return void (word !== "sent" && queue.items.length > 0 && plan(AFTER_MS));
       if (word === "sent") return run();
       copy.rebuild();
       void client.invalidateQueries({ queryKey: ["tasks"] });

@@ -11,6 +11,7 @@ import { SignIn } from "./app/SignIn";
 import { bootStep } from "./app/boot";
 import { useMe } from "./app/session";
 import { theme } from "./app/theme";
+import { WaitingPage } from "./offline/WaitingPage";
 import { NeedsNetwork } from "./offline/OfflineNotice";
 import { OfflineError } from "./offline/network";
 import { TaskActionsProvider } from "./tasks/TaskActions";
@@ -68,6 +69,7 @@ export function AppRoutes() {
         <Route path="projects/:projectId" element={<ProjectPage />} />
         <Route path="filters/:filterId" element={<FilterPage />} />
         <Route path="labels/:labelName" element={<LabelPage />} />
+        <Route path="waiting" element={<WaitingPage />} />
         <Route path="search" element={<SearchPage />} />
         <Route path="productivity" element={<NeedsNetwork what="Productivity needs"><ProductivityPage /></NeedsNetwork>} />
         <Route path="activity" element={<NeedsNetwork what="Activity needs"><ActivityPage /></NeedsNetwork>} />

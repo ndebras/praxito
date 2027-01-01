@@ -170,3 +170,51 @@ test("brings back a task changed offline and deleted elsewhere, and says so", as
   await expect(main.getByText(`Call the bank ${label}`)).toBeVisible();
   await expect(news).toBeHidden();
 });
+
+test("keeps what is added without the network in Waiting, then adds it", async ({ page, context }) => {
+  const { project, label } = await prepare(page);
+  const main = page.getByRole("main");
+  const add = async (text: string) => {
+    await page.getByRole("button", { name: "Add task" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Add task" });
+    await dialog.getByRole("textbox", { name: "Task" }).fill(text);
+    await expect(dialog.getByText("Your sentence is kept in Waiting")).toBeVisible();
+    await dialog.getByRole("button", { name: "Add task" }).click();
+    await expect(dialog).toBeHidden();
+  };
+  await context.setOffline(true);
+  await add(`Buy batteries ${label} tomorrow p2`);
+  await add("Typed by mistake");
+  await add("tomorrow");
+  // A page shared from Android (SAI-08).
+  await page.goto(`/add?title=Recipe-${label}&url=https%3A%2F%2Fexample.org%2F`);
+  await page.getByRole("dialog", { name: "Add task" }).getByRole("button", { name: "Add task" }).click();
+  await page.getByRole("button", { name: "Show" }).click();
+  await expect(main.getByRole("heading", { name: "Waiting" })).toBeVisible();
+  const waiting = main.getByRole("list", { name: "Waiting tasks" });
+  await expect(waiting.getByRole("listitem")).toHaveCount(4);
+  await expect(waiting.getByText(`Written Today, in ${project.name}`)).toHaveCount(3);
+
+  await waiting.getByRole("button", { name: "Delete Typed by mistake" }).click();
+  await waiting.getByRole("button", { name: /^Edit Buy batteries/ }).click();
+  await waiting.getByRole("textbox", { name: "Task" }).fill(`Buy six batteries ${label} tomorrow p2`);
+  await waiting.getByRole("button", { name: "Save" }).click();
+  await expect(waiting.getByRole("listitem")).toHaveCount(3);
+  await page.reload();
+  await expect(waiting.getByText("Buy six batteries")).toBeVisible();
+
+  await context.setOffline(false);
+  // A date alone is no task: it stays, with the reason.
+  await expect(waiting.getByText("Not added:")).toBeVisible({ timeout: 15_000 });
+  await expect(waiting.getByRole("listitem")).toHaveCount(1);
+  await waiting.getByRole("button", { name: "Edit tomorrow" }).click();
+  await waiting.getByRole("textbox", { name: "Task" }).fill(`Sweep ${label} tomorrow`);
+  await waiting.getByRole("textbox", { name: "Task" }).press("Enter");
+  await expect(main.getByText("Nothing is waiting")).toBeVisible({ timeout: 15_000 });
+  await page.goto(`/projects/${project.id}`);
+  await expect(main.getByRole("button", { name: `Open Buy six batteries ${label}` })).toContainText("Tomorrow");
+  await expect(main.getByRole("button", { name: `Open Sweep ${label}` })).toContainText("Tomorrow");
+  await expect(main.getByText("Typed by mistake")).toBeHidden();
+  await page.goto(`/search?q=Recipe-${label}`);
+  await expect(main.getByRole("button", { name: `Open Recipe-${label}` })).toHaveCount(1);
+});

@@ -10,12 +10,19 @@ from praxis.api.deps import CurrentActor, Db
 from praxis.api.schemas import TaskPatch, patch_fields
 from praxis.api.tasks import NULLABLE
 from praxis.db import utcnow
-from praxis.domain import offline
+from praxis.domain import offline, quick_add
 from praxis.domain.errors import InvalidError
 
 router = APIRouter(prefix="/offline", tags=["sync"])
 
 ULID = r"^[0-9A-HJKMNP-TV-Z]{26}$"
+
+
+class QuickAddLineIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(max_length=2000)
+    indent: int = Field(0, ge=0)
 
 
 class OfflineChangeIn(BaseModel):
@@ -31,7 +38,9 @@ class OfflineChangeIn(BaseModel):
     )
     comment_id: str | None = Field(None, pattern=ULID, description="A new ULID for `comment`")
     changes: TaskPatch | None = Field(
-        None, description="For `create`, `update` and `move`; not the labels of an existing task"
+        None,
+        description="For `create`, `update` and `move`; not the labels of an existing task. "
+        "For `quick_add`: the project, section, date and time used when the sentence has none",
     )
     task: TaskPatch | None = Field(
         None,
@@ -48,6 +57,12 @@ class OfflineChangeIn(BaseModel):
     )
     reset_subtasks: bool = False
     content: str = Field("", description="The text of a comment")
+    lines: list[QuickAddLineIn] = Field(
+        default_factory=list, max_length=quick_add.MAX_LINES, description="For `quick_add`"
+    )
+    today: date | None = Field(None, description="For `quick_add`: the day it was written")
+    parse_dates: bool = True
+    ignored: list[tuple[int, int]] = Field(default_factory=list)
 
 
 class OfflineChanges(BaseModel):
@@ -99,6 +114,10 @@ def _read(raw: dict[str, Any]) -> offline.Change | None:
         occurrence=body.occurrence,
         reset_subtasks=body.reset_subtasks,
         content=body.content,
+        lines=[(line.text, line.indent) for line in body.lines],
+        today=body.today,
+        parse_dates=body.parse_dates,
+        ignored=body.ignored,
     )
 
 

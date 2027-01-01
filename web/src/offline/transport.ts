@@ -2,7 +2,7 @@ import { copy } from "./copy";
 import { answerLocally, isLocal } from "./local";
 import { isOffline, setOffline } from "./network";
 import { queue } from "./queue";
-import { canWait, doLocally } from "./writes";
+import { CHANGE_ID, canWait, doLocally } from "./writes";
 
 /** Longer than that without an answer, the device gives its own: a Wi-Fi without Internet never answers. */
 const PATIENCE_MS = 8000;
@@ -46,6 +46,7 @@ export async function send(request: Request): Promise<Response> {
   const local = canWorkOffline() && (reading ? isLocal(url) : canWait(request));
   // Read now: a request can be read once.
   const text = local && !reading ? await request.clone().text() : "";
+  if (local && request.method === "POST") request.headers.set(CHANGE_ID, crypto.randomUUID());
   const locally = () => (reading ? Response.json(answerLocally(url)) : doLocally(request, text));
   if (isOffline() || (local && queue.items.length > 0)) return locally();
 

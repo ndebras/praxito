@@ -22,6 +22,8 @@ import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from
 import { useLocation, useNavigate } from "react-router";
 import { api, unwrap, type QuickAddPreview as Preview, type Task } from "../api/client";
 import { useProjects } from "../app/projects";
+import { OfflineError } from "../offline/network";
+import { isWaiting } from "../offline/queue";
 import { beforeLabel } from "../reminders/moments";
 import { dayLabel, isoToday, priorityColor, plainTitle } from "./format";
 import { Highlighted, type Span } from "./Highlighted";
@@ -107,6 +109,13 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
   const refreshUnknownProject = (task?: Task) => {
     if (task && !projects.data?.some((p) => p.id === task.project_id)) void client.invalidateQueries({ queryKey: ["projects"] });
   };
+  // Without the network, the sentence is kept as it is: see WaitingPage.
+  const [waitingCount, setKept] = useState(0);
+  const wait = (count: number) => {
+    setKept(count);
+    setPasted(null);
+    reset();
+  };
   const create = useMutation({
     mutationFn: (sentence: string) =>
       unwrap(
@@ -115,6 +124,7 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
         }),
       ),
     onSuccess: (task) => {
+      if (isWaiting(task)) return wait(1);
       setAdded(task);
       refreshUnknownProject(task);
       reset();
@@ -128,7 +138,8 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
           body: { items: lines, project_id: defaults.projectId ?? null, due_date: defaults.dueDate ?? null },
         }),
       ),
-    onSuccess: (tasks) => {
+    onSuccess: (tasks, lines) => {
+      if (isWaiting(tasks)) return wait(lines.length);
       setAdded(tasks[0] ?? null);
       setAddedCount(tasks.length);
       refreshUnknownProject(tasks[0]);
@@ -306,7 +317,12 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
               {createProject.error.message}
             </Alert>
           )}
-          {preview.isError && (
+          {debounced && preview.error instanceof OfflineError && (
+            <Alert severity="info" sx={{ mt: 1.5 }}>
+              You are offline. Your sentence is kept in Waiting, and understood once the network is back.
+            </Alert>
+          )}
+          {preview.isError && !(preview.error instanceof OfflineError) && (
             <Alert severity="warning" sx={{ mt: 1.5 }}>
               Preview unavailable: {preview.error.message}
             </Alert>
@@ -364,6 +380,24 @@ export function QuickAdd({ timezone, compact, defaults = {} }: { timezone: strin
         message={addedCount > 1 ? `Added ${addedCount} tasks${addedWhere}` : `Added “${plainTitle(added?.content ?? "")}”${addedWhere}`}
         action={
           <Button color="primary" size="small" onClick={show}>
+            Show
+          </Button>
+        }
+      />
+      <Snackbar
+        open={waitingCount > 0}
+        autoHideDuration={6000}
+        onClose={(_, reason) => reason !== "clickaway" && setKept(0)}
+        message={`${waitingCount === 1 ? "Kept" : `${waitingCount} tasks kept`} in Waiting until the network is back`}
+        action={
+          <Button
+            color="primary"
+            size="small"
+            onClick={() => {
+              setKept(0);
+              navigate("/waiting");
+            }}
+          >
             Show
           </Button>
         }

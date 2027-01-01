@@ -4,7 +4,7 @@ import { fakeApi, me as user, project, task } from "../test/fakeApi";
 import { api, unwrap, type Me, type Task } from "../api/client";
 import { copy, type Sync } from "./copy";
 import { isOffline, setOffline } from "./network";
-import { queue } from "./queue";
+import { isWaiting, queue } from "./queue";
 import { newsOf, sendChanges } from "./sendChanges";
 import { TYPED } from "./writes";
 
@@ -202,4 +202,42 @@ it("says what was not expected", () => {
   expect(text({ status: "refused", message: "too deep" })).toContain("(too deep)");
   const lost = (discarded: Partial<Task>) => newsOf(outcome("1", { notes: ["discarded"], discarded }) as never)?.lost?.map((l) => l.value);
   expect(lost({ due_date: null, due_time: "09:30:00", project_id: "HOME", section_id: "S", parent_id: "B", description: "Long" })).toEqual(["none", "09:30", "Home", "Garden", "Parent", "Long"]);
+});
+
+it("keeps the sentences of quick add in Waiting, and those that are refused", async () => {
+  vi.useFakeTimers({ now: new Date("2027-01-01T22:30:00Z"), toFake: ["Date"] });
+  expect(isWaiting(await unwrap(api.POST("/api/v1/quick-add", { body: { text: "Bins tomorrow", section_id: "S", parse_dates: true } })))).toBe(true);
+  await unwrap(api.POST("/api/v1/quick-add/many", { body: { items: [{ text: "tomorrow", indent: 0 }] } }));
+  vi.useRealTimers();
+  expect(queue.waiting.map((i) => i.change)).toMatchObject([
+    { kind: "quick_add", lines: [{ text: "Bins tomorrow", indent: 0 }], today: "2027-01-01", changes: { section_id: "S", project_id: "HOME" } },
+    { lines: [{ text: "tomorrow" }] },
+  ]);
+  fakeApi({
+    "POST /api/v1/offline/changes": async (request: Request) => {
+      const { changes } = (await request.clone().json()) as { changes: { id: string }[] };
+      return changes.map(({ id }, i) => (i === 1 ? outcome(id, { status: "refused", title: "tomorrow", message: "no title" }) : outcome(id)));
+    },
+  });
+  await sendChanges();
+  expect(queue.items).toEqual([]);
+  expect(queue.waiting).toMatchObject([{ reason: "no title" }]);
+  expect(queue.news).toMatchObject([{ text: "“tomorrow” could not be added (no title). It is in Waiting, to be corrected." }]);
+  const [refused] = queue.waiting;
+  await queue.read();
+  expect(queue.waiting).toMatchObject([{ reason: "no title" }]);
+  expect(await queue.rewrite(refused, [{ text: "Bins tomorrow", indent: 0 }])).toBe(true);
+  expect(queue.items).toMatchObject([{ change: { lines: [{ text: "Bins tomorrow" }] } }]);
+  expect(queue.items[0].change.id).not.toBe(refused.change.id);
+  expect(await queue.takeBack(queue.items[0])).toBe(true);
+  expect(queue.waiting).toEqual([]);
+});
+
+it("sends again what it creates under the id of the first try", async () => {
+  setOffline(false);
+  const ids: (string | null)[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (request: Request) => (ids.push(request.headers.get("X-Praxito-Id")), Promise.reject(new Error("cut")))));
+  await unwrap(api.POST("/api/v1/quick-add", { body: { text: "Once", parse_dates: true } }));
+  setOffline(false);
+  expect(ids).toEqual([queue.items[0].change.id]);
 });

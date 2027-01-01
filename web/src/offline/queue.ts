@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { Task } from "../api/client";
 import type { Change } from "./changes";
-import { addToQueue, readQueue, removeFromQueue, removeNews } from "./db";
+import { addToQueue, changeQueue, readQueue, removeNews } from "./db";
 
 /** A change the server does not have yet. */
 export type Queued = {
@@ -13,7 +13,13 @@ export type Queued = {
   /** Words only the server understands, read when the change is sent: a title, from the one it
    * had, or how often the task repeats. */
   typed?: { title: string } | { repeat: string };
+  /** Why the server refused it: it is not sent again until the user corrects it (quick add). */
+  reason?: string;
 };
+
+/** What a quick add answers when it has to wait for the network. */
+export const WAITING = { waiting: true };
+export const isWaiting = (answer: unknown): boolean => typeof answer === "object" && answer !== null && "waiting" in answer;
 
 /** What the user does not expect of a change that was sent; shown until dismissed. */
 export type News = { id: string; text: string; lost?: { name: string; value: string }[]; task_id?: string | null };
@@ -42,7 +48,10 @@ export async function alone<T>(work: () => Promise<T>, wait: boolean): Promise<T
 
 /** The changes waiting for the network, shared by the tabs of the device (docs/offline.md). */
 class Queue {
+  /** Those to send. */
   items: Queued[] = [];
+  /** The sentences of quick add, to send or refused, which the user can still correct. */
+  waiting: Queued[] = [];
   news: News[] = [];
   /** Sent, but not in the copy yet: shown until the next synchronisation. */
   landed: Queued[] = [];
@@ -67,8 +76,17 @@ class Queue {
   /** Reads what the other tabs and the last launch left. */
   async read(): Promise<void> {
     const stored = await readQueue().catch(() => null);
-    if (stored) ({ items: this.items, news: this.news } = stored);
+    if (!stored) return;
+    this.news = stored.news;
+    this.hold(stored.items);
   }
+
+  private hold(all: Queued[]): void {
+    this.items = all.filter((i) => i.reason === undefined);
+    this.waiting = all.filter((i) => i.change.kind === "quick_add");
+  }
+
+  private all = (): Queued[] => [...this.items, ...this.waiting.filter((i) => i.reason !== undefined)].sort((a, b) => a.seq - b.seq);
 
   onChange(listener: (word: Word, elsewhere: boolean) => void): () => void {
     this.listeners.add(listener);
@@ -84,26 +102,37 @@ class Queue {
   async add(item: Omit<Queued, "seq">): Promise<void> {
     const seq = (await addToQueue(item)) ?? this.last + 1;
     this.last = Math.max(this.last, seq);
-    this.items = [...this.items, { ...item, seq }];
+    this.hold([...this.all(), { ...item, seq }]);
     this.tell("added");
   }
 
   /** Takes a change back, unless it is being sent or was sent; true when done. */
-  async takeBack({ seq }: Queued): Promise<boolean> {
+  takeBack = ({ seq }: Queued): Promise<boolean> => this.correct(seq, () => null);
+
+  /** Changes the sentences of a quick add that waits; false when it is being sent or was sent. */
+  rewrite = ({ seq }: Queued, lines: NonNullable<Change["lines"]>): Promise<boolean> =>
+    // Another id: the server remembers what it refused.
+    this.correct(seq, (item) => ({ ...item, reason: undefined, change: { ...item.change, id: crypto.randomUUID(), lines, ignored: [] } }));
+
+  private async correct(seq: number, to: (item: Queued) => Queued | null): Promise<boolean> {
     const done = await alone(async () => {
       await this.read();
-      if (!this.items.some((i) => i.seq === seq)) return false;
-      await this.forget([seq], []);
+      const item = this.all().find((i) => i.seq === seq);
+      if (!item) return false;
+      const next = to(item);
+      await this.change(next ? { put: [next] } : { remove: [seq] });
       return true;
     }, false);
     if (done) this.tell("taken back");
     return done ?? false;
   }
 
-  /** The server has these changes, and this is what it said. */
-  async sent(items: Queued[], news: News[]): Promise<void> {
-    await this.forget(items.map((i) => i.seq), news);
-    this.land(items);
+  /** The server has these changes, and this is what it said; `refused` stay, with the reason. */
+  async sent(items: Queued[], news: News[], refused: Queued[] = []): Promise<void> {
+    const kept = new Set(refused.map((i) => i.seq));
+    const gone = items.filter((i) => !kept.has(i.seq));
+    await this.change({ remove: gone.map((i) => i.seq), put: refused, news });
+    this.land(gone);
     this.tell("sent");
   }
 
@@ -111,9 +140,14 @@ class Queue {
     this.landed = [...this.landed, ...items];
   }
 
-  private async forget(seqs: number[], news: News[]): Promise<void> {
-    await removeFromQueue(seqs, news);
-    this.items = this.items.filter((i) => !seqs.includes(i.seq));
+  private async change({ remove = [], put = [], news = [] }: Parameters<typeof changeQueue>[0]): Promise<void> {
+    await changeQueue({ remove, put, news });
+    const changed = new Map(put.map((i) => [i.seq, i]));
+    this.hold(
+      this.all()
+        .filter((i) => !remove.includes(i.seq))
+        .map((i) => changed.get(i.seq) ?? i),
+    );
     if (news.length > 0) this.news = [...this.news, ...news];
   }
 
@@ -125,7 +159,7 @@ class Queue {
 
   /** The device was erased. */
   clear(): void {
-    this.items = this.landed = [];
+    this.items = this.waiting = this.landed = [];
     this.news = [];
     this.tell("taken back");
   }
@@ -137,5 +171,7 @@ export const queue = new Queue();
 
 /** Whether a change to this task waits for the network. */
 export const usePending = (taskId: string) => useSyncExternalStore((listener) => queue.onChange(listener), () => queue.isPending(taskId));
-export const usePendingCount = () => useSyncExternalStore((listener) => queue.onChange(listener), () => queue.items.length);
+/** How many changes to send, without the sentences of quick add, which are in Waiting. */
+export const usePendingCount = () => useSyncExternalStore((listener) => queue.onChange(listener), () => queue.items.filter((i) => i.change.kind !== "quick_add").length);
+export const useWaiting = () => useSyncExternalStore((listener) => queue.onChange(listener), () => queue.waiting);
 export const useNews = () => useSyncExternalStore((listener) => queue.onChange(listener), () => queue.news);

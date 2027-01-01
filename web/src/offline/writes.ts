@@ -4,24 +4,27 @@ import { isoToday } from "../tasks/format";
 import { effect, fieldsOf, sameTask, siblingsOf, type Change, type Fields } from "./changes";
 import { copy } from "./copy";
 import { OfflineError } from "./network";
-import { queue, type Queued } from "./queue";
+import { queue, WAITING, type Queued } from "./queue";
 import { newId } from "./ulid";
 import * as views from "./views";
 
 type Operation = components["schemas"]["TaskOperation"];
 type Draft = Omit<Change, "id" | "at">;
 type Body = Record<string, unknown>;
-type Asked = { id: string; body: Body; params: URLSearchParams; typed: string | null };
+type Asked = { id: string; body: Body; params: URLSearchParams; typed: string | null; changeId: string };
 
 /** Says that the title or the repetition of a PATCH is words that only the server can read. */
 export const TYPED = "X-Praxito-Typed";
+
+/** The id of what a request creates: if its answer gets lost, it is sent again under the same. */
+export const CHANGE_ID = "X-Praxito-Id";
 
 const refused = (detail: string) => Response.json({ detail }, { status: 422 });
 const unknown = () => new OfflineError("You are offline, and this task is not on this device: it is completed, deleted or new.");
 const lastOf = (taskId: string) => queue.items.filter((i) => i.change.task_id === taskId).at(-1);
 
 /** Keeps a change to send it later, and shows its effect at once. */
-async function keep(draft: Draft, typed?: Queued["typed"]): Promise<void> {
+async function keep(draft: Draft & { id?: string }, typed?: Queued["typed"]): Promise<void> {
   const change: Change = { id: crypto.randomUUID(), at: new Date().toISOString(), ...draft };
   const id = change.task_id ?? "";
   let last = lastOf(id);
@@ -153,27 +156,53 @@ async function comment(id: string, draft: Pick<Change, "kind" | "content">, body
   return Response.json(copy.data.comment.get(id) ?? known);
 }
 
-async function addComment(taskId: string, body: Body): Promise<Response> {
+async function addComment({ id: taskId, body, changeId }: Asked): Promise<Response> {
   const { content = "", attachment_ids = [] } = body as { content?: string; attachment_ids?: string[] };
   if (attachment_ids.length > 0) throw new OfflineError("You are offline. Files need the network.");
   if (!content.trim()) return refused("content must not be empty");
   find(taskId);
   const id = newId();
-  await keep({ kind: "comment", comment_id: id, task_id: taskId, content });
+  await keep({ id: changeId, kind: "comment", comment_id: id, task_id: taskId, content });
   return Response.json(copy.data.comment.get(id) ?? null, { status: 201 });
+}
+
+type QuickAdd = components["schemas"]["QuickAddIn"];
+type QuickAddMany = components["schemas"]["QuickAddManyIn"];
+
+/** A sentence waits with the day and the place it was written, until the server can read it. */
+async function quickAdd({ body, changeId }: Asked): Promise<Response> {
+  const { text, items, parse_dates = true, ignored = [], section_id, project_id, due_date, due_time } = body as QuickAdd & QuickAddMany & Body;
+  const lines = items?.map(({ text, indent = 0 }) => ({ text, indent })) ?? [{ text, indent: 0 }];
+  if (lines.every((line) => !line.text.trim())) return refused("content must not be empty");
+  const section = section_id ? { section_id, project_id: copy.data.section.get(section_id)?.project_id ?? project_id } : { project_id };
+  const now = new Date();
+  await queue.add({
+    change: {
+      id: changeId,
+      at: now.toISOString(),
+      kind: "quick_add",
+      lines,
+      today: isoToday(copy.me?.timezone ?? "Europe/Brussels", now),
+      parse_dates,
+      ignored: ignored as [number, number][],
+      changes: Object.fromEntries(Object.entries({ ...section, due_date, due_time }).filter(([, value]) => value)),
+    },
+  });
+  return Response.json(WAITING, { status: 202 });
 }
 
 const answer = (id: string) => Response.json(copy.data.task.has(id) || copy.gone.goneTasks.has(id) ? find(id) : {});
 
-/** What can be done without the network: everything on tasks and their comments. */
+/** What can be done without the network: adding a task, and everything on tasks and their comments. */
 const ROUTES: [string, RegExp, (asked: Asked) => Promise<Response>][] = [
+  ["POST", /^\/quick-add(?:\/many)?$/, quickAdd],
   ["PATCH", /^\/tasks\/([^/]+)$/, async ({ id, body, typed }) => (await patch(id, body as Fields, typed)) ?? answer(id)],
   ["DELETE", /^\/tasks\/([^/]+)$/, async ({ id }) => (await keep({ kind: "delete", task_id: id }), new Response(null, { status: 204 }))],
   ["POST", /^\/tasks\/([^/]+)\/complete$/, async ({ id, params }) => (await complete(id, params.get("reset_subtasks") === "true"), answer(id))],
   ["POST", /^\/tasks\/([^/]+)\/reopen$/, async ({ id }) => (await keep({ kind: "reopen", task_id: id }), answer(id))],
   ["POST", /^\/tasks\/([^/]+)\/restore$/, async ({ id }) => (await keep({ kind: "restore", task_id: id }), answer(id))],
   ["POST", /^\/tasks\/([^/]+)\/move$/, async ({ id, body }) => (await move(id, body), answer(id))],
-  ["POST", /^\/tasks\/([^/]+)\/comments$/, ({ id, body }) => addComment(id, body)],
+  ["POST", /^\/tasks\/([^/]+)\/comments$/, addComment],
   ["POST", /^\/tasks\/batch$/, ({ body }) => batch(body.operations as Operation[])],
   ["POST", /^\/views\/today\/reschedule-overdue$/, rescheduleOverdue],
   ["PATCH", /^\/comments\/([^/]+)$/, ({ id, body }) => comment(id, { kind: "edit_comment", content: body.content as string }, body)],
@@ -200,7 +229,7 @@ export function doLocally(request: Request, text: string): Promise<Response> {
   const url = new URL(request.url);
   const route = routeOf(request.method, url);
   if (!route) return Promise.reject(new OfflineError());
-  const asked = { id: route.id, body: text ? (JSON.parse(text) as Body) : {}, params: url.searchParams, typed: request.headers.get(TYPED) };
+  const asked = { id: route.id, body: text ? (JSON.parse(text) as Body) : {}, params: url.searchParams, typed: request.headers.get(TYPED), changeId: request.headers.get(CHANGE_ID) ?? crypto.randomUUID() };
   const done = previous.then(() => route.run(asked));
   previous = done.catch(() => undefined);
   return done;

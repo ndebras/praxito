@@ -4822,7 +4822,9 @@ export interface operations {
     create_api_v1_quick_add_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Praxito-Id"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4855,7 +4857,9 @@ export interface operations {
     create_many_api_v1_quick_add_many_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Praxito-Id"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -6195,7 +6199,9 @@ export interface operations {
     add_task_comment_api_v1_tasks__task_id__comments_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Praxito-Id"?: string | null;
+            };
             path: {
                 task_id: string;
             };
