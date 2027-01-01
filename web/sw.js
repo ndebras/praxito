@@ -1,7 +1,50 @@
-// Service worker: makes Praxito installable and shows Web Push notifications
-// (reminders). It caches nothing, so every page and API call still goes to the network.
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+// Service worker: makes Praxito installable, opens it without the network and shows Web Push
+// notifications (reminders). The build fills in the two values below (vite.config.ts).
+const FILES = self.__FILES__;
+const CACHE = `praxito-${self.__BUILD__}`;
+/** Addresses of the server, never answered here: what the API says is never cached. */
+const SERVER = /^\/(api|auth|mcp|ical|cli|oauth|authorize|token|register|revoke|health|\.well-known)(\/|$)/;
+/** Longer than that without an answer, the page comes from the cache. */
+const PATIENCE_MS = 4000;
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll(["/", ...FILES].map((file) => new Request(file, { cache: file.startsWith("/assets/") ? "default" : "reload" }))))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+// The files of the version before stay: a window open since then may still ask for some of them.
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((names) => names.filter((name) => name.startsWith("praxito-") && name !== CACHE).slice(0, -1))
+      .then((old) => Promise.all(old.map((name) => caches.delete(name))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+/** The page from the server, so that a new version shows at once; from the cache when it does not answer. */
+async function page(request) {
+  const kept = await (await caches.open(CACHE)).match("/");
+  if (!kept) return fetch(request);
+  const late = new Promise((resolve) => setTimeout(resolve, PATIENCE_MS));
+  const answer = await Promise.race([fetch(request).catch(() => undefined), late]);
+  return answer && answer.status < 500 ? answer : kept;
+}
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  const { origin, pathname } = new URL(request.url);
+  if (request.method !== "GET" || origin !== self.location.origin || SERVER.test(pathname)) return;
+  if (request.mode === "navigate") event.respondWith(page(request));
+  else if (pathname.startsWith("/assets/") || FILES.includes(pathname)) {
+    event.respondWith(caches.match(pathname).then((kept) => kept || fetch(request)));
+  }
+});
 
 // Buttons of a reminder; the action is the number of minutes.
 const POSTPONE = [

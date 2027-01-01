@@ -6,6 +6,15 @@ export function isoToday(timeZone: string, now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone }).format(now);
 }
 
+/** Day (YYYY-MM-DD) and time (HH:MM) of an instant in a time zone. */
+export function localMoment(iso: string, timeZone: string): { day: string; time: string } {
+  const date = new Date(iso);
+  // A year under 1000 comes without its zeros ("202-12-24"), which no date function reads.
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone }).format(date).padStart(10, "0");
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+  return { day, time };
+}
+
 export function addDays(iso: string, days: number): string {
   const date = new Date(`${iso}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);

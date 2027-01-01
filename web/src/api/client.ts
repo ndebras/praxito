@@ -1,4 +1,5 @@
 import createClient, { type Middleware } from "openapi-fetch";
+import { send } from "../offline/transport";
 import type { components, paths } from "./schema";
 
 export type Me = components["schemas"]["MeOut"];
@@ -47,8 +48,8 @@ const csrf: Middleware = {
 export const api = createClient<paths>({
   baseUrl: globalThis.location?.origin ?? "",
   credentials: "same-origin",
-  // Resolved at call time so that tests can stub the global fetch.
-  fetch: (request) => globalThis.fetch(request),
+  // Without the network, the device answers (docs/web.md).
+  fetch: send,
 });
 api.use(csrf);
 

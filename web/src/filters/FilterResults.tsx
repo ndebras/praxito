@@ -1,5 +1,8 @@
 import { Alert, Box, Button, CircularProgress, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
+import { copy } from "../offline/copy";
+import { useOffline } from "../offline/network";
+import { useAsOf } from "../offline/OfflineNotice";
 import { useProjects } from "../app/projects";
 import { useMe } from "../app/session";
 import { isoToday } from "../tasks/format";
@@ -26,9 +29,28 @@ export function FilterViewBar({ options: [options, onChange] }: { options: Optio
 
 /** The tasks a query finds: lists, a board, a table or a calendar. */
 export function FilterResults(props: { query: string; label: string; options?: Options }) {
-  if (props.options?.[0].layout !== "calendar") return <FoundTasks {...props} />;
+  if (props.options?.[0].layout !== "calendar") {
+    return (
+      <>
+        <KeptResult query={props.query} />
+        <FoundTasks {...props} />
+      </>
+    );
+  }
   const [options, onChange] = props.options;
   return <LazyCalendar key={props.query} label={`${props.label} calendar`} source={{ query: props.query }} options={options} onChange={onChange} />;
+}
+
+/** Offline, a filter shows what it found last: says when. */
+function KeptResult({ query }: { query: string }) {
+  const at = copy.results.get(query)?.at;
+  const asOf = useAsOf(at);
+  if (!useOffline() || at === undefined) return null;
+  return (
+    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+      Last known result, from {asOf}. New matches show once you are online.
+    </Typography>
+  );
 }
 
 /** One titled list per comma-separated part of the query, or one board or table. */

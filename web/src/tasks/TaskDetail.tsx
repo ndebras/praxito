@@ -29,6 +29,7 @@ import { isoToday, priorityColor, plainTitle } from "./format";
 import type { Span } from "./Highlighted";
 import { repeatChoices, repeatPhrases } from "./repeat";
 import { Comments } from "../comments/Comments";
+import { NeedsNetwork } from "../offline/OfflineNotice";
 import { Reminders } from "../reminders/Reminders";
 import { ticked } from "../markdown/doc";
 import { MarkdownEditor } from "../markdown/MarkdownEditor";
@@ -453,7 +454,9 @@ function DetailForm({ task, onClose }: { task: Task; onClose: () => void }) {
           onChange={(_, names) => save({ labels: names.map((n) => n.trim().replace(/^@/, "")).filter(Boolean) })}
         renderInput={(params) => <TextField {...params} label="Labels" placeholder="Add a label" />}
       />
-      <Reminders task={task} />
+      <NeedsNetwork what="Reminders need">
+        <Reminders task={task} />
+      </NeedsNetwork>
       <Comments on={{ taskId: task.id }} />
     </Stack>
   );

@@ -4,7 +4,8 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, Providers } from "../App";
 import { fakeApi, me, project, task } from "../test/fakeApi";
-import { describe as describeEvent, localMoment } from "./ActivityPage";
+import { localMoment } from "../tasks/format";
+import { describe as describeEvent } from "./ActivityPage";
 import { daysBetween } from "./Completed";
 
 function renderAt(path: string) {

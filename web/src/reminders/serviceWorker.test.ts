@@ -1,4 +1,4 @@
-import source from "../../public/sw.js?raw";
+import source from "../../sw.js?raw";
 import { describe, expect, it, vi } from "vitest";
 
 type Handler = (event: Record<string, unknown>) => void;

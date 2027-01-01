@@ -10,6 +10,7 @@ export function useMe() {
       try {
         const me = await unwrap(api.GET("/api/v1/me"));
         setCsrfToken(me.csrf_token);
+        await copy.setMe(me);
         return me;
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) return null;

@@ -3,10 +3,10 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { api, unwrap, type Task } from "../api/client";
 import { projectTree, useProjects } from "../app/projects";
-import { dayLabel } from "../tasks/format";
+import { dayLabel, localMoment } from "../tasks/format";
 import { PickerField } from "../tasks/PickerField";
 import { TaskList } from "../tasks/TaskList";
-import { localMoment, Pending } from "./ActivityPage";
+import { Pending } from "./ActivityPage";
 
 const PERIODS = [
   { days: 7, label: "Last 7 days" },

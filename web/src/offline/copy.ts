@@ -1,5 +1,6 @@
 import type { components } from "../api/schema";
-import { KINDS, clearDevice, readCopy, writeCopy, type Changes, type Kind, type Meta } from "./db";
+import type { Me } from "../api/client";
+import { KINDS, clearDevice, readCopy, writeCopy, writeMe, writeResult, type Changes, type FilterResult, type Kind, type Meta } from "./db";
 
 type Schemas = components["schemas"];
 export type Sync = Schemas["SyncOut"];
@@ -25,14 +26,44 @@ class DeviceCopy {
   meta: Meta | null = null;
   /** Changes each time the copy is erased: an answer asked for before then is not kept. */
   erased = 0;
+  me: Me | null = null;
+  /** What the saved filters found last, by query. */
+  results = new Map<string, FilterResult>();
+  private loading: Promise<void> | null = null;
 
-  /** Reads what the last launch left, if it belongs to this user. */
-  async load(userId: string): Promise<void> {
+  /** Reads, once, what the last launch left. */
+  load(): Promise<void> {
+    this.loading ??= this.read().catch(() => undefined);
+    return this.loading;
+  }
+
+  private async read(): Promise<void> {
+    const { erased } = this;
     const stored = await readCopy();
-    if (!stored) return;
-    if (stored.meta.userId !== userId) return this.clear();
+    if (!stored || erased !== this.erased || this.meta) return;
     this.meta = stored.meta;
+    this.me = stored.me ?? null;
+    this.results = new Map(stored.results.map((found) => [found.query, found]));
     for (const kind of KINDS) this.data[kind] = new Map(stored.objects[kind].map((o) => [o.id, o])) as never;
+  }
+
+  /** Keeps who is signed in; the copy of someone else is erased. */
+  async setMe(me: Me): Promise<void> {
+    await this.load();
+    if (this.meta && this.meta.userId !== me.id) await this.clear();
+    this.me = me;
+    await writeMe(me).catch(() => undefined);
+  }
+
+  /** Keeps what a saved filter found, to show it without the network. */
+  async keepResult(query: string, groups: FilterResult["groups"], now = Date.now()): Promise<void> {
+    const queries = new Set([...this.data.filter.values()].map((f) => f.query));
+    if (!queries.has(query)) return;
+    const gone = [...this.results.keys()].filter((known) => !queries.has(known));
+    for (const known of gone) this.results.delete(known);
+    const found = { query, at: now, groups };
+    this.results.set(query, found);
+    await writeResult(found, gone).catch(() => undefined);
   }
 
   /** Applies an answer of GET /api/v1/sync (docs/api.md) and returns the kinds that changed. */
@@ -84,6 +115,8 @@ class DeviceCopy {
     this.erased++;
     this.data = empty();
     this.meta = null;
+    this.me = null;
+    this.results.clear();
     await clearDevice();
   }
 }

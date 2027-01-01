@@ -1,7 +1,6 @@
-import { localMoment } from "../activity/ActivityPage";
 import type { Task } from "../api/client";
 import type { components } from "../api/schema";
-import { addDays, dayLabel, durationLabel } from "../tasks/format";
+import { addDays, dayLabel, durationLabel, localMoment } from "../tasks/format";
 
 export type Reminder = components["schemas"]["ReminderOut"];
 export type ReminderBody = { minutes_before?: number; remind_at?: string };

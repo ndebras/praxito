@@ -40,7 +40,28 @@ tasks and attachments are not in it.
   Claude, on another device) then shows without reloading. Once a day everything is read again.
 - A field being typed in keeps its text when its task changes elsewhere.
 - Signing out erases the copy, and so does another user signing in.
+- The signed-in user is kept too (name, time zone), and the last result of each saved filter,
+  renewed every 10 minutes at most: the device cannot run the filter language.
 - Without IndexedDB (some private windows), the copy lives in memory only.
+
+## Without the network
+
+The service worker (`web/sw.js`, completed by `vite.config.ts` with the list of the built files)
+keeps the files of the app: the page comes from the server first, and from the cache when it does not
+answer within 4 seconds. It never keeps an answer of the API.
+
+Every request of the app goes through `src/offline/transport.ts`. When the server does not answer
+(no network, a Wi-Fi without Internet, a 502 to 504 of the proxy during a restart, or 8 seconds of
+silence), the app is **offline**: reads are answered by the device (`local.ts`, `views.ts`), a banner
+says from when the tasks are, and the server is tried every 5 seconds until it answers.
+
+- Answered by the device: Inbox, Today, Upcoming, projects, labels, search (open tasks; not ranked as
+  on the server), task panel and comments. Today follows the day of the device after midnight.
+- A saved filter shows its last known result with its time, without the tasks completed since.
+- Calendar, Activity, Productivity, Trash, reminders and most settings say that they need the network.
+- The views exist twice, in Python and in TypeScript. `api/tests/test_offline_views.py` writes what the
+  server answers in `views.fixture.json`, and `local.test.ts` checks that the device says the same.
+  After a change to a view, run that test with `PRAXIS_UPDATE_FIXTURES=1`, then fix `views.ts`.
 
 ## Task views
 
@@ -541,7 +562,7 @@ saved. Code: `src/reminders/` (`moments.ts` computes the moments as the server d
 
 `web/public/` holds `manifest.json` (standalone, opens on Today), the icons (`icon.svg`,
 192 and 512 px PNG, a maskable 512 px, `apple-touch-icon.png`) and `sw.js`, a service
-worker that caches nothing: it makes the app installable, shows Web Push notifications
+worker that keeps the files of the app (see *Without the network*): it makes the app installable, shows Web Push notifications
 and opens the task when one is tapped.
 It is registered in production builds only. `index.html` paints a startup screen
 before the app's code runs, so the phone's splash screen goes away at once. It shows
@@ -552,7 +573,8 @@ error and a Reload button. The API serves the hashed files
 under `/assets/` with a one-year immutable cache, so later launches load no code from
 the network (the build splits the code into a few files: React, MUI, MUI icons, other
 libraries and the app, plus the calendar and the text editor, loaded when first needed); `index.html`, `sw.js` and the manifest are revalidated each time. On Android, Chrome offers *Install app*; on
-iPhone, Safari's *Share > Add to Home Screen*. Praxito still needs the network.
+iPhone, Safari's *Share > Add to Home Screen*. It opens
+without the network, once it was opened with it.
 
 ## Sign-in
 
