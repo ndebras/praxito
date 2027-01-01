@@ -1251,7 +1251,8 @@ export interface paths {
         /**
          * Sync Changes
          * @description Incremental sync: without `since`, every object; with it, only the objects
-         *     changed since then, and the ids of those deleted.
+         *     changed since then, and the ids of those deleted. Everything in a deleted project
+         *     goes with it, and a deleted label leaves its tasks, without being listed.
          */
         get: operations["sync_changes_api_v1_sync_get"];
         put?: never;
@@ -5723,6 +5724,8 @@ export interface operations {
             query?: {
                 /** @description The cursor of the previous sync */
                 since?: string | null;
+                /** @description False: no template nor completed task; a task that gets completed is listed in `deleted` */
+                completed?: boolean;
             };
             header?: never;
             path?: never;

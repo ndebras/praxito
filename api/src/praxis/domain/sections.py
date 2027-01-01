@@ -134,6 +134,8 @@ def delete_section(session: Session, actor: Actor, section_id: str) -> int:
             activity.record(actor, task, "deleted", before={"section_id": section.id})
             count += 1
     activity.record(actor, section, "deleted", before=activity.snapshot(section))
+    # Before the section goes: the database would delete the tasks still in it.
+    session.flush()
     session.delete(section)
     session.flush()
     return count
