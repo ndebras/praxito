@@ -11,10 +11,11 @@ const complete = (value: string, type: string) => type !== "date" || value >= "1
 export function PickerField({ value, type, onSave, ...props }: { value: string; type: "date" | "time"; onSave: (value: string) => void } & Omit<ComponentProps<typeof TextField>, "value" | "type" | "onChange">) {
   const [draft, setDraft] = useState(value);
   const [seen, setSeen] = useState(value);
+  const [focused, setFocused] = useState(false);
   if (seen !== value) {
-    // The task changed on the server: show the new value.
+    // The task changed on the server: show the new value, unless another one is being typed.
     setSeen(value);
-    setDraft(value);
+    if (!focused || draft === seen) setDraft(value);
   }
   const typing = useRef(false);
   // Sent, the server's answer not here yet: leaving the field does not send it again.
@@ -57,7 +58,11 @@ export function PickerField({ value, type, onSave, ...props }: { value: string; 
         sent.current = e.target.value;
         onSave(e.target.value);
       }}
-      onBlur={leave}
+      onFocus={() => setFocused(true)}
+      onBlur={() => {
+        setFocused(false);
+        leave();
+      }}
       slotProps={{ inputLabel: { shrink: true } }}
     />
   );

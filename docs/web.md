@@ -27,6 +27,21 @@ does not accept TypeScript 6 yet.
 `src/api/client.ts` sends the session's CSRF token (from `GET /api/v1/me`) on unsafe
 requests, and `unwrap()` turns an error answer into an `ApiError` carrying the API's message.
 
+## Copy on the device
+
+`src/offline/` keeps a copy of what the app needs without the network, in IndexedDB (database
+`praxito`): the open tasks with their comments, the projects, sections, labels and filters. Completed
+tasks and attachments are not in it.
+
+- `copy.ts` applies the answers of `GET /api/v1/sync` (see [api.md](api.md)); `db.ts` stores them.
+  Each tab has its own copy in memory; a tab that is behind does not overwrite the stored one.
+- `useLiveUpdates.ts` asks for the changes at launch, when the app comes back to the front, one
+  second after an action and every 30 seconds while it is visible. What changed elsewhere (by
+  Claude, on another device) then shows without reloading. Once a day everything is read again.
+- A field being typed in keeps its text when its task changes elsewhere.
+- Signing out erases the copy, and so does another user signing in.
+- Without IndexedDB (some private windows), the copy lives in memory only.
+
 ## Task views
 
 - **Inbox** and **project** pages list open tasks with sub-tasks indented under their parent.

@@ -261,6 +261,8 @@ export default function Editor(props: EditorProps) {
     // Changed elsewhere (or emptied by its form): show the new value.
     if (value === shown.current) return;
     shown.current = value;
+    // Being written here: the text typed is not taken away, it is saved when it is left.
+    if (dirty.current && editor.isFocused && !latest.current.onChange) return;
     dirty.current = false;
     editor.commands.setContent(toDoc(value), { emitUpdate: false });
   }, [editor, value]);

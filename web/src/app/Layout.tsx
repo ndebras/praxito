@@ -47,6 +47,7 @@ import { SelectionProvider, useSelection } from "../selection/selection";
 import { TemplatesDialog } from "../templates/TemplatesDialog";
 import { DraggedTask, SIDEBAR, SIDEBAR_SCROLL } from "../tasks/sidebarDrop";
 import { TaskDetail } from "../tasks/TaskDetail";
+import { useLiveUpdates } from "../offline/useLiveUpdates";
 import { NavItem } from "./NavItem";
 import { projectTree, useProjects } from "./projects";
 import { SidebarProjects } from "./SidebarProjects";
@@ -264,6 +265,7 @@ function BulkBarSpace() {
 }
 
 export function Layout({ me }: { me: Me }) {
+  useLiveUpdates(me.id);
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up("md"));
   const [open, setOpen] = useState(false);
