@@ -89,6 +89,13 @@ tasks, with your consent: plan your day, sort your Inbox, turn an email into tas
 - A filter language (`today & p1`, `#Work & @calls`, `overdue | no date`), saved
   filters and full-text search.
 
+**Work without the network**
+- Open Praxito in a plane or a cellar: your open tasks are there. Change them, comment, tick them
+  off; all of it is sent once the network is back.
+- What you add waits as you typed it, and "tomorrow" stays the day after you wrote it.
+- A task changed in two places keeps both changes, and a message says what could not be kept.
+- Lists update without reloading when Claude or another device changes something.
+
 **Get reminded**
 - Reminders by Web Push on desktop, Android and iPhone (installable PWA), or by email.
 - An automatic reminder before every task with a time, 30 minutes by default, and more where
@@ -198,7 +205,7 @@ procedure is in [docs/ci-cd.md](docs/ci-cd.md); in short, from your own fork:
 
 ## Versions
 
-The current version is 1.6.4. Praxito is a personal project, in daily use, built for one user
+The current version is 1.7.0. Praxito is a personal project, in daily use, built for one user
 per installation.
 
 | Version | Content |
@@ -214,6 +221,7 @@ per installation.
 | 1.6.2 | Order of the projects by drag and drop, sub-projects folded in the sidebar |
 | 1.6.3 | Claude skills, certificate of the mail server checked before reminder emails |
 | 1.6.4 | Tasks dragged to a project of the sidebar, alone or as a selection, long press to select on a phone, connected apps told apart |
+| 1.7.0 | Offline: open, read and change tasks without the network, quick add kept in Waiting, conflicts settled field by field; lists that update without reloading |
 
 ## Contributing
 
@@ -233,8 +241,8 @@ database change comes with an Alembic migration; a REST API change regenerates
 
 These are intentions, not promises: the order and the content may change with use.
 
-- **Offline** (1.7): read and add tasks without a network, and find everything in sync when
-  it comes back.
+- **Everyday comfort** (1.8): keyboard shortcuts on tasks, themes and accent colour,
+  accessibility.
 
 An idea, or a need that is missing here? Open an issue.
 

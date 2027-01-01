@@ -252,3 +252,64 @@ test("keeps what is not sent when the session ends, and warns before signing out
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Sign in with GitHub" })).toBeVisible();
 });
+
+test("drags, changes a selection, deletes and edits comments without the network", async ({ page, context, isMobile }) => {
+  test.skip(isMobile, "drag with a mouse");
+  const { project, label, bank, post } = await prepare(page);
+  const garage = (await (await page.request.get(`/api/v1/projects/${project.id}/tasks`)).json())[1];
+  const wrong = await post("tasks", { content: "Wrong", project_id: project.id });
+  const last = await post("tasks", { content: "Last", project_id: project.id });
+  const section = await post("sections", { name: "Later", project_id: project.id });
+  const synced = page.waitForResponse((r) => r.url().includes("/api/v1/sync") && r.ok());
+  await page.goto(`/projects/${project.id}?task=${bank.id}`);
+  const main = page.getByRole("main");
+  const panel = page.getByRole("dialog", { name: "Task details" });
+  await expect(panel.getByText("Ask for Anna")).toBeVisible();
+  await synced;
+  await context.setOffline(true);
+
+  await panel.getByRole("button", { name: "Edit comment" }).click();
+  await panel.getByRole("textbox", { name: "Edit comment" }).fill("Ask for Bob");
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(panel.getByText("Ask for Bob")).toBeVisible();
+  await panel.getByRole("combobox", { name: "Section" }).click();
+  await page.getByRole("option", { name: "Later" }).click();
+  await expect(panel.getByRole("combobox", { name: "Section" })).toHaveText("Later");
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(panel).toBeHidden(); // it covers the page until then
+
+  const box = async (name: string) => (await main.getByLabel(name).boundingBox())!;
+  const [from, to] = [await box("Move Last"), await box("Move Tidy the garage")];
+  const x = from.x + from.width / 2;
+  await page.mouse.move(x, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, (from.y + to.y) / 2, { steps: 5 });
+  await page.mouse.move(x, to.y + to.height / 2, { steps: 10 });
+  await page.mouse.up();
+  const titles = main.getByRole("list", { name: `${project.name} tasks` }).getByRole("listitem");
+  await expect(titles.first()).toContainText("Last");
+
+  await page.getByRole("button", { name: "Select" }).click();
+  await page.getByRole("checkbox", { name: "Select Last" }).click();
+  await page.getByRole("button", { name: "Open Tidy the garage" }).click();
+  const bar = page.getByRole("toolbar", { name: "Bulk actions" });
+  await bar.getByRole("button", { name: "Priority" }).click();
+  await page.getByRole("menuitem", { name: "P1" }).click();
+  await expect(page.getByText("2 tasks updated")).toBeVisible();
+  await main.getByRole("button", { name: "Open Wrong" }).click();
+  await panel.getByRole("button", { name: "Delete task" }).click();
+  await expect(main.getByText("Wrong")).toBeHidden();
+
+  await context.setOffline(false);
+  await expect(page.getByText("Offline. Tasks as of")).toBeHidden({ timeout: 15_000 });
+  await expect(page.getByRole("region", { name: "Changes made offline" })).toBeHidden();
+  const tasks = (await (await page.request.get(`/api/v1/projects/${project.id}/tasks`)).json()) as { id: string; priority: number; section_id: string | null }[];
+  expect(tasks.filter((t) => !t.section_id).map((t) => [t.id, t.priority])).toEqual([
+    [last.id, 1],
+    [garage.id, 1],
+  ]);
+  expect(tasks.find((t) => t.id === bank.id)?.section_id).toBe(section.id);
+  expect(tasks.some((t) => t.id === wrong.id)).toBe(false);
+  expect(await (await page.request.get(`/api/v1/tasks/${bank.id}/comments`)).json()).toMatchObject([{ content: "Ask for Bob" }]);
+  await expect(main.getByText(`Call the bank ${label}`)).toBeVisible();
+});

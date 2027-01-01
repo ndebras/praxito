@@ -98,6 +98,13 @@ it("moves by the task before, and takes the sub-tasks along", async () => {
   expect(queued().at(-1)).toMatchObject({ kind: "move", after_id: "C", changes: { parent_id: "B" } });
 });
 
+it("moves tasks that share the same order, as new ones do", async () => {
+  await copy.apply(sync({ tasks: ["X", "Y", "Z"].map((id, i) => task({ id, child_order: 0, created_at: `2027-01-01T10:00:0${i}Z` })) }), user.id);
+  await move("Z", { parent_id: null, index: 0 });
+  expect(order()).toEqual(["Z", "X", "Y"]);
+  expect(queued()).toMatchObject([{ kind: "move", after_id: null }]);
+});
+
 it("does a selection one task at a time, and undoes it", async () => {
   const { undo } = await batch([
     { task_id: "C", action: "delete" },
