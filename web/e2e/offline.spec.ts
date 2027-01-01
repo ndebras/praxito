@@ -95,3 +95,78 @@ test("notices that the network is gone, then back", async ({ page, context }) =>
   await expect(banner).toBeHidden({ timeout: 15_000 });
   await expect(main.getByText("Added meanwhile")).toBeVisible();
 });
+
+test("changes tasks without the network, and sends them once it is back", async ({ page, context }) => {
+  const { project, bank, label, post } = await prepare(page);
+  const plants = await post("tasks", { content: "Water the plants", project_id: project.id, due_date: "2020-01-01", recurrence_rule: "FREQ=DAILY", recurrence_text: "every day" });
+  const main = page.getByRole("main");
+  const panel = page.getByRole("dialog", { name: "Task details" });
+  await page.reload();
+  await expect(main.getByText("Water the plants")).toBeVisible();
+  // Another tab of the same browser: it shows and sends the same changes.
+  const other = await context.newPage();
+  await other.goto(`/projects/${project.id}`);
+  await expect(other.getByText("Tidy the garage")).toBeVisible();
+  await context.setOffline(true);
+
+  await main.getByRole("checkbox", { name: "Complete Tidy the garage" }).click();
+  await expect(main.getByText("Tidy the garage")).toBeHidden();
+  await expect(page.getByText("1 change to send.")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(main.getByText("Tidy the garage")).toBeVisible();
+  await expect(page.getByText("to send.")).toBeHidden();
+
+  await main.getByRole("checkbox", { name: "Complete Water the plants" }).click();
+  await expect(page.getByText("Its next date comes once online")).toBeVisible();
+  await main.getByText(`Call the bank ${label}`).click();
+  await panel.getByRole("textbox", { name: "Title" }).fill(`Call Anna ${label} tomorrow p1`);
+  await panel.getByRole("textbox", { name: "Add a comment" }).fill("She is back on Monday");
+  await panel.getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(panel.getByText("She is back on Monday")).toBeVisible();
+  await expect(panel.getByText("Not sent yet")).toBeVisible();
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(main.getByText(`Call Anna ${label} tomorrow p1`)).toBeVisible();
+  await expect(other.getByText(`Call Anna ${label} tomorrow p1`)).toBeVisible();
+
+  // Opened again before the network is back: nothing is lost.
+  await page.reload();
+  await expect(page.getByText("3 changes to send.")).toBeVisible();
+  await expect(main.getByText(`Call Anna ${label} tomorrow p1`)).toBeVisible();
+
+  await context.setOffline(false);
+  await expect(page.getByText("Offline. Tasks as of")).toBeHidden({ timeout: 15_000 });
+  await expect(main.getByText(`Call Anna ${label} tomorrow p1`)).toBeHidden();
+  await expect(main.getByText(`Call Anna ${label}`)).toBeVisible();
+  await expect(main.getByText("Tomorrow").first()).toBeVisible();
+  await expect(main.getByText("Water the plants")).toBeVisible();
+  await expect(other.getByText(`Call Anna ${label} tomorrow p1`)).toBeHidden({ timeout: 15_000 });
+  const get = async (path: string) => (await page.request.get(`/api/v1/${path}`)).json();
+  expect(await get(`tasks/${bank.id}`)).toMatchObject({ content: `Call Anna ${label}`, priority: 1, comment_count: 2 });
+  expect((await get(`tasks/${plants.id}`)).due_date > "2020-01-01").toBe(true);
+  await expect(page.getByRole("region", { name: "Changes made offline" })).toBeHidden();
+});
+
+test("brings back a task changed offline and deleted elsewhere, and says so", async ({ page, context }) => {
+  const { bank, label } = await prepare(page);
+  const main = page.getByRole("main");
+  const panel = page.getByRole("dialog", { name: "Task details" });
+  await context.setOffline(true);
+  await main.getByText(`Call the bank ${label}`).click();
+  await panel.getByRole("combobox", { name: "Priority" }).click();
+  await page.getByRole("option", { name: "P2" }).click();
+  await expect(panel.getByText("Not sent yet")).toBeVisible();
+  await panel.getByRole("button", { name: "Close" }).click();
+
+  const { csrf_token } = await (await page.request.get("/api/v1/me")).json();
+  expect((await page.request.delete(`/api/v1/tasks/${bank.id}`, { headers: { "X-CSRF-Token": csrf_token } })).ok()).toBeTruthy();
+  await context.setOffline(false);
+  const news = page.getByRole("region", { name: "Changes made offline" });
+  await expect(news.getByText("was deleted elsewhere. As you changed it offline, it is back.")).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("button", { name: `Open Call the bank ${label}` })).toBeVisible();
+  await page.reload();
+  await news.getByRole("button", { name: "Close this message" }).click();
+  await expect(news).toBeHidden();
+  await page.reload();
+  await expect(main.getByText(`Call the bank ${label}`)).toBeVisible();
+  await expect(news).toBeHidden();
+});

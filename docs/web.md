@@ -58,6 +58,7 @@ says from when the tasks are, and the server is tried every 5 seconds until it a
 - Answered by the device: Inbox, Today, Upcoming, projects, labels, search (open tasks; not ranked as
   on the server), task panel and comments. Today follows the day of the device after midnight.
 - A saved filter shows its last known result with its time, without the tasks completed since.
+- Changes to tasks are done on the device and sent later: see [offline.md](offline.md#on-the-device).
 - Calendar, Activity, Productivity, Trash, reminders and most settings say that they need the network.
 - The views exist twice, in Python and in TypeScript. `api/tests/test_offline_views.py` writes what the
   server answers in `views.fixture.json`, and `local.test.ts` checks that the device says the same.

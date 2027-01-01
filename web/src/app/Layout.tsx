@@ -48,6 +48,7 @@ import { TemplatesDialog } from "../templates/TemplatesDialog";
 import { DraggedTask, SIDEBAR, SIDEBAR_SCROLL } from "../tasks/sidebarDrop";
 import { TaskDetail } from "../tasks/TaskDetail";
 import { OfflineBanner } from "../offline/OfflineNotice";
+import { OfflineNews } from "../offline/OfflineNews";
 import { useLiveUpdates } from "../offline/useLiveUpdates";
 import { NavItem } from "./NavItem";
 import { projectTree, useProjects } from "./projects";
@@ -321,6 +322,7 @@ export function Layout({ me }: { me: Me }) {
       <Box component="main" sx={{ flexGrow: 1, minWidth: 0, p: { xs: 2, sm: 3 } }}>
         <Toolbar />
         <OfflineBanner />
+        <OfflineNews />
         <SelectionProvider>
           <Outlet />
           <BulkBarSpace />

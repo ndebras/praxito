@@ -1,5 +1,6 @@
 import type { Me } from "../api/client";
 import type { components } from "../api/schema";
+import type { News, Queued } from "./queue";
 
 type FilterGroup = components["schemas"]["FilterGroup"];
 
@@ -8,11 +9,14 @@ export const KINDS = ["project", "section", "label", "filter", "task", "comment"
 export type Kind = (typeof KINDS)[number];
 
 const NAME = "praxito";
-const VERSION = 2;
+const VERSION = 3;
 const META = "meta";
 /** The last results of the saved filters, which only the server can run. */
 const RESULTS = "result";
-const STORES = [...KINDS, META, RESULTS];
+/** The changes the server does not have yet, in order, and what it said of those it got. */
+const QUEUE = "queue";
+const NEWS = "news";
+const STORES = [...KINDS, META, RESULTS, QUEUE, NEWS];
 
 let opening: Promise<IDBDatabase | null> | null = null;
 
@@ -41,6 +45,8 @@ function open(): Promise<IDBDatabase | null> {
       const missing = (name: string) => !db.objectStoreNames.contains(name);
       for (const kind of KINDS) if (missing(kind)) db.createObjectStore(kind, { keyPath: "id" });
       for (const name of [META, RESULTS]) if (missing(name)) db.createObjectStore(name);
+      if (missing(QUEUE)) db.createObjectStore(QUEUE, { keyPath: "seq", autoIncrement: true });
+      if (missing(NEWS)) db.createObjectStore(NEWS, { keyPath: "id" });
     };
     request.onsuccess = () => {
       const db = request.result;
@@ -121,6 +127,60 @@ export async function writeResult(found: FilterResult, gone: string[]): Promise<
   for (const query of gone) tx.objectStore(RESULTS).delete(query);
   tx.objectStore(RESULTS).put(found, found.query);
   await finished;
+}
+
+/** The changes to send and the news to show, as every tab sees them; null without a database. */
+export async function readQueue(): Promise<{ items: Queued[]; news: News[] } | null> {
+  const db = await open();
+  if (!db) return null;
+  const tx = db.transaction([QUEUE, NEWS]);
+  const items = result<Queued[]>(tx.objectStore(QUEUE).getAll());
+  const news = result<News[]>(tx.objectStore(NEWS).getAll());
+  return { items: await items, news: await news };
+}
+
+/** Keeps a change to send and returns its rank; null without a database. */
+export async function addToQueue(item: Omit<Queued, "seq">): Promise<number | null> {
+  const db = await open();
+  if (!db) return null;
+  const tx = db.transaction(QUEUE, "readwrite");
+  const finished = done(tx);
+  const seq = await result(tx.objectStore(QUEUE).add(item));
+  await finished;
+  return seq as number;
+}
+
+/** Removes changes that were sent or taken back, with the news they gave, all at once. */
+export async function removeFromQueue(seqs: number[], news: News[] = []): Promise<void> {
+  const db = await open();
+  if (!db) return;
+  const tx = db.transaction([QUEUE, NEWS], "readwrite");
+  const finished = done(tx);
+  for (const seq of seqs) tx.objectStore(QUEUE).delete(seq);
+  for (const item of news) tx.objectStore(NEWS).put(item);
+  await finished;
+}
+
+export async function removeNews(ids: string[]): Promise<void> {
+  const db = await open();
+  if (!db) return;
+  const tx = db.transaction(NEWS, "readwrite");
+  const finished = done(tx);
+  for (const id of ids) tx.objectStore(NEWS).delete(id);
+  await finished;
+}
+
+/** The name this device gives itself: the server tells its changes from those of others. */
+export async function deviceId(): Promise<string> {
+  const made = crypto.randomUUID();
+  const db = await open();
+  if (!db) return made;
+  const tx = db.transaction(META, "readwrite");
+  const finished = done(tx);
+  const known = await result<string | undefined>(tx.objectStore(META).get("device"));
+  if (!known) tx.objectStore(META).put(made, "device");
+  await finished;
+  return known ?? made;
 }
 
 /** Forgets everything: nothing of the tasks stays on the device. */

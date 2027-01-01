@@ -1,5 +1,6 @@
 import { api, unwrap, type QuickAddPreview, type Task } from "../api/client";
 import type { Span } from "./Highlighted";
+import { repeatPhrases } from "./repeat";
 
 export type TitleChange = Partial<Omit<Task, "labels">> & { labels?: string[] };
 /** `reminders`: to add, in minutes before the task's time; `untimed`: those that lack one. */
@@ -16,8 +17,11 @@ export function typedPart(before: string, after: string): Span {
   return [start, now.length - same];
 }
 
-const parse = (task: Task, text: string, ignored: Span[]) =>
-  unwrap(api.POST("/api/v1/quick-add/parse", { body: { text, parse_dates: true, ignored, project_id: task.project_id, due_time: task.due_time } }));
+/** Who reads the words, and the day they were written: now, unless they waited for the network. */
+export type Reader = { client?: typeof api; today?: string };
+
+const parse = (task: Task, text: string, ignored: Span[], { client = api, today }: Reader) =>
+  unwrap(client.POST("/api/v1/quick-add/parse", { body: { text, parse_dates: true, ignored, today, project_id: task.project_id, due_time: task.due_time } }));
 
 /** What the elements found in the title change in the task; the others keep their value. */
 function changeOf(task: Task, found: QuickAddPreview): TitleChange {
@@ -50,12 +54,12 @@ export const asTyped = (title: string): TitleReading => ({ tokens: [], change: {
  * tomorrow. Only what was just typed counts: a word that was already in the title stays
  * there, as do the `kept` pieces.
  */
-export async function readTitle(task: Task, title: string, kept: Span[] = []): Promise<TitleReading> {
+export async function readTitle(task: Task, title: string, kept: Span[] = [], reader: Reader = {}): Promise<TitleReading> {
   const [start, end] = typedPart(task.content, title);
   const ignored = [...kept];
   // An element left in the title can uncover another one: a few rounds are enough.
   for (let round = 0; round < 5; round++) {
-    const found = await parse(task, title, ignored);
+    const found = await parse(task, title, ignored, reader);
     const old = found.tokens.filter((t) => t.end <= start || t.start >= end);
     if (old.length > 0) {
       ignored.push(...old.map((t): Span => [t.start, t.end]));
@@ -66,4 +70,34 @@ export async function readTitle(task: Task, title: string, kept: Span[] = []): P
     return { tokens: found.tokens, change: changeOf(task, found), reminders: found.reminders, untimed: found.untimed_reminders };
   }
   return asTyped(title);
+}
+
+/** Reads how often a task repeats, as typed in its Repeat field; null when it is not understood. */
+export async function readRepeat(task: Pick<Task, "due_date">, text: string, { client = api, today }: Reader = {}): Promise<TitleChange | null> {
+  for (const phrase of repeatPhrases(text)) {
+    const parsed = await unwrap(client.POST("/api/v1/quick-add/parse", { body: { text: phrase, parse_dates: true, today } }));
+    // Words left over mean that it was read as something else.
+    if (!parsed.recurrence_rule || parsed.content.trim() || parsed.reminders.length > 0) continue;
+    return {
+      recurrence_text: parsed.recurrence_text,
+      recurrence_rule: parsed.recurrence_rule,
+      recurrence_from_completion: parsed.recurrence_from_completion,
+      recurrence_until: parsed.recurrence_until,
+      due_date: task.due_date ?? parsed.due_date,
+    };
+  }
+  return null;
+}
+
+/** Adds reminders, in minutes before the task's time, that it does not have yet; returns their ids. */
+export async function addReminders(taskId: string, minutes: number[], client = api): Promise<string[]> {
+  if (minutes.length === 0) return [];
+  const path = { task_id: taskId };
+  const existing = await unwrap(client.GET("/api/v1/tasks/{task_id}/reminders", { params: { path } }));
+  const added = [];
+  for (const minutes_before of minutes) {
+    if (existing.some((r) => r.minutes_before === minutes_before)) continue;
+    added.push((await unwrap(client.POST("/api/v1/tasks/{task_id}/reminders", { params: { path }, body: { minutes_before } }))).id);
+  }
+  return added;
 }
