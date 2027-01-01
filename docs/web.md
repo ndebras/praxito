@@ -39,7 +39,9 @@ tasks and attachments are not in it.
   second after an action and every 30 seconds while it is visible. What changed elsewhere (by
   Claude, on another device) then shows without reloading. Once a day everything is read again.
 - A field being typed in keeps its text when its task changes elsewhere.
-- Signing out erases the copy, and so does another user signing in.
+- Signing out erases the copy, once the server closed the session, and so does another user signing in.
+  If changes are not sent, it asks first: send them, lose them or cancel.
+- The browser is asked for persistent storage, so that it does not erase the copy when it lacks room.
 - The signed-in user is kept too (name, time zone), and the last result of each saved filter,
   renewed every 10 minutes at most: the device cannot run the filter language.
 - Without IndexedDB (some private windows), the copy lives in memory only.

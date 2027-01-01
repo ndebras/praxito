@@ -48,7 +48,8 @@ export async function send(request: Request): Promise<Response> {
   const text = local && !reading ? await request.clone().text() : "";
   if (local && request.method === "POST") request.headers.set(CHANGE_ID, crypto.randomUUID());
   const locally = () => (reading ? Response.json(answerLocally(url)) : doLocally(request, text));
-  if (isOffline() || (local && queue.items.length > 0)) return locally();
+  // But only the server knows whether the session is still open.
+  if (isOffline() || (local && queue.items.length > 0 && url.pathname !== "/api/v1/me")) return locally();
 
   const patient = !local && !url.pathname.endsWith("/quick-add/parse");
   let response: Response | null = null;

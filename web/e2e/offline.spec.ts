@@ -218,3 +218,37 @@ test("keeps what is added without the network in Waiting, then adds it", async (
   await page.goto(`/search?q=Recipe-${label}`);
   await expect(main.getByRole("button", { name: `Open Recipe-${label}` })).toHaveCount(1);
 });
+
+test("keeps what is not sent when the session ends, and warns before signing out", async ({ page, context }) => {
+  const { label } = await prepare(page);
+  const main = page.getByRole("main");
+  const complete = (title: string) => main.getByRole("checkbox", { name: `Complete ${title}` }).click();
+  await context.setOffline(true);
+  await complete("Tidy the garage");
+  await expect(page.getByText("1 change to send.")).toBeVisible();
+
+  await context.clearCookies({ name: /praxis|session/ });
+  await context.setOffline(false);
+  await expect(page.getByText("1 change made without the network is kept on this device")).toBeVisible({ timeout: 15_000 });
+  await signIn(page);
+  await page.reload();
+  await expect(main.getByText(`Call the bank ${label}`)).toBeVisible();
+  await expect(main.getByText("Tidy the garage")).toBeHidden();
+  await expect(page.getByText("to send.")).toBeHidden();
+
+  await context.setOffline(true);
+  await complete(`Call the bank ${label}`);
+  await expect(page.getByText("1 change to send.")).toBeVisible();
+  await page.goto("/settings");
+  const ask = page.getByRole("dialog", { name: "1 change is not sent" });
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(ask.getByText("You are offline.")).toBeVisible();
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  // A server that fails once does not lose anything: it is sent the next time.
+  let refusals = 0;
+  await page.route("**/api/v1/offline/changes", (route) => (refusals++ === 0 ? route.fulfill({ status: 500 }) : route.continue()));
+  await context.setOffline(false);
+  await expect(page.getByText("Offline. Tasks as of")).toBeHidden({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("link", { name: "Sign in with GitHub" })).toBeVisible();
+});
