@@ -38,9 +38,10 @@ async function keep(draft: Draft & { id?: string }, typed?: Queued["typed"]): Pr
   const state = copy.state();
   effect(state, change);
   const after = state.task.get(id);
-  const onTask = !change.comment_id;
-  if (onTask && !typed && sameTask(before, after)) return; // nothing changes
-  if (onTask && last && !last.typed && !last.change.comment_id && sameTask(last.before, after) && (await queue.takeBack(last))) {
+  // The order of a task says nothing alone: new tasks share the same number.
+  const comparable = ({ kind, comment_id }: Change) => kind !== "move" && !comment_id;
+  if (comparable(change) && !typed && sameTask(before, after)) return; // nothing changes
+  if (comparable(change) && last && !last.typed && comparable(last.change) && sameTask(last.before, after) && (await queue.takeBack(last))) {
     return copy.rebuild(); // as it was before the last change: it is as if nothing was done
   }
   const shown = after ?? before;

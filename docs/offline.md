@@ -19,7 +19,8 @@ task or a selection. Projects, settings, reminders and files need the network.
   carries its id in `X-Praxito-Id` from the first try, so that it is not there twice.
 - The screen shows the last answer of the server with the waiting changes applied over it. Such a task
   says **Not sent yet**, and the offline banner counts the changes to send.
-- **Undo**, or putting a value back, removes a change that has not been sent.
+- **Undo**, or putting a value back, removes a change that has not been sent. A move is undone by
+  another one.
 - A recurring task completed offline leaves the lists: its next date comes from the server.
 - Words typed in a title ("tomorrow p1") or in **Repeat** are kept as typed (`X-Praxito-Typed` header,
   which the server ignores) and read when they are sent, as on the day they were written.
