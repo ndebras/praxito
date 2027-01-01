@@ -43,12 +43,14 @@ test("a long press starts the selection and extends it, in a list, a board and a
   await stop.click();
 
   await page.getByRole("button", { name: "Board", exact: true }).click();
+  await expect(page.getByRole("group", { name: project.name })).toBeVisible(); // no longer the list
   await hold(page, row("Two"));
   await expect(selected).toHaveText("1");
   await expect(panel).toBeHidden();
   await stop.click();
 
   await page.getByRole("button", { name: "Table", exact: true }).click();
+  await expect(page.getByRole("table")).toBeVisible();
   await hold(page, row("Two"));
   await expect(selected).toHaveText("1");
   await expect(panel).toBeHidden();

@@ -62,8 +62,8 @@ jobs:
   e2e:
     name: End-to-end (Playwright)
     runs-on: ubuntu-24.04
-    # Normally under a minute; fail fast instead of burning Actions minutes on a hang.
-    timeout-minutes: 5
+    # Normally about four minutes; fail fast instead of burning Actions minutes on a hang.
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { devices, expect, test, type BrowserContext, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { devices, expect, test, type BrowserContext, type Locator, type Page, type Route, type TestInfo } from "@playwright/test";
 import { signIn, unique } from "./helpers";
 import { prepare } from "./offline-helpers";
 
@@ -368,7 +368,8 @@ test.describe("phone", () => {
   });
 });
 
-test("shows the same lists in the same order, a board, a table, and says what needs the network (H2, H8, H11)", async ({ page, context }) => {
+test("shows the same lists in the same order, a board, a table, and says what needs the network (H2, H8, H11)", async ({ page, context, isMobile }) => {
+  test.skip(isMobile, "the same on a phone");
   const { project, post } = await prepare(page);
   const { id } = (await post("tasks", { content: "Contract", project_id: project.id, priority: 2 })) as Json;
   const { csrf_token } = await (await page.request.get("/api/v1/me")).json();
@@ -407,7 +408,8 @@ test("shows the same lists in the same order, a board, a table, and says what ne
   await expect(panel.getByRole("link", { name: /quote/ })).toBeVisible({ timeout: 20_000 });
 });
 
-test("adds pasted lines, sub-tasks and a reminder written without the network (M17, S5, S7, S9)", async ({ page, context }) => {
+test("adds pasted lines, sub-tasks and a reminder written without the network (M17, S5, S7, S9)", async ({ page, context, isMobile }) => {
+  test.skip(isMobile, "the same on a phone");
   const { project } = await prepare(page);
   const { get } = await elsewhere(page);
   await context.setOffline(true);
@@ -442,7 +444,8 @@ test("adds pasted lines, sub-tasks and a reminder written without the network (M
   expect(await get(`tasks/${meeting.id}/reminders`)).toMatchObject([{ minutes_before: 30 }]);
 });
 
-test("sends nothing twice when the network comes and goes, nor from two tabs (T1, T2, T4)", async ({ page, context }) => {
+test("sends nothing twice when the network comes and goes, nor from two tabs (T1, T2, T4)", async ({ page, context, isMobile }) => {
+  test.skip(isMobile, "the same on a phone");
   test.setTimeout(90_000);
   const { project, post } = await prepare(page);
   const { get } = await elsewhere(page);
@@ -452,11 +455,13 @@ test("sends nothing twice when the network comes and goes, nor from two tabs (T1
   await synced(other, () => other.goto(`/projects/${project.id}`));
 
   // A Wi-Fi without Internet: nothing answers, and nothing fails.
-  await context.route("**/api/v1/**", () => undefined);
+  const held: Route[] = [];
+  await context.route("**/api/v1/**", (route) => void held.push(route));
   await page.getByRole("checkbox", { name: "Complete Tidy the garage" }).click();
   await expect(offline(page)).toBeVisible({ timeout: 15_000 });
   await expect(row(page, "Tidy the garage")).toBeHidden();
   await context.unroute("**/api/v1/**");
+  for (const route of held) await route.abort().catch(() => undefined);
   await context.setOffline(true);
 
   await quickAdd(page, "Bread");
@@ -527,7 +532,8 @@ test("drops on a project of the sidebar, and deletes a comment, without the netw
   expect(await get(`tasks/${bank.id}/comments`)).toEqual([]);
 });
 
-test("loses what was not sent only when asked to, and leaves nothing behind (D2, D5)", async ({ page, context }) => {
+test("loses what was not sent only when asked to, and leaves nothing behind (D2, D5)", async ({ page, context, isMobile }) => {
+  test.skip(isMobile, "the same on a phone");
   const { project } = await prepare(page);
   await context.setOffline(true);
   await noticed(page);
@@ -552,7 +558,8 @@ test("loses what was not sent only when asked to, and leaves nothing behind (D2,
   await expect(page.getByText("Nothing is waiting")).toBeVisible();
 });
 
-test("shows within a minute, without reloading, what Claude or another device does (E1, E2, E5, E6)", async ({ page }) => {
+test("shows within a minute, without reloading, what Claude or another device does (E1, E2, E5, E6)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the same on a phone");
   await page.clock.install();
   const { project, label, post } = await prepare(page);
   const { patch, post: act, get } = await elsewhere(page);
