@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { copy } from "../offline/copy";
 import { ApiError, api, setCsrfToken, unwrap, type Me } from "../api/client";
 
 /** The signed-in user, or null when the session is missing or expired. */
@@ -28,4 +29,5 @@ export async function signOut(csrfToken: string) {
   });
   if (!response.ok) throw new ApiError(response.status, null);
   setCsrfToken(null);
+  await copy.clear();
 }

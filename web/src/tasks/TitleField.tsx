@@ -17,11 +17,14 @@ export function TitleField({ task, onSave }: { task: Task; onSave: (title: strin
   const [draft, setDraft] = useState(task.content);
   const [seen, setSeen] = useState(task.content);
   const [kept, setKept] = useState<Span[]>([]);
+  const [focused, setFocused] = useState(false);
   if (seen !== task.content) {
-    // The task changed on the server: show the new value.
+    // The task changed on the server: show the new value, unless another one is being typed.
     setSeen(task.content);
-    setDraft(task.content);
-    setKept([]);
+    if (!focused || draft === seen) {
+      setDraft(task.content);
+      setKept([]);
+    }
   }
   const input = useRef<HTMLInputElement>(null);
   const latest = useRef(draft);
@@ -91,7 +94,9 @@ export function TitleField({ task, onSave }: { task: Task; onSave: (title: strin
           suggestions.track(e);
         }}
         onKeyDown={(e) => void suggestions.onKeyDown(e)}
+        onFocus={() => setFocused(true)}
         onBlur={() => {
+          setFocused(false);
           suggestions.close();
           save(draft);
         }}

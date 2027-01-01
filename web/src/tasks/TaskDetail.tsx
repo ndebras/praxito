@@ -81,10 +81,12 @@ function BlurField({
 }: { value: string; onSave: (value: string) => void } & Omit<ComponentProps<typeof TextField>, "value" | "onChange">) {
   const [draft, setDraft] = useState(value);
   const [seen, setSeen] = useState(value);
+  const [focused, setFocused] = useState(false);
   if (seen !== value) {
-    // The task changed on the server (or another field saved it): show the new value.
+    // The task changed on the server (or another field saved it): show the new value, unless
+    // another one is being typed.
     setSeen(value);
-    setDraft(value);
+    if (!focused || draft === seen) setDraft(value);
   }
   const input = useRef<HTMLInputElement>(null);
   const latest = useRef(draft);
@@ -105,7 +107,11 @@ function BlurField({
       onPaste={links.onPaste}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => draft !== value && onSave(draft)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => {
+        setFocused(false);
+        if (draft !== value) onSave(draft);
+      }}
     />
   );
 }
