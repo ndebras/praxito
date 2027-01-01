@@ -143,7 +143,7 @@ class DeviceCopy {
   async clear(): Promise<void> {
     this.erased++;
     this.server = empty();
-    queue.items = queue.landed = [];
+    queue.items = queue.waiting = queue.landed = [];
     this.rebuild();
     this.meta = null;
     this.me = null;

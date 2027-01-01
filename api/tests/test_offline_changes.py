@@ -369,3 +369,72 @@ def test_changes_belong_to_their_owner(phone: Device) -> None:
     phone.client.cookies.clear()
     body = {"device": phone.name, "sent_at": datetime.now(UTC).isoformat(), "changes": [{}]}
     assert phone.client.post("/api/v1/offline/changes", json=body).status_code == 401
+
+
+def test_a_sentence_is_read_as_on_the_day_it_was_written(phone: Device) -> None:
+    project = phone.web("POST", "projects", name="Quick home")
+    sentence = {"text": "Meeting tomorrow 14:00 !30min p2"}
+    change = phone.change(
+        "quick_add", lines=[sentence], today="2026-12-20", changes={"project_id": project["id"]}
+    )
+    answer = phone.post(change)[0]
+    assert (answer["status"], answer["title"], answer["notes"]) == ("applied", "Meeting", [])
+    task = phone.task(answer["task_id"])
+    assert task is not None
+    assert (task["due_date"], task["due_time"], task["priority"]) == ("2026-12-21", "14:00:00", 2)
+    assert task["project_id"] == project["id"]
+    assert len(phone.web("GET", f"tasks/{task['id']}/reminders")) == 1
+    assert phone.post(change)[0]["task_id"] == task["id"]
+    assert len(phone.web("GET", f"projects/{project['id']}/tasks")) == 1
+
+
+def test_lines_written_offline(phone: Device) -> None:
+    lines = [{"text": "Trip tomorrow"}, {"text": "Book the train", "indent": 2}]
+    defaults = {"due_date": "2026-12-20"}
+    answer = phone.send("quick_add", lines=lines, today="2026-12-20", changes=defaults)
+    parent = phone.task(answer["task_id"])
+    assert parent is not None
+    assert parent["due_date"] == "2026-12-21"
+    child = next(t for t in phone.web("GET", "views/inbox") if t["parent_id"] == parent["id"])
+    assert child["due_date"] == "2026-12-20"
+    # Nothing but a date: refused, for the app to keep it.
+    assert phone.send("quick_add", lines=[{"text": "tomorrow"}])["status"] == "refused"
+    assert phone.send("quick_add", lines=[{"text": " "}])["status"] == "refused"
+
+
+def test_a_sentence_whose_project_is_gone(phone: Device) -> None:
+    home = phone.web("POST", "projects", name="Kept project")
+    gone = phone.web("POST", "projects", name="Gone project")
+    section = phone.web("POST", "sections", name="Gone section", project_id=home["id"])
+    phone.web("DELETE", f"projects/{gone['id']}")
+    phone.web("DELETE", f"sections/{section['id']}")
+    there = {"project_id": gone["id"]}
+    answer = phone.send("quick_add", lines=[{"text": "Lost"}], changes=there)
+    assert answer["notes"] == ["inbox"]
+    named = phone.send("quick_add", lines=[{"text": "Named #Kept project"}], changes=there)
+    assert named["notes"] == []
+    there = {"project_id": home["id"], "section_id": section["id"]}
+    answer = phone.send("quick_add", lines=[{"text": "Loose"}], changes=there)
+    task = phone.task(answer["task_id"])
+    assert answer["notes"] == ["no_section"] and task is not None
+    assert task["project_id"] == home["id"]
+
+
+def test_created_online_without_getting_the_answer(phone: Device) -> None:
+    """The app keeps what it sent and sends it again: nothing is there twice."""
+    task = phone.add("Commented twice")
+    sent: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
+        ("quick-add", {"text": "Sent twice"}, {"lines": [{"text": "Sent twice"}]}),
+        ("quick-add/many", {"items": [{"text": "Two"}]}, {"lines": [{"text": "Two"}]}),
+        (f"tasks/{task['id']}/comments", {"content": "Hi"}, {"content": "Hi"}),
+    ]
+    for path, body, again in sent:
+        kind = "comment" if "comments" in path else "quick_add"
+        ids = {"task_id": task["id"], "comment_id": str(ULID())} if kind == "comment" else {}
+        change = phone.change(kind, **again, **ids)
+        headers = {"X-Praxito-Id": change["id"]}
+        assert phone.client.post(f"/api/v1/{path}", json=body, headers=headers).is_success
+        assert phone.post(change)[0]["status"] == "applied"
+    titles = [t["content"] for t in phone.web("GET", "views/inbox")]
+    assert titles.count("Sent twice") == titles.count("Two") == 1
+    assert len(phone.web("GET", f"tasks/{task['id']}/comments")) == 1

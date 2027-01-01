@@ -1,11 +1,12 @@
 import CloudOffIcon from "@mui/icons-material/CloudOffOutlined";
-import { Alert, Box, Typography } from "@mui/material";
+import { Alert, Box, Link, Typography } from "@mui/material";
 import type { ReactNode } from "react";
+import { Link as RouterLink } from "react-router";
 import { useMe } from "../app/session";
 import { dayLabel, isoToday, localMoment } from "../tasks/format";
 import { copy } from "./copy";
 import { useOffline } from "./network";
-import { usePendingCount } from "./queue";
+import { usePendingCount, useWaiting } from "./queue";
 
 /** "14:32", or "Yesterday 14:32": when the device last heard from the server. */
 export function useAsOf(at: number | undefined): string {
@@ -21,11 +22,23 @@ export function OfflineBanner() {
   const offline = useOffline();
   const asOf = useAsOf(copy.meta?.syncedAt);
   const waiting = usePendingCount();
+  const sentences = useWaiting().length;
   if (!offline) return null;
   return (
     <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2, px: 1.5, py: 0.5, borderRadius: 1, bgcolor: "action.hover", color: "text.secondary" }}>
       <CloudOffIcon fontSize="small" />
-      <Typography variant="body2">Offline. Tasks as of {asOf}.{waiting > 0 && ` ${waiting} change${waiting === 1 ? "" : "s"} to send.`}</Typography>
+      <Typography variant="body2">
+        Offline. Tasks as of {asOf}.{waiting > 0 && ` ${waiting} change${waiting === 1 ? "" : "s"} to send.`}
+        {sentences > 0 && (
+          <>
+            {" "}
+            <Link component={RouterLink} to="/waiting" color="inherit">
+              {sentences} to add
+            </Link>
+            .
+          </>
+        )}
+      </Typography>
     </Box>
   );
 }

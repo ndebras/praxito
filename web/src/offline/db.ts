@@ -150,13 +150,14 @@ export async function addToQueue(item: Omit<Queued, "seq">): Promise<number | nu
   return seq as number;
 }
 
-/** Removes changes that were sent or taken back, with the news they gave, all at once. */
-export async function removeFromQueue(seqs: number[], news: News[] = []): Promise<void> {
+/** Removes changes that were sent or taken back, changes those of `put` and keeps the news, all at once. */
+export async function changeQueue({ remove = [], put = [], news = [] }: { remove?: number[]; put?: Queued[]; news?: News[] }): Promise<void> {
   const db = await open();
   if (!db) return;
   const tx = db.transaction([QUEUE, NEWS], "readwrite");
   const finished = done(tx);
-  for (const seq of seqs) tx.objectStore(QUEUE).delete(seq);
+  for (const seq of remove) tx.objectStore(QUEUE).delete(seq);
+  for (const item of put) tx.objectStore(QUEUE).put(item);
   for (const item of news) tx.objectStore(NEWS).put(item);
   await finished;
 }

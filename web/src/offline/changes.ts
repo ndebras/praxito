@@ -35,7 +35,7 @@ export type Fields = Partial<Pick<Task, (typeof FIELDS)[number]>>;
 export type Change = {
   id: string;
   at: string;
-  kind: "update" | "move" | "complete" | "reopen" | "delete" | "restore" | "comment" | "edit_comment" | "delete_comment" | "restore_comment";
+  kind: "quick_add" | "update" | "move" | "complete" | "reopen" | "delete" | "restore" | "comment" | "edit_comment" | "delete_comment" | "restore_comment";
   task_id?: string;
   comment_id?: string;
   changes?: Fields;
@@ -46,6 +46,11 @@ export type Change = {
   occurrence?: string;
   reset_subtasks?: boolean;
   content?: string;
+  /** Sentences of quick add, read by the server as on the day they were written. */
+  lines?: { text: string; indent: number }[];
+  today?: string;
+  parse_dates?: boolean;
+  ignored?: [number, number][];
 };
 
 /** A task or a comment that left the lists, and the change that took it away. */
@@ -201,6 +206,8 @@ function changeComment(state: State, change: Change): void {
 /** Applies a change to what is shown. What it says of a task that is not there is nothing. */
 export function effect(state: State, change: Change): void {
   switch (change.kind) {
+    case "quick_add":
+      return; // it waits apart, until it is understood
     case "update":
       return update(state, change);
     case "move":

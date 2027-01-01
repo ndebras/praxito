@@ -6,8 +6,8 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from praxis.api.attachments import AttachmentOut
-from praxis.api.deps import CurrentActor, Db
-from praxis.domain import comments
+from praxis.api.deps import ChangeId, CurrentActor, Db
+from praxis.domain import comments, offline, tasks
 
 router = APIRouter(tags=["comments"])
 
@@ -48,10 +48,13 @@ def list_task_comments(task_id: str, actor: CurrentActor, db: Db) -> list[Commen
 
 
 @router.post("/tasks/{task_id}/comments", status_code=status.HTTP_201_CREATED)
-def add_task_comment(task_id: str, body: CommentIn, actor: CurrentActor, db: Db) -> CommentOut:
+def add_task_comment(
+    task_id: str, body: CommentIn, actor: CurrentActor, db: Db, change_id: ChangeId = None
+) -> CommentOut:
     comment = comments.add_comment(
         db, actor, body.content, task_id=task_id, attachment_ids=body.attachment_ids
     )
+    offline.remember(db, actor, change_id, tasks.get_task(db, actor, task_id))
     db.commit()
     return CommentOut.model_validate(comment)
 

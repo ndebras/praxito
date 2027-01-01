@@ -9,6 +9,7 @@ import InsightsIcon from "@mui/icons-material/Insights";
 import HistoryIcon from "@mui/icons-material/History";
 import InboxIcon from "@mui/icons-material/Inbox";
 import LabelOutlinedIcon from "@mui/icons-material/LabelOutlined";
+import CloudUploadIcon from "@mui/icons-material/CloudUploadOutlined";
 import SearchIcon from "@mui/icons-material/Search";
 import MenuIcon from "@mui/icons-material/Menu";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
@@ -48,6 +49,7 @@ import { TemplatesDialog } from "../templates/TemplatesDialog";
 import { DraggedTask, SIDEBAR, SIDEBAR_SCROLL } from "../tasks/sidebarDrop";
 import { TaskDetail } from "../tasks/TaskDetail";
 import { OfflineBanner } from "../offline/OfflineNotice";
+import { useWaiting } from "../offline/queue";
 import { OfflineNews } from "../offline/OfflineNews";
 import { useLiveUpdates } from "../offline/useLiveUpdates";
 import { NavItem } from "./NavItem";
@@ -185,12 +187,14 @@ function Sidebar() {
   const [adding, setAdding] = useState(false);
   const [archived, setArchived] = useState(false);
   const [templates, setTemplates] = useState(false);
+  const waiting = useWaiting().length;
   return (
     <Box component="nav" aria-label="Main" {...{ [SIDEBAR]: "" }} sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0 }}>
       {/* Settings stay in sight below what scrolls. */}
       <Box {...{ [SIDEBAR_SCROLL]: "" }} sx={{ flexGrow: 1, overflowY: "auto" }}>
       <List>
         <NavItem to="/inbox" projectId={projects.data?.find((p) => p.is_inbox)?.id} icon={<InboxIcon color="primary" />} label="Inbox" />
+        {waiting > 0 && <NavItem to="/waiting" icon={<CloudUploadIcon color="warning" />} label={`Waiting (${waiting})`} />}
         <NavItem to="/today" icon={<TodayIcon color="success" />} label="Today" />
         <NavItem to="/upcoming" icon={<DateRangeIcon color="secondary" />} label="Upcoming" />
         <NavItem to="/calendar" icon={<CalendarMonthIcon color="info" />} label="Calendar" />

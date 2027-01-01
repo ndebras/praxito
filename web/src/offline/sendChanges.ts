@@ -41,11 +41,12 @@ function shown(key: string, value: unknown): string {
 }
 
 /** What to tell of a change, or null when it did what one expects. */
-export function newsOf({ id, title, task_id, notes, discarded, status, message }: Outcome): News | null {
+export function newsOf({ id, title, task_id, notes, discarded, status, message }: Outcome, kind?: Change["kind"]): News | null {
   const task = title ? `“${plainTitle(title)}”` : "A task";
   const has = (note: Outcome["notes"][number]) => notes.includes(note);
   const said: string[] = [];
-  if (status === "refused") said.push(`${task}: a change made offline could not be saved (${message ?? "refused"}).`);
+  if (status === "refused" && kind === "quick_add") said.push(`${task} could not be added (${message ?? "refused"}). It is in Waiting, to be corrected.`);
+  else if (status === "refused") said.push(`${task}: a change made offline could not be saved (${message ?? "refused"}).`);
   if (has("recreated")) said.push(`${task} was deleted elsewhere. As you changed it offline, it was created again${has("inbox") ? ", in the Inbox as its project is gone" : ""}.`);
   else if (has("restored")) said.push(`${task} was deleted elsewhere. As you changed it offline, it is back.`);
   else if (has("inbox")) said.push(`The project of ${task} is gone: the task is in the Inbox.`);
@@ -101,13 +102,17 @@ export async function sendChanges(): Promise<boolean> {
       const outcomes =
         changes.length > 0 ? await unwrap(server.POST("/api/v1/offline/changes", { body: { device: await deviceId(), sent_at: new Date().toISOString(), changes } })) : [];
       if (erased !== copy.erased) return;
-      const news = [...ready.flatMap((r) => r.news ?? []), ...outcomes.flatMap((o) => newsOf(o) ?? [])];
+      const news = [...ready.flatMap((r) => r.news ?? []), ...outcomes.flatMap((o) => newsOf(o, items.find((i) => i.change.id === o.id)?.change.kind) ?? [])];
+      const refused = items.flatMap((item) => {
+        const no = item.change.kind === "quick_add" && outcomes.find((o) => o.id === item.change.id && o.status === "refused");
+        return no ? [{ ...item, reason: no.message ?? "refused" }] : [];
+      });
       for (const { change, reminders } of ready) {
         await addReminders(change.task_id ?? "", reminders, server).catch(() => {
           news.push({ id: `${change.id}-reminders`, text: `“${plainTitle(change.changes?.content ?? "")}”: its reminder could not be added.`, task_id: change.task_id });
         });
       }
-      await queue.sent(items, news);
+      await queue.sent(items, news, refused);
     }
   }, true);
   return true;

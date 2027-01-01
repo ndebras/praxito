@@ -3,9 +3,9 @@ from datetime import date, time
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from praxis.api.deps import CurrentActor, Db
+from praxis.api.deps import ChangeId, CurrentActor, Db
 from praxis.api.schemas import TaskOut
-from praxis.domain import quick_add, sections
+from praxis.domain import offline, quick_add, sections
 
 router = APIRouter(prefix="/quick-add", tags=["quick add"])
 
@@ -114,7 +114,7 @@ def parse(body: QuickAddIn, actor: CurrentActor, db: Db) -> QuickAddPreviewOut:
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create(body: QuickAddIn, actor: CurrentActor, db: Db) -> TaskOut:
+def create(body: QuickAddIn, actor: CurrentActor, db: Db, change_id: ChangeId = None) -> TaskOut:
     """Creates the task the sentence describes; missing labels are created."""
     task = quick_add.create_task(
         db,
@@ -128,6 +128,7 @@ def create(body: QuickAddIn, actor: CurrentActor, db: Db) -> TaskOut:
         default_due_date=body.due_date,
         default_due_time=body.due_time,
     )
+    offline.remember(db, actor, change_id, task)
     db.commit()
     return TaskOut.of(task)
 
@@ -149,7 +150,9 @@ class QuickAddManyIn(BaseModel):
 
 
 @router.post("/many", status_code=status.HTTP_201_CREATED)
-def create_many(body: QuickAddManyIn, actor: CurrentActor, db: Db) -> list[TaskOut]:
+def create_many(
+    body: QuickAddManyIn, actor: CurrentActor, db: Db, change_id: ChangeId = None
+) -> list[TaskOut]:
     """Creates one task per line (multi-line paste, SAI-04), all or nothing."""
     created = quick_add.create_tasks(
         db,
@@ -159,5 +162,7 @@ def create_many(body: QuickAddManyIn, actor: CurrentActor, db: Db) -> list[TaskO
         default_section_id=body.section_id,
         default_due_date=body.due_date,
     )
+    if created:
+        offline.remember(db, actor, change_id, created[0])
     db.commit()
     return TaskOut.many(db, created)
