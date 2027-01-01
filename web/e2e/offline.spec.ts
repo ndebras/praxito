@@ -1,47 +1,10 @@
 /// <reference lib="dom" />
-import { expect, test, type Page } from "@playwright/test";
-import { openMenu, signIn, unique } from "./helpers";
-
-/** Signs in, adds a project with tasks, and lets the app take its copy. */
-async function prepare(page: Page) {
-  const csrf = await signIn(page);
-  const headers = { "X-CSRF-Token": csrf };
-  const post = async (path: string, data: object) => {
-    const response = await page.request.post(`/api/v1/${path}`, { data, headers });
-    expect(response.ok(), await response.text()).toBeTruthy();
-    return response.json();
-  };
-  const name = unique("E2E offline");
-  const label = name.replaceAll(" ", "-").toLowerCase();
-  const project = await post("projects", { name });
-  const bank = await post("tasks", { content: `Call the bank ${label}`, description: "About the loan", project_id: project.id, labels: [label], due_date: "2020-01-01" });
-  await post(`tasks/${bank.id}/comments`, { content: "Ask for Anna" });
-  await post("tasks", { content: "Tidy the garage", project_id: project.id });
-  const filter = await post("filters", { name, query: `@${label} & overdue` });
-  await page.goto(`/projects/${project.id}`);
-  await expect(page.getByText("Tidy the garage")).toBeVisible();
-  await page.evaluate("navigator.serviceWorker.ready");
-  await expect.poll(() => kept(page, filter.query)).toBe(true);
-  return { project, bank, label, filter, post };
-}
-
-/** Whether the result of a filter is on the device: it comes last. */
-const kept = (page: Page, query: string) =>
-  page.evaluate(
-    (key) =>
-      new Promise<boolean>((resolve, reject) => {
-        const request = indexedDB.open("praxito");
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => {
-          const count = request.result.transaction("result").objectStore("result").count(key);
-          count.onsuccess = () => (request.result.close(), resolve(count.result > 0));
-        };
-      }),
-    query,
-  );
+import { expect, test } from "@playwright/test";
+import { openMenu, signIn } from "./helpers";
+import { prepare } from "./offline-helpers";
 
 test("opens without the network, and shows the same tasks", async ({ page, context }) => {
-  const { project, label, filter } = await prepare(page);
+  const { project, label, filter } = await prepare(page, { filtered: true });
   const main = page.getByRole("main");
   const bank = main.getByText(`Call the bank ${label}`);
   await context.setOffline(true);
@@ -233,7 +196,9 @@ test("keeps what is not sent when the session ends, and warns before signing out
   await context.setOffline(false);
   await expect(page.getByText("1 change made without the network is kept on this device")).toBeVisible({ timeout: 15_000 });
   await signIn(page);
+  const sent = page.waitForResponse((r) => r.url().includes("/api/v1/sync") && r.ok()); // after the changes
   await page.reload();
+  await sent;
   await expect(main.getByText(`Call the bank ${label}`)).toBeVisible();
   await expect(main.getByText("Tidy the garage")).toBeHidden();
   await expect(page.getByText("to send.")).toBeHidden();

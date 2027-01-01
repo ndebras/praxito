@@ -11,7 +11,8 @@ Praxito opens, reads and changes tasks without the network (V1.7). Three parts m
 ## On the device
 
 Everything on tasks and their comments works offline: change, complete, move, delete, comment, on one
-task or a selection. Projects, settings, reminders and files need the network.
+task or a selection. Projects, settings, reminders and files need the network: a comment then shows the
+names of its files.
 
 - `transport.ts` gives the write requests to `writes.ts`, which turns each into a change (`changes.ts`:
   its shape and its effect on the lists). `queue.ts` keeps the changes in IndexedDB, in order, shared by
@@ -19,6 +20,7 @@ task or a selection. Projects, settings, reminders and files need the network.
   carries its id in `X-Praxito-Id` from the first try, so that it is not there twice.
 - The screen shows the last answer of the server with the waiting changes applied over it. Such a task
   says **Not sent yet**, and the offline banner counts the changes to send.
+- A project switched to a board or a table stays so until the network is back: the server keeps that choice.
 - **Undo**, or putting a value back, removes a change that has not been sent. A move is undone by
   another one.
 - A recurring task completed offline leaves the lists: its next date comes from the server.
@@ -72,3 +74,7 @@ The last change wins, field by field. What was changed elsewhere, and when, is r
 | One date of a recurring task completed | The same date completed | Counted once (`occurrence`) |
 
 `api/tests/test_offline_changes.py` has a test for each rule.
+
+`web/e2e/offline.spec.ts` and `web/e2e/offline-scenarios.spec.ts` play them in a browser, with the other
+promises of this page: the browser closed for good, fingers, a night offline, an answer that gets lost. The
+name of each scenario gives the codes of the acceptance tests it covers.

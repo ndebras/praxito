@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap, type Project } from "../api/client";
+import { copy } from "../offline/copy";
+import { OfflineError } from "../offline/network";
 
 export type ViewStyle = "list" | "board" | "table" | "calendar";
 
@@ -15,7 +17,10 @@ export function useSetViewStyle() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ project, viewStyle }: { project: Project; viewStyle: ViewStyle }) =>
-      unwrap(api.PATCH("/api/v1/projects/{project_id}", { params: { path: { project_id: project.id } }, body: { view_style: viewStyle } })),
+      unwrap(api.PATCH("/api/v1/projects/{project_id}", { params: { path: { project_id: project.id } }, body: { view_style: viewStyle } })).catch((error: unknown) => {
+        if (!(error instanceof OfflineError)) throw error;
+        copy.showAs(project.id, viewStyle);
+      }),
     // The view changes at once; the refetch puts it back if the change was refused.
     onMutate: ({ project, viewStyle }) => {
       client.setQueryData<Project[]>(["projects"], (all) => all?.map((p) => (p.id === project.id ? { ...p, view_style: viewStyle } : p)));
