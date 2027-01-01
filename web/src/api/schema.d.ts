@@ -1574,6 +1574,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/offline/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive Changes
+         * @description Applies changes made offline, one by one and in order. Sending one again is harmless.
+         *
+         *     Against changes made elsewhere meanwhile, the last one wins, field by field. Each answer
+         *     says what came of a change; one that is refused does not stop the others.
+         */
+        post: operations["receive_changes_api_v1_offline_changes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2295,6 +2318,59 @@ export interface components {
              * @description The token itself, shown this once only
              */
             token: string;
+        };
+        /** OfflineChanges */
+        OfflineChanges: {
+            /**
+             * Device
+             * @description The same for all its changes
+             */
+            device: string;
+            /**
+             * Sent At
+             * Format: date-time
+             * @description Now, by the clock of the device: how wrong it is gets corrected
+             */
+            sent_at: string;
+            /**
+             * Changes
+             * @description `OfflineChangeIn`, in the order they were made
+             */
+            changes: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** OfflineOutcome */
+        OfflineOutcome: {
+            /** Id */
+            id: string;
+            /**
+             * Status
+             * @description ignored: nothing left to do, or done differently later elsewhere
+             * @enum {string}
+             */
+            status: "applied" | "ignored" | "refused";
+            /** Task Id */
+            task_id: string | null;
+            /** Title */
+            title: string | null;
+            /**
+             * Notes
+             * @description restored: it was deleted elsewhere. recreated: nothing of it was left. kept: deleted here, but changed later elsewhere. inbox, no_section: its project or section is gone. discarded: changed later elsewhere, see `discarded`
+             */
+            notes: ("restored" | "recreated" | "kept" | "inbox" | "no_section" | "discarded")[];
+            /**
+             * Discarded
+             * @description The values not kept
+             */
+            discarded: {
+                [key: string]: unknown;
+            };
+            /**
+             * Message
+             * @description Why it was refused
+             */
+            message: string | null;
         };
         /** PlannedOut */
         PlannedOut: {
@@ -6401,6 +6477,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LinkTitleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_changes_api_v1_offline_changes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfflineChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineOutcome"][];
                 };
             };
             /** @description Validation Error */

@@ -133,7 +133,7 @@ def create_task(
         due_date = default_due_date
     if default_due_time is not None and not named & {"date", "time"}:
         due_time = default_due_time
-    fields = {
+    fields: dict[str, Any] = {
         "project_id": found.project.id if found.project else default_project_id,
         "section_id": section_id,
         "priority": r.priority,

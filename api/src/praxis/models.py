@@ -299,11 +299,14 @@ class ActivityEvent(IdMixin, Base):
     __tablename__ = "activity_events"
     __table_args__ = (
         Index("ix_activity_events_owner_occurred", "owner_id", "occurred_at"),
+        Index("ix_activity_events_owner_recorded", "owner_id", "recorded_at"),
         Index("ix_activity_events_object", "object_type", "object_id"),
     )
 
     owner_id: Mapped[str] = owner_fk()
+    # When the change was made, and when it reached the server: later, for one made offline.
     occurred_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    recorded_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=utcnow)
     object_type: Mapped[str] = mapped_column(String(32))
     object_id: Mapped[str] = mapped_column(String(ID_LENGTH))
     action: Mapped[str] = mapped_column(String(32))
@@ -312,6 +315,20 @@ class ActivityEvent(IdMixin, Base):
     client: Mapped[str | None] = mapped_column(String(200))
     before: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     after: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+
+
+class OfflineChange(Base):
+    """A change made offline that was received, with what came of it: sent again, it is not
+    applied twice. Its id is given by the device."""
+
+    __tablename__ = "offline_changes"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    owner_id: Mapped[str] = owner_fk()
+    device: Mapped[str] = mapped_column(String(64))
+    made_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    received_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    outcome: Mapped[dict[str, Any]] = mapped_column(JSON)
 
 
 class Reminder(IdMixin, TimestampMixin, Base):

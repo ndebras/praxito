@@ -81,7 +81,7 @@ def _touched(session: Session, actor: Actor, after: datetime) -> dict[str, set[s
     ids: dict[str, set[str]] = {kind: set() for kind in MODELS}
     events = session.execute(
         select(ActivityEvent.object_type, ActivityEvent.object_id, ActivityEvent.before).where(
-            ActivityEvent.owner_id == actor.user_id, ActivityEvent.occurred_at >= after
+            ActivityEvent.owner_id == actor.user_id, ActivityEvent.recorded_at >= after
         )
     )
     relatives: set[str] = set()  # tasks whose counters may have changed

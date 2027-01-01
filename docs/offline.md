@@ -1,0 +1,49 @@
+# Offline
+
+Praxito opens, reads and changes tasks without the network (V1.7). Three parts make it work:
+
+| Part | Where |
+| --- | --- |
+| A copy of the open tasks on the device, kept up to date, and the views computed from it | [web.md](web.md#copy-on-the-device) |
+| `GET /api/v1/sync`: what changed since the last time | [api.md](api.md#incremental-sync) |
+| `POST /api/v1/offline/changes`: the changes made offline, once the network is back | below |
+
+## Receiving changes
+
+`src/praxis/domain/offline.py` applies the changes of a device one by one, in order. The body holds
+`device` (an id the browser keeps), `sent_at` (now, by the clock of the device) and up to 200
+`changes`, each with a unique `id`, its `kind` and `at`, the moment it was made (`OfflineChangeIn` in
+`src/praxis/api/offline.py` lists the fields).
+
+- **Never twice.** Each change received is kept in `offline_changes` with its outcome, for 180 days.
+  Sent again, it gets the same answer and does nothing.
+- **Never stuck.** A change that is refused, or cannot be read, does not stop the others. Each answer
+  has a `status` (`applied`, `ignored`, `refused`) and `notes` on what the user does not expect.
+- **The right time.** The difference between `sent_at` and the clock of the server corrects a device whose
+  clock is wrong. A change is logged at the time it was made (`activity_events.occurred_at`), so a task
+  completed offline yesterday counts for yesterday; `recorded_at`, when it was received, is what
+  `/sync` reads, so that other devices hear of it.
+- Tasks and comments created offline keep the id the device gave them (a ULID). The short reference
+  (`T-42`) comes from the server.
+
+## Conflicts
+
+The last change wins, field by field. What was changed elsewhere, and when, is read in the activity log.
+
+- Date, time and recurrence are one field; so are project, section and parent; so is open or completed.
+  The change carries the whole task (`task`), to fill in the rest of the group.
+- Labels are added and removed one by one.
+- The manual order is sent as "after this task" (`after_id`), not as a number.
+- A value that lost is in `discarded`, for the app to show it.
+
+| Offline | Elsewhere | Result |
+| --- | --- | --- |
+| Changed or commented | Deleted | Restored (`restored`), even if the deletion came last |
+| Changed or commented | Its project deleted | Created again in the Inbox (`recreated`, `inbox`) |
+| Changed or commented | Its section deleted | Back in its project, without section (`no_section`) |
+| Deleted | Changed later | Kept (`kept`) |
+| Completed | Deleted | Stays deleted |
+| Changed | Completed | Completed, with the change |
+| One date of a recurring task completed | The same date completed | Counted once (`occurrence`) |
+
+`api/tests/test_offline_changes.py` has a test for each rule.

@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
+from praxis.db import new_id as make_id
 from praxis.db import utcnow
 from praxis.domain import activity, attachments, projects, tasks
 from praxis.domain.actor import Actor
@@ -95,12 +96,15 @@ def add_comment(
     task_id: str | None = None,
     project_id: str | None = None,
     attachment_ids: Sequence[str] = (),
+    new_id: str | None = None,
 ) -> Comment:
-    """The text may be empty when the comment carries files."""
+    """The text may be empty when the comment carries files. `new_id` is the id a device
+    gave it offline."""
     task_id, project_id = _check_target(session, actor, task_id, project_id)
     files = attachments.take(session, actor, attachment_ids)
-    now = utcnow()
+    now = actor.at or utcnow()
     comment = Comment(
+        id=new_id or make_id(),
         owner_id=actor.user_id,
         task_id=task_id,
         project_id=project_id,
@@ -131,7 +135,7 @@ def update_comment(
     session.flush()
     old, new = activity.diff(before, _snapshot(comment))
     if new:
-        comment.updated_at = utcnow()  # also when only the files changed
+        comment.updated_at = actor.at or utcnow()  # also when only the files changed
         session.flush()
         activity.record(actor, comment, "updated", before=old, after=new)
     return comment

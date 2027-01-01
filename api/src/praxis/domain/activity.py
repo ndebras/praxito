@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session
 
-from praxis.db import Base
+from praxis.db import Base, utcnow
 from praxis.domain.actor import Actor
 from praxis.domain.errors import InvalidError
 from praxis.models import (
@@ -33,7 +33,7 @@ OBJECT_TYPES = {
 }
 
 
-def _json_safe(value: Any) -> Any:
+def json_safe(value: Any) -> Any:
     if isinstance(value, datetime | date | time):
         return value.isoformat()
     return value
@@ -42,7 +42,7 @@ def _json_safe(value: Any) -> Any:
 def snapshot(obj: Base) -> Snapshot:
     """The object's column values, JSON-safe (relationships are added by callers)."""
     return {
-        attr.key: _json_safe(getattr(obj, attr.key))
+        attr.key: json_safe(getattr(obj, attr.key))
         for attr in inspect(obj).mapper.column_attrs
         if attr.key not in ("owner_id", "created_at", "updated_at", "auto_sent_for")
     }
@@ -61,8 +61,11 @@ def record(
     before: Snapshot | None = None,
     after: Snapshot | None = None,
 ) -> ActivityEvent:
+    now = utcnow()
     event = ActivityEvent(
         owner_id=actor.user_id,
+        occurred_at=actor.at or now,
+        recorded_at=now,
         object_type=OBJECT_TYPES[type(obj).__tablename__],
         object_id=obj.id,  # type: ignore[attr-defined]
         action=action,
