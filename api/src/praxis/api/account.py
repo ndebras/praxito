@@ -147,10 +147,16 @@ def sync_changes(
     actor: CurrentActor,
     db: Db,
     since: str | None = Query(None, description="The cursor of the previous sync"),
+    completed: bool = Query(
+        True,
+        description="False: no template nor completed task; a task that gets completed "
+        "is listed in `deleted`",
+    ),
 ) -> SyncOut:
     """Incremental sync: without `since`, every object; with it, only the objects
-    changed since then, and the ids of those deleted."""
-    return _sync_out(db, sync.changes(db, actor, since))
+    changed since then, and the ids of those deleted. Everything in a deleted project
+    goes with it, and a deleted label leaves its tasks, without being listed."""
+    return _sync_out(db, sync.changes(db, actor, since, completed=completed))
 
 
 CSV_COLUMNS = [

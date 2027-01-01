@@ -83,7 +83,7 @@ the faulty part.
 | `GET /api/v1/activity` | Activity log, latest first (SUI-01): `object_type`, `object_id`, `origin`, `since`, `until`, `limit` (≤ 500), `before_id` (last id of the previous page). Each event gives `origin`, `client`, `title` and the changed fields `before` and `after` |
 | `GET/POST /api/v1/tokens`, `DELETE /api/v1/tokens/{id}` | Personal API tokens (web session only): list, create (value shown once), revoke |
 | `GET /api/v1/connections`, `DELETE /api/v1/connections/{id}` | Apps connected through MCP, such as Claude (web session only, MCP-11): list (`client`, `site`, `scopes`, `created_at`, `renewed_at`), revoke |
-| `GET /api/v1/sync?since=` | Incremental sync (API-03): without `since`, every project, section, label, filter, template, comment and task (open and completed; `full: true`); with the previous `cursor`, only the objects changed since then and `deleted: [{type, id}]` (trash included). Changes come from the activity log, with a 10-second overlap, so an object may come twice |
+| `GET /api/v1/sync?since=&completed=` | Incremental sync (API-03), see [below](#incremental-sync) |
 | `GET /api/v1/export?format=json\|csv` | Export (API-07): everything as one JSON file, or the tasks as CSV (UTF-8 with BOM, one row per task, labels space-separated), as a download |
 | `GET /api/v1/mcp-calls?before_id=&limit=100` | Journal of MCP tool calls (MCP-13), latest first |
 | `GET/POST /api/v1/tasks/{id}/reminders`, `PATCH/DELETE /api/v1/reminders/{id}` | Reminders (PLA-06): `{minutes_before}` or `{remind_at}`, at most 10 per task |
@@ -110,6 +110,26 @@ null a floating time.
 
 The smart sort orders by day and time in the user's zone (tasks with a time first),
 then priority, deadline, manual order and creation date.
+
+## Incremental sync
+
+`GET /api/v1/sync` gives everything a client needs to keep a copy (`src/praxis/domain/sync.py`).
+
+- Without `since`: every project, section, label, filter, template, comment and task, open and
+  completed (`full: true`). It replaces the whole copy.
+- With the `cursor` of the previous answer: only what changed since, and `deleted: [{type, id}]`,
+  trash included. What changes along with something else is there too: the sub-tasks of a moved task,
+  the tasks renumbered around it, the parents whose `subtasks` or `comment_count` changed, the tasks of a
+  renamed label, the comments of a task back from the trash.
+- `completed=false`, for a copy of what is still to do: no template, no completed task nor its
+  comments. A task that gets completed is then in `deleted`, and comes back once reopened.
+
+To apply an answer: first the deletions, then replace or add each object by its id. Two deletions carry
+others that are **not** listed: with a project go its sections, tasks and comments, with a task its
+comments; a label leaves every task that shows its name. An object may come twice, as the last ten
+seconds are always sent again. Reminders and settings are not part of it.
+
+`tests/test_sync.py` keeps such a copy through every kind of change and compares it with a full one.
 
 ## Titles of links
 

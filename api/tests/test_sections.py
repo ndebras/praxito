@@ -158,3 +158,14 @@ def test_sections_api(client: TestClient) -> None:
     assert client.delete(f"/api/v1/sections/{kitchen['id']}").status_code == 204
     trash = client.get("/api/v1/views/trash").json()
     assert [t["content"] for t in trash] == ["Water"]
+
+
+def test_deleting_a_section_keeps_its_labelled_tasks_in_the_trash(client: TestClient) -> None:
+    project = client.post("/api/v1/projects", json={"name": "Home"}).json()["id"]
+    section = client.post("/api/v1/sections", json={"project_id": project, "name": "Kitchen"})
+    path = f"/api/v1/sections/{section.json()['id']}"
+    body = {"content": "Paint", "section_id": section.json()["id"], "labels": ["weekend"]}
+    task = client.post("/api/v1/tasks", json=body).json()["id"]
+    assert client.delete(path).status_code == 204
+    back = client.post(f"/api/v1/tasks/{task}/restore").json()
+    assert (back["project_id"], back["section_id"], back["labels"]) == (project, None, ["weekend"])
