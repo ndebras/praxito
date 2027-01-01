@@ -123,6 +123,8 @@ export function useLiveUpdates(userId: string, timezone: string): void {
     document.addEventListener("visibilitychange", shown);
     window.addEventListener("online", run);
     void copy.load().then(() => !stopped && run());
+    // So that the browser does not erase the copy, nor the changes to send, when it lacks room.
+    void navigator.storage?.persist?.().catch(() => undefined);
     return () => {
       stopped = true;
       clearTimeout(timer);

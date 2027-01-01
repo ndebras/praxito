@@ -21,7 +21,7 @@ export function useMe() {
   });
 }
 
-/** Ends the session; the caller then reloads the page. */
+/** Ends the session and erases the device: only the server can do the first, and the second waits for it. The caller then reloads the page. */
 export async function signOut(csrfToken: string) {
   const response = await fetch("/auth/logout", {
     method: "POST",

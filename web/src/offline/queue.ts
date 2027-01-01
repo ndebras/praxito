@@ -86,7 +86,8 @@ class Queue {
     this.waiting = all.filter((i) => i.change.kind === "quick_add");
   }
 
-  private all = (): Queued[] => [...this.items, ...this.waiting.filter((i) => i.reason !== undefined)].sort((a, b) => a.seq - b.seq);
+  /** All that would be lost with the copy: changes to send, and sentences that were refused. */
+  all = (): Queued[] => [...this.items, ...this.waiting.filter((i) => i.reason !== undefined)].sort((a, b) => a.seq - b.seq);
 
   onChange(listener: (word: Word, elsewhere: boolean) => void): () => void {
     this.listeners.add(listener);
@@ -173,5 +174,6 @@ export const queue = new Queue();
 export const usePending = (taskId: string) => useSyncExternalStore((listener) => queue.onChange(listener), () => queue.isPending(taskId));
 /** How many changes to send, without the sentences of quick add, which are in Waiting. */
 export const usePendingCount = () => useSyncExternalStore((listener) => queue.onChange(listener), () => queue.items.filter((i) => i.change.kind !== "quick_add").length);
+export const useUnsentCount = () => useSyncExternalStore((listener) => queue.onChange(listener), () => queue.all().length);
 export const useWaiting = () => useSyncExternalStore((listener) => queue.onChange(listener), () => queue.waiting);
 export const useNews = () => useSyncExternalStore((listener) => queue.onChange(listener), () => queue.news);

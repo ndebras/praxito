@@ -27,7 +27,8 @@ task or a selection. Projects, settings, reminders and files need the network.
   empty) with its day, project and section. It can be corrected or deleted there. Once sent, it is read
   as on the day it was written (`quick_add` change); if it is refused, it stays there with the reason.
 - `sendChanges.ts` sends the changes, one tab at a time, before the next synchronisation. Until all are
-  received, the device goes on answering. An ended session keeps them until the user signs in again.
+  received, the device goes on answering. An ended session keeps them until the same
+  user signs in again; the sign-in page says how many there are.
 - What the user does not expect (a task brought back, a value that lost, a refusal) shows above the
   page until it is closed.
 
