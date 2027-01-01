@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { api, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { useMe } from "../app/session";
+import { useOffline } from "../offline/network";
 
 export type Attachment = components["schemas"]["AttachmentOut"];
 
@@ -123,7 +124,16 @@ export function FilePicker({ state }: { state: ReturnType<typeof useFiles> }) {
 /** The files of a comment: small images that open in place, links for the others. */
 export function FileList({ files }: { files: Attachment[] }) {
   const [open, setOpen] = useState<Attachment | null>(null);
+  const offline = useOffline();
   if (files.length === 0) return null;
+  // The device keeps no file: their names, and why they do not open.
+  if (offline) {
+    return (
+      <Typography variant="caption" component="p" color="text.secondary" sx={{ mt: 0.5, overflowWrap: "anywhere" }}>
+        {files.map((file) => `${file.name} (${formatSize(file.size)})`).join(", ")}. Opening a file needs the network.
+      </Typography>
+    );
+  }
   return (
     <Stack component="ul" aria-label="Files" direction="row" sx={{ listStyle: "none", p: 0, m: 0, mt: 0.5, pr: 1, flexWrap: "wrap", gap: 1, alignItems: "center" }}>
       {files.map((file) => (

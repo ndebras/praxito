@@ -37,6 +37,8 @@ class DeviceCopy {
   /** What the saved filters found last, by query. */
   results = new Map<string, FilterResult>();
   private loading: Promise<void> | null = null;
+  /** The projects shown another way without the network, as the server knows them. */
+  private restyled: Objects["project"][] = [];
 
   /** Reads, once, what the last launch left. */
   load(): Promise<void> {
@@ -74,6 +76,14 @@ class DeviceCopy {
     this.gone = state;
   }
 
+  /** Shows a project as a list, a board... until the server answers again: it keeps that choice. */
+  showAs(id: string, view_style: Objects["project"]["view_style"]): void {
+    const project = this.server.project.get(id);
+    if (!project) return;
+    this.restyled.push(project);
+    this.server.project.set(id, { ...project, view_style });
+  }
+
   /** Keeps who is signed in; the copy of someone else is erased. */
   async setMe(me: Me): Promise<void> {
     await this.load();
@@ -96,6 +106,7 @@ class DeviceCopy {
   /** Applies an answer of GET /api/v1/sync (docs/api.md) and returns the kinds that changed. */
   async apply(found: Sync, userId: string, now = Date.now()): Promise<Set<Kind>> {
     const changed = new Set<Kind>();
+    for (const project of this.restyled.splice(0).reverse()) this.server.project.set(project.id, project);
     const saved: Changes = { replace: found.full, put: [], remove: [] };
     const drop = (kind: Kind, id: string) => {
       const gone = this.server[kind].get(id);
@@ -143,6 +154,7 @@ class DeviceCopy {
   async clear(): Promise<void> {
     this.erased++;
     this.server = empty();
+    this.restyled = [];
     queue.items = queue.waiting = queue.landed = [];
     this.rebuild();
     this.meta = null;
